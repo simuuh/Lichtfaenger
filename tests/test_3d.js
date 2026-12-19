@@ -39,11 +39,12 @@ async function scenario() {
   for (let i = 0; i < 4; i++) lf.quality('mittel');
   lf.view().render();
   out.info = [first, lf.view().info()];
-  lf.start(1); out.library3d = lf.is3d();
+  lf.start(1); lf.step(1 / 60); out.library = { is3d: lf.is3d(), colors: colors() };
+  lf.start(2); out.mirror3d = lf.is3d();
   return out;
 }
 
-test('Keller in 3D, Umschalten, andere Themen in 2D', { skip }, async () => {
+test('Keller und Bibliothek in 3D, Umschalten, Spiegelsaal in 2D', { skip }, async () => {
   const { errors, result: r } = await play(scenario, ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']);
   assert.deepEqual(errors, []);
   for (const q of ['hoch', 'mittel']) {
@@ -51,7 +52,8 @@ test('Keller in 3D, Umschalten, andere Themen in 2D', { skip }, async () => {
     assert.equal(r[q].hidden2d, true, q);
     assert.ok(r[q].colors > 300, q + ': Bild fast leer, Farben: ' + r[q].colors);
   }
-  assert.deepEqual([r.secret, r.low, r.back, r.sameState, r.library3d], [true, false, true, true, false]);
+  assert.deepEqual([r.secret, r.low, r.back, r.sameState, r.library.is3d, r.mirror3d], [true, false, true, true, true, false]);
+  assert.ok(r.library.colors > 300, 'Bibliothek fast leer, Farben: ' + r.library.colors);
   assert.ok(r.info[1].geometries <= r.info[0].geometries + 5, 'Speicher wächst: ' + JSON.stringify(r.info));
 });
 
@@ -63,8 +65,9 @@ async function brightness() {
   await new Promise((r) => setTimeout(r, 50));
   const c = document.createElement('canvas'); c.width = 32; c.height = 18;
   const g = c.getContext('2d', { willReadFrequently: true });
-  lf.quality('hoch'); lf.start(0);
-  for (let n = 0; n < 60; n++) {
+  lf.quality('hoch');
+  for (let n = 0; n < 120; n++) {
+    if (n % 60 === 0) lf.start(n / 60);
     lf.set({ px: 8.5, py: 6.5, ang: n * 0.21 - 0.9, light: n % 3 });
     lf.step(1 / 30);
     g.drawImage(document.getElementById('screen3d'), 0, 0, 32, 18);

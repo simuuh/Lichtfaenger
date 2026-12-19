@@ -70,6 +70,14 @@ var GameLogic = (function () {
     say(who, text, ms);
   }
 
+  /* So weit kann die Kamera hinter das Kind, ohne in einer Wand zu stecken. */
+  function cameraRoom() {
+    if (!third) return 0;
+    let t = 0.1;
+    for (; t <= 2.0; t += 0.05) { if (isSolidR(px - dirX * t, py - dirY * t, 0.14)) break; }
+    return Math.max(0, t - 0.1);
+  }
+
   /* ---------- Level laden ---------- */
 
   function loadLevel(parsed) {
@@ -113,7 +121,7 @@ var GameLogic = (function () {
     setDir();
     oil = OIL_MAX; lightLvl = 1; keyCount = 0; stars = 0; friends = 0; showExit = false;
     time = 0; lastProgress = 0; hintIdx = 0; pushCd = 0; velF = 0; velS = 0; angVel = 0;
-    camBack = third ? 2 : 0;
+    camBack = cameraRoom();
     funki.x = px - 0.4; funki.y = py;
     for (const k in said) delete said[k];
     bubbleTimer = 0; secret = null;
@@ -189,13 +197,7 @@ var GameLogic = (function () {
     updateLamp();
     if (oil > 0 && oil < 20) sayOnce('oillow', 'Funki', 'Das Öl wird knapp. Leuchte schwächer (Taste 1) oder such Öl.', 5000);
 
-    let target = third ? 2.0 : 0;
-    if (third) {
-      let t = 0.1;
-      for (; t <= 2.0; t += 0.05) { if (isSolidR(px - dirX * t, py - dirY * t, 0.14)) break; }
-      target = Math.max(0, t - 0.1);
-    }
-    camBack += (target - camBack) * Math.min(1, dt * 10);
+    camBack += (cameraRoom() - camBack) * Math.min(1, dt * 10);
 
     const tx = px - (-dirY) * 0.55 + dirX * 0.1, ty = py - dirX * 0.55 + dirY * 0.1;
     funki.x += (tx - funki.x) * Math.min(1, dt * 4);

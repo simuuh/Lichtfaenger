@@ -105,3 +105,10 @@ test('zwei probierte Türen öffnen sich zusammen', () => {
   lightSecret(g);
   assert.deepEqual([g.G.map[1][2], g.G.map[1][6]], ['.', '.']);
 });
+
+test('die Kamera startet nie in einer Wand', () => {
+  for (const e of L.EXAMPLES) {
+    const { G } = start(...e.text.split('\n'));
+    assert.equal(G.isSolid(Math.floor(G.px - G.dirX * G.camBack), Math.floor(G.py - G.dirY * G.camBack)), false, e.id);
+  }
+});

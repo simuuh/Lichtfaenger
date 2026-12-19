@@ -11,11 +11,11 @@ Gewaltfreies Doom-artiges Browserspiel für Kinder ab 8. Hauptfigur Laternenkind
 | `sentences.js` | `SentenceLang`: `compile`, `describe` (Promise), `EXAMPLES`, `TEMPLATE`, `llm` (Hook, derzeit `null`). Übersetzt deutsche Sätze in das Zeichen-Format. |
 | `logic.js` | `GameLogic.create(emit)`: Spielzustand und Ablauf ohne DOM und Canvas, läuft in Node. Meldet Text, Ton und Sieg als Ereignisse. |
 | `render2d.js` | `Render2D.create(canvas, G)`: Raycaster, Texturen, Sprites, Staub. Liest nur den Zustand `G`. Jeder Renderer liefert `load`, `tick`, `render`. |
-| `render3d.js` | `Render3D.create(canvas, G, quality)`: 3D-Grafik mit Three.js. `THEMES` nennt die fertigen Themen (derzeit nur `keller`), alle anderen laufen in 2D. |
+| `render3d.js` | `Render3D.create(canvas, G, quality)`: 3D-Grafik mit Three.js. `THEMES` nennt die fertigen Themen (derzeit `keller` und `bibliothek`), alle anderen laufen in 2D. |
 | `vendor/three.js` | Three.js 0.187.0 als normales Skript (globale Variable `THREE`). Herkunft und Neubau: `vendor/README.md`. |
 | `game.js` | Oberfläche: Menü, Editor, Eingabe, Ton, HUD, Tests-API `window.__lf`. |
 
-Tests: `node --test tests/test_*.js`. `test_browser.js` spielt headless in Chrome oder Edge ohne WebGL (2D-Rückfall): alle Beispiele starten, dann Menü → Editor → Testen → Gewinnen. `test_3d.js` prüft den 3D-Keller mit Software-WebGL. Anderer Browser: Umgebungsvariable `BROWSER` setzen.
+Tests: `node --test tests/test_*.js`. `test_browser.js` spielt headless in Chrome oder Edge ohne WebGL (2D-Rückfall): alle Beispiele starten, dann Menü → Editor → Testen → Gewinnen. `test_3d.js` prüft die 3D-Grafik mit Software-WebGL und sucht auf der echten Grafikkarte nach schwarzen Bildern. Anderer Browser: Umgebungsvariable `BROWSER` setzen.
 
 ## Level-Format (Zeichen)
 
@@ -51,9 +51,9 @@ Der Compiler baut daraus das Zeichen-Format und läuft durch `LevelTools.parse`.
 Der Raycaster hat Grenzen (gleich hohe Wände, keine echten Schatten, keine Spiegelungen). Ziel ist ein stilisierter 3D-Look (Toon-Shading, wenige Polygone) mit Three.js. Three.js wird lokal mitgeliefert (kein CDN zur Laufzeit).
 
 Vorgehen:
-1. ~~Spiellogik von Rendering trennen~~ erledigt: `logic.js`, `render2d.js`, `game.js`. `render3d.js` erledigt für den Keller.
+1. ~~Spiellogik von Rendering trennen~~ erledigt: `logic.js`, `render2d.js`, `game.js`. `render3d.js` erledigt für Keller und Bibliothek.
 2. `render3d.js`: Level-Builder (ASCII-Raster → Wände, Boden, Decke, Türen, Regale), Laterne als PointLight mit Schatten plus Lichtkegel und Staub, Funki als kleines Licht, Geister als durchscheinende Körper (Lathe-Geometrie), die beim Anleuchten ihre Farbe annehmen und den Raum einfärben.
-3. ~~Keller (Fackeln, Steinbögen)~~ erledigt, danach Bibliothek, dann Spiegelsaal mit echten Spiegelungen (CubeCamera oder Reflector) und Kronleuchtern.
+3. ~~Keller (Fackeln, Steinbögen)~~ und ~~Bibliothek (Regale, Kerzen, Kronleuchter, Mondfenster)~~ erledigt, dann Spiegelsaal mit echten Spiegelungen (CubeCamera oder Reflector) und Kronleuchtern.
 4. ~~Qualitätsstufen~~ erledigt (Knopf «Grafik», Taste G): Hoch (feiner Laternenschatten, Bloom), Mittel (gröberer Schatten, kein Bloom), Niedrig (Raycaster). Ohne WebGL läuft automatisch 2D. Ruckelt es, schaltet das Spiel selbst herunter, ausser das Kind hat selbst gewählt (`lf_quality`).
 5. Option: Pixel-Look durch Rendern in 320x180 und Hochskalieren mit `image-rendering: pixelated`.
 
@@ -68,7 +68,8 @@ Eine Vorschau (Keller und Spiegelsaal, Three.js r128) wurde im Chat gebaut: Held
 4. Weitere Raumlooks pro Thema (Fackeln, Kerzen, Kronleuchter).
 5. LLM-Anbindung für freie Levelbeschreibungen.
 6. Ton: bessere Effekte und Musik pro Thema.
-7. Default-Tempo ggf. auf «Langsam», wenn Kinder noch seekrank werden.
+7. **Geister besser verstecken** (Wunsch aus dem Spieltest: Sie «sind einfach da» und zu leicht zu finden). Für spätere Levels, von Level zu Level schwieriger: in Nischen, hinter Regalen oder im Dunkeln, zuerst nur Augen, Kichern oder ein Schatten als Hinweis. Manche huschen weg und verstecken sich neu. Funki hilft nach einer Weile. Level 1 bleibt einfach. `hidden` gibt es in `logic.js` schon für Typ 3.
+8. Default-Tempo ggf. auf «Langsam», wenn Kinder noch seekrank werden.
 
 ## Geister-Designer (Anforderung)
 

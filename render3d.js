@@ -5,8 +5,12 @@
    Karte (x, y) liegt in 3D auf (x, z), y zeigt nach oben, ein Feld ist 1 gross. */
 var Render3D = (function () {
   /* Themen mit fertigem 3D-Look. Alle anderen zeigt game.js in 2D. */
-  const THEMES = ['keller'];
-  const H = 1.6;                      /* Raumhöhe */
+  const THEMES = ['keller', 'bibliothek'];
+  /* h: Raumhöhe, core: Wand hinter den Steinen, sky/ground: Grundlicht von oben und unten */
+  const STYLES = {
+    keller: { h: 1.6, fog: 0x0a0c1c, density: 0.11, sky: 0x8a94cc, ground: 0x2e2a40, hemi: 0.8, core: 0x2b2d42, arch: 0x8088a6, stone: 0x99a0bd },
+    bibliothek: { h: 2.2, fog: 0x100a10, density: 0.1, sky: 0x9a8cb8, ground: 0x33262c, hemi: 0.75, core: 0x241a18, arch: 0x5e4436, stone: 0x7c5c48 }
+  };
   const ARCH_R = 0.42, ARCH_Y = 0.88; /* Bogen: Radius und Höhe des Ansatzes */
   const CHUNK = 8;
   const DIRS = [[1, 0], [0, 1], [-1, 0], [0, -1]];
@@ -43,11 +47,11 @@ var Render3D = (function () {
     const glow = (color, more) => new T.MeshBasicMaterial(Object.assign({ color: color }, more));
 
     const M = {
-      tint: toon(0xffffff), mortar: toon(0x2b2d42), wood: toon(0x7a4a28), iron: toon(0x34384e), arch: toon(0x8088a6),
+      tint: toon(0xffffff), wood: toon(0x7a4a28), iron: toon(0x34384e),
       gold: toon(0xf5c542, { emissive: 0xd08a10, emissiveIntensity: 0.7 }),
       oil: toon(0xe08a1e, { emissive: 0xc05a00, emissiveIntensity: 0.6 }),
       star: toon(0xffe27a, { emissive: 0xffb020, emissiveIntensity: 0.7 }),
-      flameOut: glow(0xff8a24, { transparent: true, opacity: 0.85 }), flameIn: glow(0xffe9a0),
+      flameOut: glow(0xff9a2c, { transparent: true, opacity: 0.9 }), flameIn: glow(0xfff2c0),
       white: toon(0xffffff, { emissive: 0xffffff, emissiveIntensity: 0.45 }), dark: glow(0x141428), pink: glow(0xf4a0b8)
     };
 
@@ -86,14 +90,17 @@ var Render3D = (function () {
       path.moveTo(-r, 0); path.lineTo(-r, ARCH_Y); path.absarc(0, ARCH_Y, r, Math.PI, 0, true); path.lineTo(r, 0); path.lineTo(-r, 0);
       return path;
     }
-    const archGeo = (function () {
+    const archGeos = {};
+    function archGeo(h) {
+      if (archGeos[h]) return archGeos[h];
       const s = new T.Shape();
       s.moveTo(-0.5, 0); s.lineTo(-ARCH_R, 0); s.lineTo(-ARCH_R, ARCH_Y); s.absarc(0, ARCH_Y, ARCH_R, Math.PI, 0, true);
-      s.lineTo(ARCH_R, 0); s.lineTo(0.5, 0); s.lineTo(0.5, H); s.lineTo(-0.5, H); s.lineTo(-0.5, 0);
+      s.lineTo(ARCH_R, 0); s.lineTo(0.5, 0); s.lineTo(0.5, h); s.lineTo(-0.5, h); s.lineTo(-0.5, 0);
       const g = new T.ExtrudeGeometry(s, { depth: 0.34, bevelEnabled: false, curveSegments: 10 });
       g.translate(0, 0, -0.17);
+      archGeos[h] = g;
       return g;
-    })();
+    }
     const doorGeo = new T.ExtrudeGeometry(opening(new T.Shape(), ARCH_R - 0.01), { depth: 0.07, bevelEnabled: false, curveSegments: 10 });
     doorGeo.translate(0, 0, -0.035);
     const gateGeo = new T.ShapeGeometry(opening(new T.Shape(), ARCH_R), 10);
@@ -122,18 +129,98 @@ var Render3D = (function () {
     const bottleGeo = new T.LatheGeometry([[0, -0.1], [0.07, -0.1], [0.078, -0.06], [0.07, 0.02], [0.028, 0.06], [0.026, 0.1]].map((p) => new T.Vector2(p[0], p[1])), 14);
     const springGeo = new T.TorusGeometry(0.035, 0.009, 6, 12);
 
+    const sheetGeo = new T.PlaneGeometry(1, 1); sheetGeo.translate(0, 0, 0.012);
+    const candleGeo = cyl(0.017, 0.019, 0.11, 8), chainGeo = cyl(0.008, 0.008, 1, 6);
+    const hoopGeo = new T.TorusGeometry(0.3, 0.018, 8, 24), rugGeo = new T.PlaneGeometry(1.9, 1.9);
+    rugGeo.rotateX(-Math.PI / 2);
+    const gothic = function (r, h) {
+      const p = new T.Shape();
+      p.moveTo(-r, 0); p.lineTo(-r, h); p.quadraticCurveTo(-r * 0.9, h + r * 0.9, 0, h + r * 1.35); p.quadraticCurveTo(r * 0.9, h + r * 0.9, r, h); p.lineTo(r, 0); p.lineTo(-r, 0);
+      return p;
+    };
+    const windowGeo = new T.ShapeGeometry(gothic(0.26, 0.55), 8), windowRim = new T.ShapeGeometry(gothic(0.32, 0.56), 8);
+
+    /* Gemalte Flächen */
+    function painted(w, h, draw) {
+      const c = document.createElement('canvas'); c.width = w; c.height = h;
+      draw(c.getContext('2d'), w, h);
+      const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4;
+      return t;
+    }
+    const oval = (g, col, x, y, a, b) => { g.fillStyle = col; g.beginPath(); g.ellipse(x, y, a, b, 0, 0, 7); g.fill(); };
+    M.wax = toon(0xf6ead0, { emissive: 0xffc890, emissiveIntensity: 0.35 });
+    M.paper = toon(0xffffff, { map: painted(128, 192, function (g, w, h) {
+      g.fillStyle = '#5c2434'; g.fillRect(0, 0, w, h);
+      g.fillStyle = '#682a3a'; for (let x = 0; x < w; x += 32) g.fillRect(x, 0, 16, h);
+      const deco = (x, y) => {
+        g.fillStyle = '#94703f';
+        g.beginPath(); g.moveTo(x, y - 13); g.lineTo(x + 7, y); g.lineTo(x, y + 13); g.lineTo(x - 7, y); g.fill();
+        [[-11, 0], [11, 0], [0, -19], [0, 19]].forEach((o) => oval(g, '#94703f', x + o[0], y + o[1], 3, 3));
+        oval(g, '#5c2434', x, y, 2.5, 4);
+      };
+      for (let j = 0; j < 4; j++) for (let i = 0; i < 2; i++) deco(i * 64 + (j % 2 ? 56 : 24), 24 + j * 48);
+    }) });
+    M.rug = toon(0xffffff, { map: painted(128, 128, function (g) {
+      [['#7a1f2c', 0], ['#d8a84a', 6], ['#2f4a78', 10], ['#d8a84a', 24], ['#8c2a36', 27]].forEach((o) => { g.fillStyle = o[0]; g.fillRect(o[1], o[1], 128 - 2 * o[1], 128 - 2 * o[1]); });
+      g.save(); g.translate(64, 64);
+      for (let i = 0; i < 8; i++) { g.rotate(Math.PI / 4); oval(g, '#d8a84a', 0, -20, 5, 12); }
+      g.restore(); oval(g, '#2f4a78', 64, 64, 9, 9);
+      g.fillStyle = '#d8a84a'; for (let i = 0; i < 7; i++) [[17, 17 + i * 15.6], [111, 17 + i * 15.6], [17 + i * 15.6, 17], [17 + i * 15.6, 111]].forEach((p) => oval(g, '#e8c878', p[0], p[1], 2.5, 2.5));
+    }) });
+    const ghostFace = function (g, col, hat) {
+      oval(g, col, 40, 50, 20, 24); g.fillRect(20, 50, 40, 34);
+      [26, 40, 54].forEach((x) => oval(g, col, x, 84, 7, 6));
+      [33, 47].forEach((x) => { oval(g, '#fff', x, 48, 4.5, 6); oval(g, '#1a1a30', x, 49, 2, 3); });
+      g.strokeStyle = '#1a1a30'; g.lineWidth = 2; g.beginPath(); g.arc(40, 58, 6, 0.3, 2.8); g.stroke();
+      hat(g);
+    };
+    M.pictures = [
+      function (g) { g.fillStyle = '#3c5a58'; g.fillRect(0, 0, 80, 100); ghostFace(g, '#9fb8e8', (q) => { q.fillStyle = '#1c1c38'; q.fillRect(22, 27, 36, 4); q.fillRect(29, 8, 22, 20); q.fillStyle = '#b04050'; q.fillRect(29, 22, 22, 4); }); },
+      function (g) { g.fillStyle = '#5a3c58'; g.fillRect(0, 0, 80, 100); ghostFace(g, '#f0a8c8', (q) => { q.fillStyle = '#f0c040'; q.beginPath(); q.moveTo(24, 30); q.lineTo(22, 12); q.lineTo(32, 21); q.lineTo(40, 8); q.lineTo(48, 21); q.lineTo(58, 12); q.lineTo(56, 30); q.fill(); }); },
+      function (g) {
+        g.fillStyle = '#26386a'; g.fillRect(0, 0, 80, 100); oval(g, '#ffeeb0', 58, 22, 10, 10);
+        g.fillStyle = '#38507a'; g.beginPath(); g.moveTo(0, 70); g.quadraticCurveTo(40, 45, 80, 72); g.lineTo(80, 100); g.lineTo(0, 100); g.fill();
+        g.fillStyle = '#151c38'; g.fillRect(20, 42, 34, 34); g.fillRect(14, 34, 10, 42); g.fillRect(50, 30, 10, 46);
+        [[12, 34, 19, 20, 26, 34], [48, 30, 55, 14, 62, 30]].forEach((p) => { g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(p[2], p[3]); g.lineTo(p[4], p[5]); g.fill(); });
+        g.fillStyle = '#ffd070'; [[28, 50], [40, 50], [17, 42], [53, 38]].forEach((p) => g.fillRect(p[0], p[1], 5, 7));
+      }
+    ].map((draw) => toon(0xffffff, { map: painted(80, 100, draw) }));
+    M.night = glow(0xffffff, { map: painted(64, 128, function (g, w, h) {
+      const c = g.createLinearGradient(0, 0, 0, h); c.addColorStop(0, '#3a5aa8'); c.addColorStop(1, '#7a9ad8'); g.fillStyle = c; g.fillRect(0, 0, w, h);
+      oval(g, '#fff6d8', 44, 42, 9, 9); oval(g, '#4a6ab4', 40, 39, 8, 8);
+      [[14, 30], [24, 62], [52, 74], [12, 88], [30, 22]].forEach((p) => oval(g, '#ffffff', p[0], p[1], 1.3, 1.3));
+    }) });
+    /* ShapeGeometry nutzt Meter als Bildkoordinaten. Hier auf 0 bis 1 umrechnen. */
+    (function () { const p = windowGeo.attributes.position, uv = windowGeo.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / 0.52 + 0.5, p.getY(i) / 0.91); })();
+    M.moon = glow(0x7aa0ff, { transparent: true, opacity: 0.2, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide });
+
+    const flameGeo = new T.ConeGeometry(0.05, 0.2, 8); flameGeo.translate(0, 0.08, 0);
+    function flame(parent, x, y, z, size) {
+      return { a: mesh(flameGeo, M.flameOut, parent, x, y, z, size), b: mesh(flameGeo, M.flameIn, parent, x, y, z, size * 0.6), s: size };
+    }
+    /* Heller Schein auf der Wand, auch wenn gerade kein echtes Licht dort steht */
+    const glowMat = glow(0xff9a48, { map: haloTex, transparent: true, opacity: 0.4, blending: T.AdditiveBlending, depthWrite: false });
+    const glowSoft = glowMat.clone(); glowSoft.opacity = 0.16;
+    function wallGlow(g, y, wide, mat) { mesh(sheetGeo, mat || glowMat, g, 0, y, 0.09, wide ? 1.9 : 0.95, 1.5, 1); }
+
     /* ---------- Lichter (feste Anzahl, damit nichts ruckelt) ---------- */
 
-    scene.add(new T.HemisphereLight(0x8a94cc, 0x2e2a40, 0.8));
+    let style = STYLES.keller, H = style.h;
+    const sky = new T.HemisphereLight(style.sky, style.ground, style.hemi);
+    scene.add(sky);
     const lantern = new T.SpotLight(0xffc67a, 6, 8, 0.6, 0.55, 1);
     lantern.castShadow = true;
     lantern.shadow.bias = -0.002; lantern.shadow.normalBias = 0.02;
     lantern.shadow.camera.near = 0.08;
     scene.add(lantern, lantern.target);
     const near = new T.PointLight(0xffb866, 0.8, 2.6, 1.4);
-    const funkiLight = new T.PointLight(0xe8ff9a, 0.35, 1.8, 1.5);
+    const funkiLight = new T.PointLight(0xe8ff9a, 0.8, 1.8, 1.5);
     scene.add(near, funkiLight);
-    const wallLights = [0, 1, 2].map(function () { const l = new T.PointLight(0xff8f3a, 0, 4.2, 1.5); l.userData = { src: null, k: 0 }; scene.add(l); return l; });
+    /* Feste Wandlichter: Ihre Schatten werden nur neu gerechnet, wenn sich etwas ändert. */
+    const wallLights = [0, 1, 2, 3].map(function () {
+      const l = new T.PointLight(0xff8f3a, 0, 5, 1.4);
+      l.castShadow = true; l.shadow.autoUpdate = false; l.shadow.mapSize.set(512, 512);
+      l.shadow.camera.near = 0.05; l.shadow.bias = -0.004; l.shadow.normalBias = 0.03; l.userData = { src: null, k: 0 }; scene.add(l); return l; });
     const ghostLights = [0, 1].map(function () { const l = new T.PointLight(0xffffff, 0, 3.6, 1.4); scene.add(l); return l; });
 
     /* Sichtbarer Lichtkegel der Laterne. t kann am Rand knapp über 1 liegen, und pow einer negativen
@@ -263,7 +350,7 @@ var Render3D = (function () {
     /* ---------- Level bauen ---------- */
 
     let level = null, doors = [], torches = [], lightsrc = [], itemObjs = [], ghostObjs = [], secretObj = null, gate = null;
-    let ownMats = [];
+    let ownMats = [], decor = [], taken = 0;
     const tmpO = new T.Object3D(), tmpC = new T.Color(), tmpC2 = new T.Color();
     const own = (m) => { ownMats.push(m); return m; };
 
@@ -300,8 +387,13 @@ var Render3D = (function () {
     }
     const shade = (hex, k) => new T.Color(hex).multiplyScalar(k);
 
-    function load() {
+    function load(parsed) {
       unload();
+      style = STYLES[parsed.theme] || STYLES.keller; H = style.h;
+      const library = style === STYLES.bibliothek;
+      scene.background.setHex(style.fog); scene.fog.color.setHex(style.fog); scene.fog.density = style.density;
+      sky.color.setHex(style.sky); sky.groundColor.setHex(style.ground); sky.intensity = style.hemi;
+      decor = []; taken = 0;
       level = new T.Group(); scene.add(level);
       doors = []; torches = []; lightsrc = []; itemObjs = []; ghostObjs = []; secretObj = null; gate = null;
       wallLights.forEach((l) => { l.userData.src = null; l.userData.k = 0; l.intensity = 0; });
@@ -313,7 +405,7 @@ var Render3D = (function () {
 
       for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
         if (solid(x, y)) continue;
-        floorAndCeiling(bt, x, y);
+        if (library) libraryFloor(bt, x, y, solid); else floorAndCeiling(bt, x, y);
 
         for (const d of DIRS) {
           const nx = x + d[0], ny = y + d[1];
@@ -322,20 +414,26 @@ var Render3D = (function () {
           if (!boxes.has(key)) {
             boxes.add(key);
             tmpO.position.set(nx + 0.5, H / 2, ny + 0.5); tmpO.rotation.set(0, 0, 0); tmpO.scale.set(1, H, 1);
-            bt.add('wall', Math.max(0, nx), Math.max(0, ny), null);
+            bt.add('wall', Math.max(0, nx), Math.max(0, ny), new T.Color(style.core));
           }
           /* Sicht auf die Wand: n zeigt in den Raum, t läuft nach rechts */
           const n = [-d[0], -d[1]], ry = Math.atan2(n[0], n[1]), t = [Math.round(Math.cos(ry)), Math.round(-Math.sin(ry))];
-          const f = { x: x, y: y, n: n, t: t, ry: ry, cx: x + 0.5 + d[0] * 0.5, cy: y + 0.5 + d[1] * 0.5, kind: at(nx, ny) };
+          const f = { x: x, y: y, n: n, t: t, ry: ry, cx: x + 0.5 + d[0] * 0.5, cy: y + 0.5 + d[1] * 0.5, kind: at(nx, ny), edge: nx <= 0 || ny <= 0 || nx >= MW - 1 || ny >= MH - 1 };
           faces.push(f);
           const place = function (u, v, w, h, depth, color, kind) {
             tmpO.position.set(f.cx + t[0] * u, v, f.cy + t[1] * u);
             tmpO.rotation.set(0, ry, 0); tmpO.scale.set(w, h, depth);
             bt.add(kind || 'stone', x, y, color);
           };
-          if (f.kind === 'B') { shelf(place, nx, ny, d); continue; }
+          if (f.kind === 'B') {
+            /* Schmalseite einer Regalreihe: Holz statt Bücher */
+            const row = at(nx + d[0], ny + d[1]) === 'B' && at(nx + t[0], ny + t[1]) !== 'B' && at(nx - t[0], ny - t[1]) !== 'B';
+            if (row) shelfEnd(place); else { shelf(place, nx, ny, d); if (library && hash(x, y, 90) < 0.3) bookPile(bt, f); }
+            continue;
+          }
           const same = (k) => { const ax = x + t[0] * k, ay = y + t[1] * k; return !solid(ax, ay) && solid(ax + d[0], ay + d[1]) && at(ax + d[0], ay + d[1]) !== 'B'; };
-          bricks(place, f, same(-1), same(1));
+          f.wide = same(-1) && same(1);
+          if (library) panels(place, f); else bricks(place, f, same(-1), same(1));
         }
         arches(bt, at, solid, x, y);
       }
@@ -345,12 +443,13 @@ var Render3D = (function () {
         if (f.kind !== '#' || hash(f.x, f.y, 50 + f.n[0] * 2 + f.n[1]) > 0.45 || torches.length >= 40) return;
         if (at(f.x, f.y) !== '.' || solid(f.x + f.n[0], f.y + f.n[1])) return;
         if (torches.some((o) => Math.hypot(o.x - f.cx, o.y - f.cy) < 3.6)) return;
-        addTorch(f);
+        if (library) addSconce(f); else addTorch(f);
       });
+      if (library) decorate(bt, faces, solid);
 
       bt.build({
-        stone: { geo: stoneGeo, mat: M.tint }, box: { geo: boxGeo, mat: M.tint }, wall: { geo: boxGeo, mat: M.mortar, cast: true },
-        arch: { geo: archGeo, mat: M.arch, cast: true }
+        stone: { geo: stoneGeo, mat: M.tint }, box: { geo: boxGeo, mat: M.tint }, wall: { geo: boxGeo, mat: M.tint, cast: true },
+        arch: { geo: archGeo(H), mat: M.tint, cast: true }, paper: { geo: sheetGeo, mat: M.paper }
       });
       G.items.forEach(addItem);
       G.ghosts.forEach(function (gh) { const o = makeGhost(gh.type); own(o.mat); o.gh = gh; level.add(o.g); ghostObjs.push(o); });
@@ -379,6 +478,125 @@ var Render3D = (function () {
       }
     }
 
+    /* ---------- Bibliothek ---------- */
+
+    function libraryFloor(bt, x, y, solid) {
+      tmpO.position.set(x + 0.5, -0.06, y + 0.5); tmpO.rotation.set(0, 0, 0); tmpO.scale.set(1, 0.06, 1);
+      bt.add('box', x, y, shade(0x22130c, 1));
+      /* Dielen laufen entlang x, jede zweite Reihe um ein Feld versetzt */
+      for (let r = 0; r < 4; r++) {
+        const starts = (x + y * 4 + r) % 2 === 0;
+        if (!starts && !solid(x - 1, y)) continue;
+        const len = starts && !solid(x + 1, y) ? 2 : 1;
+        tmpO.position.set(x + len / 2, -0.02, y + 0.125 + r * 0.25); tmpO.rotation.set(-Math.PI / 2, 0, 0); tmpO.scale.set(len - 0.012, 0.238, 0.02);
+        bt.add('stone', x, y, shade(0x7d5a45, 0.72 + hash(x, y * 4 + r, 1) * 0.4));
+      }
+      /* Kassettendecke */
+      tmpO.position.set(x + 0.5, H + 0.03, y + 0.5); tmpO.rotation.set(0, 0, 0); tmpO.scale.set(1, 0.06, 1);
+      bt.add('box', x, y, shade(0x40302a, 0.8 + hash(x >> 1, y >> 1, 2) * 0.25));
+      if (x % 2 === 0) { tmpO.position.set(x, H - 0.06, y + 0.5); tmpO.scale.set(0.13, 0.12, 1.001); bt.add('box', x, y, shade(0x583e30, 0.9)); }
+      if (y % 2 === 0) { tmpO.position.set(x + 0.5, H - 0.05, y); tmpO.scale.set(1.001, 0.1, 0.11); bt.add('box', x, y, shade(0x583e30, 0.9)); }
+    }
+
+    /* Wand: unten Holztäfelung, oben Tapete */
+    function panels(place, f) {
+      const wood = shade(0x664636, 0.95), dark = shade(0x4a3429, 0.95);
+      place(0, 0.32, 1, 0.64, 0.04, dark, 'box');
+      [-0.25, 0.25].forEach((u, i) => place(u, 0.36, 0.4, 0.38, 0.05, shade(0x6f4e3c, 0.85 + hash(f.x * 5 + i, f.y * 5 + f.n[0] * 2 + f.n[1], 5) * 0.2)));
+      place(0, 0.06, 1, 0.12, 0.1, wood, 'box');
+      place(0, 0.66, 1, 0.05, 0.12, wood, 'box');
+      place(0, (0.68 + H) / 2, 1, H - 0.68, 1, shade(0xffffff, 1), 'paper');
+      place(0, H - 0.05, 1, 0.1, 0.14, wood, 'box');
+    }
+
+    function shelfEnd(place) {
+      const wood = shade(0x634535, 0.9);
+      place(0, H / 2, 1, H, 0.05, wood, 'box');
+      [0.22, 0.72].forEach((v) => place(0, H * (v + 0.02), 0.7, H * 0.42, 0.06, shade(0x6f4e3c, 0.9)));
+    }
+
+    function bookPile(bt, f) {
+      const u = (hash(f.x, f.y, 91) - 0.5) * 0.5, n = 2 + (hash(f.x, f.y, 92) * 3 | 0);
+      for (let i = 0; i < n; i++) {
+        tmpO.position.set(f.cx + f.n[0] * 0.2 + f.t[0] * u, 0.025 + i * 0.045, f.cy + f.n[1] * 0.2 + f.t[1] * u);
+        tmpO.rotation.set(0, f.ry + (hash(f.x, f.y, 93 + i) - 0.5) * 0.9, 0); tmpO.scale.set(0.2, 0.042, 0.14);
+        bt.add('box', f.x, f.y, shade(BOOKS[(hash(f.x, f.y, 97 + i) * 6) | 0], 0.9));
+      }
+    }
+
+    /* Wandleuchter mit zwei Kerzen */
+    function addSconce(f) {
+      const g = new T.Group(); g.position.set(f.cx, 1.12, f.cy); g.rotation.y = f.ry; level.add(g);
+      mesh(ballGeo, M.gold, g, 0, 0, 0.03, 0.05, 0.08, 0.02);
+      mesh(boxGeo, M.gold, g, 0, -0.02, 0.09, 0.018, 0.018, 0.12); mesh(boxGeo, M.gold, g, 0, -0.02, 0.15, 0.2, 0.018, 0.018);
+      const flames = [-0.09, 0.09].map(function (u) {
+        mesh(cupGeo, M.gold, g, u, 0, 0.15, 0.8); mesh(candleGeo, M.wax, g, u, 0.07, 0.15);
+        return flame(g, u, 0.125, 0.15, 0.7);
+      });
+      const h = halo(0xffb45a, 1.1, 0.75); h.position.set(0, 0.17, 0.16); g.add(h);
+      wallGlow(g, 0.2, f.wide, glowSoft);
+      const o = { g: g, flames: flames, halo: h, bright: 0.42, x: f.cx, y: f.cy, seed: 0.1 + hash(f.x, f.y, 60) * 9 };
+      torches.push(o);
+      lightsrc.push({ x: f.cx + f.n[0] * 0.3, y: f.cy + f.n[1] * 0.3, h: 1.35, color: 0xffc088, k: 1.5, seed: o.seed, torch: o });
+    }
+
+    function addChandelier(x, y) {
+      const g = new T.Group(); g.position.set(x, H - 0.5, y); level.add(g);
+      mesh(chainGeo, M.gold, g, 0, 0.27, 0, 1, 0.46, 1);
+      const ring = mesh(hoopGeo, M.gold, g); ring.rotation.x = Math.PI / 2;
+      [0, Math.PI / 3, -Math.PI / 3].forEach((a) => { const b = mesh(boxGeo, M.gold, g, 0, 0, 0, 0.6, 0.014, 0.014); b.rotation.y = a; });
+      mesh(ballGeo, M.gold, g, 0, 0, 0, 0.045);
+      const flames = [];
+      for (let i = 0; i < 6; i++) {
+        const a = i * Math.PI / 3, u = Math.cos(a) * 0.3, v = Math.sin(a) * 0.3;
+        mesh(cupGeo, M.gold, g, u, 0.02, v, 0.7); mesh(candleGeo, M.wax, g, u, 0.08, v);
+        flames.push(flame(g, u, 0.135, v, 0.65));
+      }
+      const h = halo(0xffc070, 1.7, 0.6); h.position.y = 0.16; g.add(h);
+      const o = { g: g, flames: flames, halo: h, bright: 0.3, x: x, y: y, seed: 0.1 + hash(x, y, 61) * 9 };
+      torches.push(o);
+      lightsrc.push({ x: x, y: y, h: H - 0.35, color: 0xffcc98, k: 2.4, seed: o.seed, torch: o });
+      /* Teppich darunter */
+      const rug = mesh(rugGeo, M.rug, level, x, 0.012, y); rug.receiveShadow = true;
+    }
+
+    function addPicture(f, i) {
+      const g = new T.Group(); g.position.set(f.cx, 1.2, f.cy); g.rotation.y = f.ry; level.add(g);
+      mesh(boxGeo, M.gold, g, 0, 0, 0.02, 0.5, 0.6, 0.06);
+      mesh(sheetGeo, M.pictures[i % M.pictures.length], g, 0, 0, 0.042, 0.4, 0.5, 1);
+      decor.push({ g: g, x: f.cx, y: f.cy });
+    }
+
+    /* Fenster mit Mondlicht, das auf den Boden fällt */
+    function addWindow(f) {
+      const g = new T.Group(); g.position.set(f.cx, 0.74, f.cy); g.rotation.y = f.ry; level.add(g);
+      mesh(windowRim, M.wood, g, 0, 0, 0.02); mesh(windowGeo, M.night, g, 0, 0, 0.035);
+      mesh(boxGeo, M.wood, g, 0, 0.42, 0.045, 0.03, 0.86, 0.03);
+      [0.25, 0.55].forEach((v) => mesh(boxGeo, M.wood, g, 0, v, 0.045, 0.52, 0.025, 0.03));
+      mesh(boxGeo, M.wood, g, 0, -0.02, 0.07, 0.68, 0.04, 0.14);
+      const h = halo(0x6a90e0, 1.3, 0.28); h.position.set(0, 0.45, 0.12); g.add(h);
+      const patch = mesh(windowGeo, M.moon, g, 0, -0.728, 0.25, 1.15, 1.2, 1); patch.rotation.x = Math.PI / 2;
+      decor.push({ g: g, x: f.cx, y: f.cy });
+    }
+
+    function decorate(bt, faces, solid) {
+      const far = (list, x, y, d) => !list.some((o) => Math.hypot(o.x - x, o.y - y) < d);
+      const map = G.map, MW = G.MW, MH = G.MH;
+      for (let y = 1; y < MH - 1; y++) for (let x = 1; x < MW - 1; x++) {
+        let open = true;
+        for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (solid(x + i, y + j) || map[y + j][x + i] === 'D' || map[y + j][x + i] === 'E') open = false;
+        if (open && torches.length < 40 && far(torches.filter((o) => o.flames.length === 6), x + 0.5, y + 0.5, 6.5)) addChandelier(x + 0.5, y + 0.5);
+      }
+      faces.forEach(function (f, i) {
+        if (f.kind !== '#' || map[f.y][f.x] !== '.' || solid(f.x + f.n[0], f.y + f.n[1])) return;
+        if (!far(torches.filter((o) => o.flames.length === 2), f.cx, f.cy, 0.9) || !far(decor, f.cx, f.cy, 1.5) || decor.length >= 40) return;
+        const k = hash(f.x, f.y, 70 + f.n[0] * 2 + f.n[1]);
+        if (f.edge && k < 0.45) addWindow(f); else if (k > 0.4) addPicture(f, (hash(f.x, f.y, 80) * 97) | 0);
+      });
+    }
+
+    /* ---------- Keller ---------- */
+
     /* Mauersteine im Verband. left, right: Die Wand geht dort gerade weiter. */
     function bricks(place, f, left, right) {
       const rows = 5, rh = H / rows, along = f.x * f.t[0] + f.y * f.t[1];
@@ -400,17 +618,18 @@ var Render3D = (function () {
       let begins = false;
       if (sideX && !solid(x, y - 1) && !solid(x, y + 1)) begins = !(tunnelX(y - 1) && tunnelX(y + 1));
       else if (sideY && !solid(x - 1, y) && !solid(x + 1, y)) begins = !(tunnelY(x - 1) && tunnelY(x + 1));
+      if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some((d) => at(x + d[0], y + d[1]) === 'B')) begins = false;
       if (!begins && c !== 'D' && c !== 'E') return;
       /* turn: 90 Grad, wenn der Durchgang entlang x läuft */
       const alongX = sideX ? false : sideY ? true : !(solid(x, y - 1) || solid(x, y + 1));
       const turn = alongX ? Math.PI / 2 : 0;
       tmpO.position.set(x + 0.5, 0, y + 0.5); tmpO.rotation.set(0, turn, 0); tmpO.scale.set(1, 1, 1);
-      bt.add('arch', x, y, null);
+      bt.add('arch', x, y, new T.Color(style.arch));
       for (const s of [-1, 1]) for (let i = 0; i < 9; i++) {
         const a = Math.PI * (i + 0.5) / 9, rr = ARCH_R + 0.055, u = Math.cos(a) * rr;
         tmpO.position.set(x + 0.5 + Math.cos(turn) * u + Math.sin(turn) * s * 0.18, ARCH_Y + Math.sin(a) * rr, y + 0.5 - Math.sin(turn) * u + Math.cos(turn) * s * 0.18);
         tmpO.rotation.set(0, turn, 0); tmpO.rotateZ(a - Math.PI / 2); tmpO.scale.set(0.15, i === 4 ? 0.17 : 0.12, i === 4 ? 0.09 : 0.06);
-        bt.add('box', x, y, shade(0x99a0bd, 0.85 + hash(x * 9 + i, y, 8) * 0.25));
+        bt.add('box', x, y, shade(style.stone, 0.85 + hash(x * 9 + i, y, 8) * 0.25));
       }
       if (c === 'D') addDoor(x, y, turn);
       if (c === 'E') addGate(x, y, turn);
@@ -431,14 +650,15 @@ var Render3D = (function () {
 
     const BOOKS = [0xa83a3a, 0x3a5fa8, 0x3a8a5a, 0xb8862e, 0x74468f, 0x9a5a34];
     function shelf(place, nx, ny, d) {
-      const wood = shade(0x7a4a28, 0.9);
-      for (let i = 0; i <= 4; i++) place(0, 0.03 + i * 0.385, 1, 0.05, 0.2, wood, 'box');
+      const wood = shade(0x634535, 0.9);
+      const rows = Math.round(H / 0.4), step = (H - 0.06) / rows;
+      for (let i = 0; i <= rows; i++) place(0, 0.03 + i * step, 1, 0.05, 0.2, wood, 'box');
       [-0.48, 0.48].forEach((u) => place(u, H / 2, 0.05, H, 0.2, wood, 'box'));
-      for (let r = 0; r < 4; r++) for (let i = 0; i < 8; i++) {
+      for (let r = 0; r < rows; r++) for (let i = 0; i < 8; i++) {
         const s = r * 8 + i + (d[0] * 3 + d[1]) * 50 + 200;
         if (hash(nx, ny, s) < 0.12) continue;
         const h = 0.2 + hash(nx, ny, s + 400) * 0.11;
-        place(-0.4 + i * 0.114, 0.055 + r * 0.385 + h / 2, 0.1, h, 0.07, shade(BOOKS[(hash(nx, ny, s + 800) * 6) | 0], 0.9), 'stone');
+        place(-0.4 + i * 0.114, 0.055 + r * step + h / 2, 0.1, h, 0.07, shade(BOOKS[(hash(nx, ny, s + 800) * 6) | 0], 0.9), 'stone');
       }
     }
 
@@ -469,21 +689,21 @@ var Render3D = (function () {
       const h = halo(0xffc860, 2.2, 0.4); h.position.set(x + 0.5, 0.75, y + 0.5); level.add(h);
       gate = { mat: mat, halo: h };
       const out = DIRS.find((d) => !G.isSolid(x + d[0], y + d[1])) || [0, 0];
-      lightsrc.push({ x: x + 0.5 + out[0] * 0.55, y: y + 0.5 + out[1] * 0.55, h: 0.8, color: 0xffc870, k: 1.3, seed: 0 });
+      lightsrc.push({ x: x + 0.5 + out[0] * 0.55, y: y + 0.5 + out[1] * 0.55, h: 0.8, color: 0xffc870, k: 3.5, seed: 0 });
     }
 
-    const stickGeo = cyl(0.024, 0.016, 0.26, 7), flameGeo = new T.ConeGeometry(0.05, 0.2, 8), cupGeo = cyl(0.042, 0.026, 0.05, 8);
-    flameGeo.translate(0, 0.08, 0);
+    const stickGeo = cyl(0.024, 0.016, 0.26, 7), cupGeo = cyl(0.042, 0.026, 0.05, 8);
     function addTorch(f) {
       const g = new T.Group(); g.position.set(f.cx, 0.92, f.cy); g.rotation.y = f.ry; level.add(g);
       const arm = new T.Group(); arm.position.z = 0.15; arm.rotation.x = 0.32; g.add(arm);
       mesh(stickGeo, M.wood, arm); mesh(cupGeo, M.iron, arm, 0, 0.14, 0); mesh(boxGeo, M.iron, g, 0, -0.04, 0.1, 0.03, 0.03, 0.1);
       const fl = new T.Group(); fl.position.set(0, 0.16, 0.2); g.add(fl);
-      const a = mesh(flameGeo, M.flameOut, fl), b = mesh(flameGeo, M.flameIn, fl, 0, 0, 0, 0.55);
-      const h = halo(0xff8a30, 1.0, 0.55); h.position.set(0, 0.24, 0.2); g.add(h);
-      const o = { g: g, a: a, b: b, halo: h, x: f.cx, y: f.cy, seed: 0.1 + hash(f.x, f.y, 60) * 9 };
+      const flames = [flame(fl, 0, 0, 0, 1.35)];
+      const h = halo(0xff9a3c, 1.3, 0.8); h.position.set(0, 0.26, 0.2); g.add(h);
+      wallGlow(g, 0.3, f.wide);
+      const o = { g: g, flames: flames, halo: h, bright: 0.75, x: f.cx, y: f.cy, seed: 0.1 + hash(f.x, f.y, 60) * 9 };
       torches.push(o);
-      lightsrc.push({ x: f.cx + f.n[0] * 0.3, y: f.cy + f.n[1] * 0.3, h: 1.15, color: 0xff8f3a, k: 1.5, seed: o.seed, torch: o });
+      lightsrc.push({ x: f.cx + f.n[0] * 0.3, y: f.cy + f.n[1] * 0.3, h: 1.15, color: 0xff9a48, k: 6, seed: o.seed, torch: o });
     }
 
     function makeSecret(s) {
@@ -495,6 +715,7 @@ var Render3D = (function () {
       const h = halo(0xffb030, 0.9, 0.2); h.position.z = 0.1; g.add(h);
       const spot = torches.find((o) => Math.hypot(o.x - g.position.x, o.y - g.position.z) < 0.3);
       if (spot) { spot.g.visible = false; lightsrc = lightsrc.filter((l) => l.torch !== spot); }
+      decor.forEach((o) => { if (Math.hypot(o.x - g.position.x, o.y - g.position.z) < 0.3) o.g.visible = false; });
       return { g: g, mat: mat, halo: h, s: s };
     }
 
@@ -507,12 +728,17 @@ var Render3D = (function () {
     }
 
     function tick(dt) {
+      let moved = false;
       for (const d of doors) {
         if (G.map[d.y][d.x] === 'D') continue;
         /* Die Tür schwingt vom Kind weg. */
         if (!d.dir) d.dir = ((G.px - d.x - 0.5) * Math.sin(d.turn) + (G.py - d.y - 0.5) * Math.cos(d.turn)) > 0 ? 1 : -1;
+        if (d.open < 1) moved = true;
         d.open = Math.min(1, d.open + dt * 1.3);
       }
+      const gone = G.items.reduce((n, it) => n + (it.taken ? 1 : 0), 0);
+      if (gone !== taken) { taken = gone; moved = true; }
+      if (moved) wallLights.forEach((l) => { l.shadow.needsUpdate = true; });
 
       /* Die nächsten Wandlichter leuchten wirklich, die anderen glimmen nur. */
       const want = lightsrc.map((s) => ({ s: s, c: Math.hypot(s.x - G.px, s.y - G.py) + (clearLine(G.px, G.py, s.x, s.y) ? 0 : 3.5) }))
@@ -523,7 +749,7 @@ var Render3D = (function () {
         u.k = Math.max(0, u.k - dt * 3.5);
         if (u.k > 0) continue;
         u.src = want.find((s) => !wallLights.some((o) => o.userData.src === s)) || null;
-        if (u.src) { l.position.set(u.src.x, u.src.h, u.src.y); l.color.setHex(u.src.color); }
+        if (u.src) { l.position.set(u.src.x, u.src.h, u.src.y); l.color.setHex(u.src.color); l.shadow.needsUpdate = true; }
       }
 
       for (const o of ghostObjs) {
@@ -584,7 +810,11 @@ var Render3D = (function () {
       }
       for (const o of torches) {
         const k = 1 + 0.13 * Math.sin(t * 11 + o.seed) + 0.08 * Math.sin(t * 23 + o.seed * 3);
-        o.a.scale.set(1, k, 1); o.b.scale.set(0.55, 0.6 * (2 - k), 0.55); o.a.rotation.z = 0.12 * Math.sin(t * 7 + o.seed); o.halo.material.opacity = 0.42 * k;
+        o.flames.forEach(function (f, i) {
+          const q = 1 + (k - 1) * (i % 2 ? -1 : 1);
+          f.a.scale.set(f.s, f.s * q, f.s); f.b.scale.set(f.s * 0.6, f.s * 0.65 * (2 - q), f.s * 0.6); f.a.rotation.z = 0.12 * Math.sin(t * 7 + o.seed + i);
+        });
+        o.halo.material.opacity = o.bright * k;
       }
       for (const l of wallLights) {
         const s = l.userData.src;
@@ -639,7 +869,7 @@ var Render3D = (function () {
       const lit = ghostObjs.filter((o) => o.gh.prog > 0.05).sort((a, b) => dist(a) - dist(b));
       ghostLights.forEach(function (l, i) {
         const o = lit[i];
-        l.intensity = o ? 1.5 * o.gh.prog : 0;
+        l.intensity = o ? 3.5 * o.gh.prog : 0;
         if (o) { l.position.set(o.gh.x, o.g.position.y + 0.45, o.gh.y); l.color.setHex(GHOST_COL[o.gh.type]); }
       });
       const k = clamp(G.camBack / 2, 0, 1);
