@@ -6,7 +6,6 @@ Offene Punkte nach aktuellem Stand. Erledigtes steht in der Git-Historie und nic
 
 - **Geister-Designer:** Kinder gestalten eigene Geister und setzen sie in ihre Levels. Anforderung: `docs/geister-designer.md`.
 - **Geistergalerie:** Freunde sammeln sich in einer Galerie mit Name und Geschichte.
-- **Geheimräume:** Zeichen `%` als verschiebbare Wand oder Regal.
 - **Ton:** bessere Effekte und Musik pro Thema.
 - **Andere Geräte testen:** Tablet, schwächere PCs, Chrome, Firefox und Safari. Bisher nur Edge mit einer GTX 1660 Super.
 

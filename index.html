@@ -60,6 +60,7 @@ button:hover{border-color:var(--gold)}button:focus-visible,textarea:focus-visibl
 <li>Leuchte Geister an, bis sie bunt werden. Dann sind sie Freunde und erzählen etwas.</li>
 <li>Scheue Geister verstecken sich. Achte auf Augen, Kichern und wackelnde Bücher.</li>
 <li>Goldene Schlüssel öffnen die leuchtenden Türen. Mit Öl kann die Laterne ganz hell leuchten.</li>
+<li>Manche Wände schimmern an den Kanten. Lauf dagegen, dahinter ist ein Geheimraum.</li>
 <li>Das Tor mit dem hellen Licht ist der Ausgang. Es gibt kein Game Over.</li>
 </ul>
 </div>
@@ -123,7 +124,7 @@ button:hover{border-color:var(--gold)}button:focus-visible,textarea:focus-visibl
 <ul class="help">
 <li>Raum anlegen: <code>Raum Eingang 6x5.</code> (Breite mal Höhe)</li>
 <li>Wo er liegt: <code>Raum Turm 5x5 unter Eingang.</code> Möglich sind <code>rechts von</code>, <code>links von</code>, <code>unter</code>, <code>über</code>. Ohne Angabe kommt er rechts vom letzten Raum.</li>
-<li>Verbinden: <code>Gang von Eingang nach Turm.</code> ist offen, <code>Tür von Eingang nach Turm.</code> braucht einen Schlüssel.</li>
+<li>Verbinden: <code>Gang von Eingang nach Turm.</code> ist offen, <code>Tür von Eingang nach Turm.</code> braucht einen Schlüssel. <code>Geheimgang von Eingang nach Turm.</code> versteckt sich in der Wand.</li>
 <li>Dinge: <code>In Turm: Ausgang, 2 Sterne.</code> oder <code>Start in Eingang.</code></li>
 <li>Es gibt: Start, Ausgang, Schlüssel, Öl, Stern, Flüsterer, Hüpfer, Schüchterner, Geist, Regal, Säule. Zahlen als 3 oder drei.</li>
 <li>Wo im Raum: <code>in der Ecke</code>, <code>in der Mitte</code>, <code>oben links</code>, <code>links</code>, <code>rechts</code>, <code>oben</code>, <code>unten</code>. Ohne Angabe verteilt das Spiel die Dinge selbst.</li>
@@ -138,7 +139,7 @@ button:hover{border-color:var(--gold)}button:focus-visible,textarea:focus-visibl
 <div class="panel" id="charHelp" hidden>
 <h2>Zeichen</h2>
 <ul id="legend" class="leg"></ul>
-<p style="margin:10px 0 0;color:var(--muted)">Zeilen mit <code>Name:</code> und <code>Thema:</code> (keller, bibliothek, spiegelsaal, schlossgarten) sind optional. Der Rand sollte aus <code>#</code> bestehen.</p>
+<p style="margin:10px 0 0;color:var(--muted)">Zeilen mit <code>Name:</code> und <code>Thema:</code> (keller, bibliothek, spiegelsaal, schlossgarten) sind optional. Der Rand sollte aus <code>#</code> bestehen. Eine Geheimwand <code>%</code> braucht auf beiden Seiten Boden.</p>
 </div>
 <div class="panel">
 <h2>Gespeicherte Levels</h2>

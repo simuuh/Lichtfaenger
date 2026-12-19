@@ -3,7 +3,7 @@
 var LevelTools = (function () {
   var THEMES = ['keller', 'bibliothek', 'spiegelsaal', 'schlossgarten'];
   var DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-  var ALLOWED = '#.SEKDO*123B';
+  var ALLOWED = '#.SEKDO*123B%';
   var ITEM_NAMES = {
     K: 'Schlüssel (K)', O: 'Öl (O)', '*': 'Stern (*)',
     '1': 'Flüsterer (1)', '2': 'Hüpfer (2)', '3': 'Schüchterner (3)'
@@ -24,6 +24,8 @@ var LevelTools = (function () {
         '#.K..#..O..#...*..E#',
         '#..#.#.....#...#...#',
         '#....#.....#...3...#',
+        '########%###########',
+        '########..*#########',
         '####################'
       ].join('\n')
     },
@@ -34,7 +36,7 @@ var LevelTools = (function () {
         'Name: Die Bibliothek',
         'Thema: bibliothek',
         '######################',
-        '#S...#....*########E##',
+        '#S...#....*%..*####E##',
         '#....#.BBB.########D##',
         '#....#.....#.........#',
         '#.K..#.BBB.#....1....#',
@@ -66,6 +68,8 @@ var LevelTools = (function () {
         '#.....#...........#......#',
         '#.....#########.###......#',
         '#.........O..............#',
+        '#####%####################',
+        '#####..*##################',
         '##########################'
       ].join('\n')
     },
@@ -86,6 +90,8 @@ var LevelTools = (function () {
         '#.O..##.##..##.##...#..#',
         '#....#...K..##.##.K.#3.#',
         '#.*..#.................#',
+        '########%###############',
+        '########..*#############',
         '########################'
       ].join('\n')
     },
@@ -174,7 +180,7 @@ var LevelTools = (function () {
     grid = grid.map(function (r) { while (r.length < w) r += '#'; return r; });
     res.rows = grid; res.w = w; res.h = h;
 
-    var counts = { S: 0, E: 0, K: 0, D: 0, O: 0, '*': 0, '1': 0, '2': 0, '3': 0 };
+    var counts = { S: 0, E: 0, K: 0, D: 0, O: 0, '*': 0, '1': 0, '2': 0, '3': 0, '%': 0 };
     var x, y;
     for (y = 0; y < h; y++) {
       for (x = 0; x < w; x++) {
@@ -205,7 +211,9 @@ var LevelTools = (function () {
     for (y = 0; y < h; y++) for (x = 0; x < w; x++) {
       if (g[y][x] === 'D') { doorIdx[x + ',' + y] = doors.length; doors.push([x, y]); }
     }
-    var solid = function (c) { return c === '#' || c === 'B'; };
+    /* Geheimwände gelten als Durchgang. Danach prüft ein zweiter Lauf, ob es auch ohne sie geht. */
+    var closed = false;
+    var solid = function (c) { return c === '#' || c === 'B' || (closed && c === '%'); };
 
     function flood(mask) {
       var seen = new Uint8Array(w * h);
@@ -248,6 +256,12 @@ var LevelTools = (function () {
       }
     }
 
+    for (y = 0; y < h; y++) for (x = 0; x < w; x++) {
+      if (g[y][x] !== '%') continue;
+      var sides = DIRS.filter(function (d) { var c = (g[y + d[1]] || [])[x + d[0]]; return c && !solid(c); }).length;
+      if (sides < 2) res.warnings.push('Die Geheimwand (%) in Reihe ' + (y + 1) + ', Spalte ' + (x + 1) + ' führt nirgendwohin. Lass auf beiden Seiten Boden frei.');
+    }
+
     if (!full.exit) {
       res.errors.push('Der Ausgang (E) ist eingemauert. Es gibt keinen Weg vom Start dorthin.');
       return;
@@ -273,7 +287,11 @@ var LevelTools = (function () {
     }
     if (!dfs(0)) {
       res.errors.push('Mit deinen Schlüsseln kommst du nicht bis zum Ausgang. Liegt ein Schlüssel hinter seiner eigenen Tür?');
+      return;
     }
+    if (!res.counts['%']) return;
+    closed = true; memo = {};
+    if (!dfs(0)) res.warnings.push('Zum Ausgang geht es nur durch eine Geheimwand (%). Das ist knifflig, aber Funki hilft beim Suchen.');
   }
 
   return { parse: parse, EXAMPLES: EXAMPLES, TEMPLATE: TEMPLATE, THEMES: THEMES };

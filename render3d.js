@@ -447,7 +447,7 @@ var Render3D = (function () {
 
     /* ---------- Level bauen ---------- */
 
-    let level = null, doors = [], torches = [], lightsrc = [], itemObjs = [], ghostObjs = [], secretObj = null, gate = null;
+    let level = null, doors = [], torches = [], lightsrc = [], itemObjs = [], ghostObjs = [], secretObj = null, gate = null, slabObjs = [];
     let ownMats = [], decor = [], taken = 0, mirrors = [], probeAt = 0;
     const tmpO = new T.Object3D(), tmpC = new T.Color(), tmpC2 = new T.Color();
     const own = (m) => { ownMats.push(m); return m; };
@@ -475,12 +475,12 @@ var Render3D = (function () {
           const p = parts.get(key);
           tmpO.updateMatrix(); p.m.push(tmpO.matrix.clone()); p.c.push(color);
         },
-        build: function (kinds) {
+        build: function (kinds, parent) {
           parts.forEach(function (p) {
             const k = kinds[p.kind], im = new T.InstancedMesh(k.geo, k.mat, p.m.length);
             p.m.forEach((m, i) => { im.setMatrixAt(i, m); if (p.c[i]) im.setColorAt(i, p.c[i]); });
             im.castShadow = !!k.cast; im.receiveShadow = true;
-            level.add(im);
+            (parent || level).add(im);
           });
         }
       };
@@ -500,13 +500,17 @@ var Render3D = (function () {
       sky.color.setHex(style.sky); sky.groundColor.setHex(style.ground); sky.intensity = style.hemi;
       decor = []; taken = 0;
       level = new T.Group(); scene.add(level);
-      doors = []; torches = []; lightsrc = []; itemObjs = []; ghostObjs = []; secretObj = null; gate = null;
+      slabObjs = []; doors = []; torches = []; lightsrc = []; itemObjs = []; ghostObjs = []; secretObj = null; gate = null;
       wallLights.forEach((l) => { l.userData.src = null; l.userData.k = 0; l.intensity = 0; });
       dustV.forEach((d) => { d.life = 0; });
       const map = G.map, MW = G.MW, MH = G.MH;
       const at = (x, y) => (x < 0 || y < 0 || x >= MW || y >= MH ? '#' : map[y][x]);
       const solid = (x, y) => { const c = at(x, y); return c === '#' || c === 'B'; };
       const bt = batcher(), boxes = new Set(), faces = [];
+      const box = function (out, x, y) {
+        tmpO.position.set(x + 0.5, H / 2, y + 0.5); tmpO.rotation.set(0, 0, 0); tmpO.scale.set(1, H, 1);
+        out.add('wall', Math.max(0, x), Math.max(0, y), new T.Color(style.core));
+      };
 
       for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
         if (solid(x, y)) continue;
@@ -518,30 +522,34 @@ var Render3D = (function () {
           const key = nx + ',' + ny;
           if (!boxes.has(key)) {
             boxes.add(key);
-            tmpO.position.set(nx + 0.5, H / 2, ny + 0.5); tmpO.rotation.set(0, 0, 0); tmpO.scale.set(1, H, 1);
-            bt.add('wall', Math.max(0, nx), Math.max(0, ny), new T.Color(style.core));
+            box(bt, nx, ny);
           }
+          face(bt, x, y, d, at(nx, ny), false);
+        }
+        if (!G.slabAt(x, y)) arches(bt, at, solid, x, y);
+      }
+      /* Wandfläche in Richtung d, gesehen vom Feld x, y. slab: gehört zu einer Geheimwand. */
+      function face(out, x, y, d, kind, slab) {
+          const nx = x + d[0], ny = y + d[1];
           /* Sicht auf die Wand: n zeigt in den Raum, t läuft nach rechts */
           const n = [-d[0], -d[1]], ry = Math.atan2(n[0], n[1]), t = [Math.round(Math.cos(ry)), Math.round(-Math.sin(ry))];
-          const f = { x: x, y: y, n: n, t: t, ry: ry, cx: x + 0.5 + d[0] * 0.5, cy: y + 0.5 + d[1] * 0.5, kind: at(nx, ny), edge: nx <= 0 || ny <= 0 || nx >= MW - 1 || ny >= MH - 1 };
-          faces.push(f);
+          const f = { x: x, y: y, n: n, t: t, ry: ry, cx: x + 0.5 + d[0] * 0.5, cy: y + 0.5 + d[1] * 0.5, kind: kind, edge: nx <= 0 || ny <= 0 || nx >= MW - 1 || ny >= MH - 1 };
+          if (!slab) faces.push(f);
           const place = function (u, v, w, h, depth, color, kind, spin) {
             tmpO.position.set(f.cx + t[0] * u, v, f.cy + t[1] * u);
             tmpO.rotation.set(0, ry, 0); if (spin) tmpO.rotateZ(spin); tmpO.scale.set(w, h, depth);
-            bt.add(kind || 'stone', x, y, color);
+            out.add(kind || 'stone', x, y, color);
           };
           if (f.kind === 'B') {
             /* Schmalseite einer Regalreihe: Holz statt Bücher */
             const row = at(nx + d[0], ny + d[1]) === 'B' && at(nx + t[0], ny + t[1]) !== 'B' && at(nx - t[0], ny - t[1]) !== 'B';
-            if (row) shelfEnd(place); else { shelf(place, nx, ny, d); if (library && hash(x, y, 90) < 0.3) bookPile(bt, f); }
-            continue;
+            if (row) shelfEnd(place); else { shelf(place, nx, ny, d); if (library && !slab && hash(x, y, 90) < 0.3) bookPile(bt, f); }
+            return;
           }
           const same = (k) => { const ax = x + t[0] * k, ay = y + t[1] * k; return !solid(ax, ay) && solid(ax + d[0], ay + d[1]) && at(ax + d[0], ay + d[1]) !== 'B'; };
           f.wide = same(-1) && same(1);
-          f.mirror = hall && f.kind === '#' && at(x, y) !== 'D' && at(x, y) !== 'E' && !solid(x + f.n[0], y + f.n[1]) && (same(-1) || same(1)) && (t[0] ? x : y) % 2 === 0;
-          if (library) panels(place, f); else if (hall) marbleWall(place, f); else if (garden) hedge(place, f); else bricks(place, f, same(-1), same(1));
-        }
-        arches(bt, at, solid, x, y);
+          f.mirror = hall && !slab && f.kind === '#' && at(x, y) !== 'D' && at(x, y) !== 'E' && !solid(x + f.n[0], y + f.n[1]) && (same(-1) || same(1)) && (t[0] ? x : y) % 2 === 0;
+          if (library) panels(place, f); else if (hall) marbleWall(place, f); else if (garden) hedge(place, f); else bricks(place, f, !slab && same(-1), !slab && same(1));
       }
       if (hall) buildMirrors(faces);
       if (garden) plantTrees(bt, at, boxes);
@@ -556,10 +564,27 @@ var Render3D = (function () {
       if (library || hall) addChandeliers(solid, hall);
       if (library) decorate(faces, solid);
 
-      bt.build({
+      const kinds = {
         stone: { geo: stoneGeo, mat: M.tint }, box: { geo: boxGeo, mat: M.tint }, wall: { geo: boxGeo, mat: M.tint, cast: true },
         arch: { geo: archGeo(H), mat: M.tint, cast: true }, paper: { geo: sheetGeo, mat: M.paper },
         marble: { geo: sheetGeo, mat: M.marble }, frame: { geo: frameGeo, mat: M.gold }, leaf: { geo: leafGeo, mat: M.tint }, blade: { geo: bladeGeo, mat: M.tint }
+      };
+      bt.build(kinds);
+      /* Geheimwände: eigene Gruppe, damit sie im Boden versinken können. Leuchtende Kanten verraten sie. */
+      G.slabs.forEach(function (s) {
+        if (s.open >= 1) return;
+        const part = batcher(), g = new T.Group(), seam = own(glow(0xffd070, { transparent: true, opacity: 0.3, depthWrite: false }));
+        box(part, s.x, s.y);
+        DIRS.forEach(function (d) {
+          const x = s.x - d[0], y = s.y - d[1];
+          if (solid(x, y)) return;
+          face(part, x, y, d, s.look, true);
+          const side = new T.Group(); side.position.set(s.x + 0.5 - d[0] * 0.5, 0, s.y + 0.5 - d[1] * 0.5); side.rotation.y = Math.atan2(-d[0], -d[1]); g.add(side);
+          [-0.488, 0.488].forEach((u) => mesh(boxGeo, seam, side, u, H / 2, 0.06, 0.016, H - 0.1, 0.13));
+        });
+        part.build(kinds, g);
+        level.add(g);
+        slabObjs.push({ g: g, seam: seam, s: s });
       });
       G.items.forEach(addItem);
       G.ghosts.forEach(function (gh) { const o = makeGhost(gh.type); own(o.mat); o.gh = gh; level.add(o.g, o.books); ghostObjs.push(o); });
@@ -703,7 +728,7 @@ var Render3D = (function () {
       const map = G.map, MW = G.MW, MH = G.MH;
       for (let y = 1; y < MH - 1; y++) for (let x = 1; x < MW - 1; x++) {
         let open = true;
-        for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (solid(x + i, y + j) || map[y + j][x + i] === 'D' || map[y + j][x + i] === 'E') open = false;
+        for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (solid(x + i, y + j) || map[y + j][x + i] === 'D' || map[y + j][x + i] === 'E' || map[y + j][x + i] === '%') open = false;
         if (open && torches.length < 40 && far(torches.filter((o) => o.flames.length === 6), x + 0.5, y + 0.5, 6.5)) addChandelier(x + 0.5, y + 0.5, hall);
       }
     }
@@ -882,7 +907,7 @@ var Render3D = (function () {
       for (let y = -2; y <= G.MH + 1; y++) for (let x = -2; x <= G.MW + 1; x++) {
         const outside = x < 0 || y < 0 || x >= G.MW || y >= G.MH;
         if (at(x, y) !== '#' || hash(x, y, 400) > (outside ? 0.3 : 0.12)) continue;
-        if (!outside && (!boxes.has(x + ',' + y) || DIRS.some((d) => 'DE'.indexOf(at(x + d[0], y + d[1])) >= 0))) continue;
+        if (!outside && (!boxes.has(x + ',' + y) || DIRS.some((d) => 'DE%'.indexOf(at(x + d[0], y + d[1])) >= 0))) continue;
         const top = 2.1 + hash(x, y, 401) * 0.5, big = outside ? 1.25 : 1;
         tmpO.position.set(x + 0.5, top / 2, y + 0.5); tmpO.rotation.set(0, 0, 0); tmpO.scale.set(0.13, top, 0.13);
         bt.add('box', x, y, shade(0x6a4a34, 0.8));
@@ -1051,6 +1076,7 @@ var Render3D = (function () {
         if (d.open < 1) moved = true;
         d.open = Math.min(1, d.open + dt * 1.3);
       }
+      if (slabObjs.some((o) => o.s.moving && o.g.visible)) moved = true;
       const gone = G.items.reduce((n, it) => n + (it.taken ? 1 : 0), 0);
       if (gone !== taken) { taken = gone; moved = true; }
       if (moved) wallLights.forEach((l) => { l.shadow.needsUpdate = true; });
@@ -1120,6 +1146,11 @@ var Render3D = (function () {
     }
 
     function poseRoom(t) {
+      for (const o of slabObjs) {
+        const k = o.s.open;
+        o.g.visible = k < 1; o.g.position.y = -(H + 0.1) * k * k * (3 - 2 * k);
+        o.seam.opacity = o.s.moving ? 0.8 : 0.26 + 0.16 * Math.sin(t * 2.5) + Math.min(0.4, o.s.push);
+      }
       for (const o of itemObjs) {
         o.g.visible = !o.it.taken;
         o.g.position.y = 0.26 + 0.04 * Math.sin(t * 3 + o.it.seed); o.s.rotation.y = t * 1.6 + o.it.seed;

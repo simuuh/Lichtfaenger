@@ -6,6 +6,7 @@
 var GameLogic = (function () {
   function create(emit) {
   const OIL_MAX = 100;
+  const SLAB_HINT = 'Hier zieht es! Eine Wand schimmert an den Kanten. Lauf mal dagegen.';
   const NO_OIL = 'Für das helle Licht brauchst du Öl. Such eine Flasche oder finde neue Freunde.';
   /* Normal kostet nichts. Hell braucht Öl, reicht weiter und macht Geister doppelt so schnell zu Freunden. */
   const LAMP = [
@@ -45,7 +46,7 @@ var GameLogic = (function () {
   let lastProgress = 0, hintIdx = 0;
   let lamp = LAMP[1], lampR = 5.6, cosHalf = 0.85, lampI = 1;
   let bubbleTimer = 0;
-  let secret = null;
+  let secret = null, slabs = [];
   let pushCd = 0;
   const said = {};
   const keys = {};
@@ -59,8 +60,9 @@ var GameLogic = (function () {
   function isSolid(cx, cy) {
     if (cx < 0 || cy < 0 || cx >= MW || cy >= MH) return true;
     const c = map[cy][cx];
-    return c === '#' || c === 'B' || c === 'D' || c === 'E';
+    return c === '#' || c === 'B' || c === 'D' || c === 'E' || c === '%';
   }
+  const slabAt = (x, y) => slabs.find((s) => s.x === x && s.y === y);
   function isSolidR(x, y, r) {
     return isSolid(Math.floor(x - r), Math.floor(y - r)) || isSolid(Math.floor(x + r), Math.floor(y - r)) ||
       isSolid(Math.floor(x - r), Math.floor(y + r)) || isSolid(Math.floor(x + r), Math.floor(y + r));
@@ -126,7 +128,7 @@ var GameLogic = (function () {
     tricky = TRICKY[difficulty === undefined ? 1 : Math.max(0, Math.min(TRICKY.length - 1, difficulty))];
     map = parsed.rows.map((r) => r.split(''));
     MH = map.length; MW = map[0].length;
-    items = []; ghosts = []; starTotal = 0;
+    items = []; ghosts = []; slabs = []; starTotal = 0;
     let sx = 1.5, sy = 1.5;
     const names = { 1: 0, 2: 0, 3: 0 };
     for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
@@ -147,6 +149,10 @@ var GameLogic = (function () {
         names[type]++;
         ghosts.push(g);
         map[y][x] = '.';
+      } else if (c === '%') {
+        /* look: sieht aus wie ein Regal, wenn eines daneben steht, sonst wie die Wand */
+        const shelf = SIDES.some((d) => (parsed.rows[y + d[1]] || '').charAt(x + d[0]) === 'B');
+        slabs.push({ x: x, y: y, look: shelf ? 'B' : '#', push: 0, near: 0, moving: false, open: 0 });
       } else if (c === 'E') { exitPos = [x + 0.5, y + 0.5]; }
     }
     px = sx; py = sy;
@@ -293,6 +299,7 @@ var GameLogic = (function () {
     }
 
     if (secret) updateSecret(dt);
+    updateSlabs(dt);
 
     for (const it of items) {
       if (it.taken) continue;
@@ -548,8 +555,16 @@ var GameLogic = (function () {
       if (g.friend || !area.has(c[0], c[1])) continue;
       if (!best || area.dist(c[0], c[1]) < area.dist(best[0], best[1])) best = c;
     }
+    /* Kein Geist mehr in Reichweite: Dann zeigt Funki zur nächsten Geheimwand. */
+    const wall = !best;
+    if (wall) for (const s of slabs) for (const d of SIDES) {
+      const c = [s.x + d[0], s.y + d[1]];
+      if (s.moving || !area.has(c[0], c[1])) continue;
+      if (!best || area.dist(c[0], c[1]) < area.dist(best[0], best[1])) best = c;
+    }
     const path = best && area.path(best[0], best[1]);
     if (start) helpAt = time;
+    if (start && wall && path && path.length < 2) say('Funki', SLAB_HINT, 6000);
     if (!path || path.length < 2) { helpT = 0; helpGoal = null; return; }
     const to = path[Math.min(1, path.length - 1)], aim = path[Math.min(2, path.length - 1)];
     helpGoal = [to[0] + 0.5, to[1] + 0.5];
@@ -557,7 +572,7 @@ var GameLogic = (function () {
     helpT = 6;
     const a = Math.atan2(aim[1] + 0.5 - py, aim[0] + 0.5 - px) - ang, rel = Math.atan2(Math.sin(a), Math.cos(a));
     const where = Math.abs(rel) < 0.8 ? 'vor dir' : Math.abs(rel) > 2.35 ? 'hinter dir' : rel > 0 ? 'rechts' : 'links';
-    say('Funki', 'Psst! Ich höre einen Geist. Such ' + where + '!', 5500);
+    say('Funki', wall ? 'Psst! Ich spüre einen Luftzug. Such eine Wand, die schimmert, ' + where + '!' : 'Psst! Ich höre einen Geist. Such ' + where + '!', 5500);
   }
 
   /* ---------- Geheimstein ---------- */
@@ -609,6 +624,27 @@ var GameLogic = (function () {
     say('Funki', 'Klick! Der Geheimstein hat die Tür geöffnet.', 4500);
   }
 
+  /* ---------- Geheimwände ---------- */
+
+  /* Zeichen %: Wer kurz dagegenläuft, schiebt sie auf. Solange sie sich bewegt, bleibt der Weg zu. */
+  function updateSlabs(dt) {
+    const ahead = velF > 0.2 && slabAt(Math.floor(px + dirX * 0.5), Math.floor(py + dirY * 0.5));
+    for (const s of slabs) {
+      if (s.open >= 1) continue;
+      if (s.moving) {
+        s.open = Math.min(1, s.open + dt / 1.3);
+        if (s.open < 1) continue;
+        map[s.y][s.x] = '.';
+        progress();
+        say('Funki', 'Ein Geheimgang! Schau nach, was dahinter ist.', 4500);
+        continue;
+      }
+      s.push = s === ahead ? s.push + dt : 0;
+      if (s.push > 0.45) { s.moving = true; progress(); emit('sound', 'door'); continue; }
+      if (s.near >= 0 && Math.hypot(s.x + 0.5 - px, s.y + 0.5 - py) < 1.6 && (s.near += dt) > 1.2) { s.near = -1; say('Funki', SLAB_HINT, 5500); }
+    }
+  }
+
   /* ---------- Schnittstelle ---------- */
 
   return {
@@ -635,6 +671,8 @@ var GameLogic = (function () {
     get lampI() { return lampI; },
     get camBack() { return camBack; },
     get secret() { return secret; },
+    get slabs() { return slabs; },
+    slabAt: slabAt,
     get px() { return px; }, set px(v) { px = v; },
     get py() { return py; }, set py(v) { py = v; },
     get ang() { return ang; }, set ang(v) { ang = v; },

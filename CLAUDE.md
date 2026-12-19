@@ -29,7 +29,7 @@ Statische Seite ohne Build und Framework. `index.html` muss per Doppelklick lauf
 
 ## Level-Format
 
-`#` Wand, `B` Bücherregal (Wand), `.` Boden, `S` Start, `E` Ausgang, `K` Schlüssel, `D` Tür, `O` Öl, `*` Stern, `1` Flüsterer, `2` Hüpfer, `3` Schüchterner. Optional `Name:` und `Thema:` (keller, bibliothek, spiegelsaal, schlossgarten). Höchstens 40x40 Felder. Jede Tür verbraucht einen Schlüssel, der Solver prüft, ob der Ausgang erreichbar ist.
+`#` Wand, `B` Bücherregal (Wand), `.` Boden, `S` Start, `E` Ausgang, `K` Schlüssel, `D` Tür, `O` Öl, `*` Stern, `1` Flüsterer, `2` Hüpfer, `3` Schüchterner, `%` Geheimwand. Optional `Name:` und `Thema:` (keller, bibliothek, spiegelsaal, schlossgarten). Höchstens 40x40 Felder. Jede Tür verbraucht einen Schlüssel, der Solver prüft, ob der Ausgang erreichbar ist.
 
 Satz-Sprache, wird ins Zeichen-Format übersetzt:
 
@@ -39,6 +39,8 @@ Tür von Eingang nach Turm.
 Start in Eingang. Ausgang in Turm. In Eingang: Schlüssel, ein Flüsterer.
 ```
 
+Verbindungen: `Gang` (offen), `Tür` (Schlüssel), `Geheimgang` (Geheimwand).
+
 `SentenceLang.llm = async (text) => satzText` schaltet ein LLM vor (derzeit `null`).
 
 ## Spielregeln
@@ -47,6 +49,7 @@ Start in Eingang. Ausgang in Turm. In Eingang: Schlüssel, ein Flüsterer.
 - Geister: Licht im Kegel mit freier Sicht füllt den Fortschritt, bei 100 % Freund mit Geschichte. Hüpfer nur am Boden anleuchtbar. Schüchterner zeigt zuerst nur Augen und verrät als Freund den Ausgang.
 - Verhalten (`state`): versteckt → neugierig → erschrocken (huscht ins nächste Versteck) → zutraulich → freund (läuft kurz mit). Charakter pro Typ in `TEMPER`, Schwierigkeit in `TRICKY` (Beispiele: Levelnummer oder `level`, eigene Levels: mittel). Level 1 ohne Flucht, sonst höchstens zweimal.
 - Geister laufen nur über freien Boden (`flood`), so bleibt jeder erreichbar. Hinweise: Augen, Kichern, wackelnde Bücher, nach 25 Sekunden ohne Fortschritt hilft Funki.
+- Geheimwand (`%`, `G.slabs`): sieht aus wie Wand oder Regal daneben, Kanten schimmern. Dagegenlaufen öffnet sie. Der Solver zählt sie als Durchgang und warnt, wenn der Ausgang nur so erreichbar ist.
 - Niemand bleibt stecken: Ist an einer Tür kein Schlüssel mehr erreichbar, erscheint ein Geheimstein, der sie beim Anleuchten öffnet.
 
 ## Konventionen

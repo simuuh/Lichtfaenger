@@ -49,6 +49,17 @@ async function scenario() {
     out.mirrors[q] = { is3d: lf.is3d(), colors: colors(), planes: lf.view().info().mirrors, most: most };
   }
   lf.start(3); lf.step(1 / 60); out.garden = { is3d: lf.is3d(), colors: colors(), planes: lf.view().info().mirrors };
+  /* Geheimwand in jedem Thema und in 2D öffnen */
+  out.slabs = [['mittel', 0], ['mittel', 1], ['mittel', 2], ['mittel', 3], ['niedrig', 1]].map(([q, i]) => {
+    LevelTools.EXAMPLES[0].text = ['Thema: keller', '########', '#S..%.*#', '#...####', '#E..####', '########'].join('\n');
+    lf.quality(q); lf.start(i);
+    const s = lf.slabs()[0], flat = i === 0 || i === 1;
+    put(s.x - (flat ? 0.8 : 0), s.y - (flat ? 0 : 0.8), flat ? 0 : Math.PI / 2);
+    lf.keys.up = true;
+    for (let n = 0; n < 7; n++) lf.step(0.5);
+    lf.keys.up = false;
+    return s.open;
+  });
   return out;
 }
 
@@ -64,6 +75,7 @@ test('alle Themen in 3D, Umschalten, Spiegel nur auf «Hoch»', { skip }, async 
   assert.ok(r.mirrors.hoch.most >= 1 && r.mirrors.hoch.most <= 2, JSON.stringify(r.mirrors));
   assert.equal(r.mirrors.mittel.most, 0);
   for (const v of [r.mirrors.hoch, r.mirrors.mittel, r.garden]) { assert.equal(v.is3d, true); assert.ok(v.colors > 300, 'Bild fast leer: ' + JSON.stringify(v)); }
+  assert.deepEqual(r.slabs, [1, 1, 1, 1, 1]);
   assert.ok(r.mirrors.hoch.planes > 3); assert.equal(r.garden.planes, 0);
   assert.ok(r.library.colors > 300, 'Bibliothek fast leer, Farben: ' + r.library.colors);
   assert.ok(r.info[1].geometries <= r.info[0].geometries + 5, 'Speicher wächst: ' + JSON.stringify(r.info));

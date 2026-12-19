@@ -6,7 +6,7 @@ var SentenceLang = (function () {
   var NUM = { ein: 1, eine: 1, einen: 1, einem: 1, eins: 1, zwei: 2, drei: 3, vier: 4, fuenf: 5, sechs: 6, sieben: 7, acht: 8, neun: 9, zehn: 10 };
   var VOCAB = ['raum', 'zimmer', 'gang', 'durchgang', 'tuer', 'verbindung', 'schluessel', 'oel', 'oelflasche', 'stern', 'sterne',
     'fluesterer', 'huepfer', 'schuechterner', 'geist', 'geister', 'regal', 'regale', 'saeule', 'saeulen', 'ausgang', 'start',
-    'ecke', 'mitte', 'links', 'rechts', 'oben', 'unten'];
+    'geheimgang', 'geheimtuer', 'geheimwand', 'ecke', 'mitte', 'links', 'rechts', 'oben', 'unten'];
 
   var EXAMPLES = [
     {
@@ -56,7 +56,7 @@ var SentenceLang = (function () {
 
   var DISPLAY = {
     schluessel: 'Schlüssel', oel: 'Öl', oelflasche: 'Ölflasche', fluesterer: 'Flüsterer', huepfer: 'Hüpfer',
-    schuechterner: 'Schüchterner', saeule: 'Säule', saeulen: 'Säulen', tuer: 'Tür', durchgang: 'Durchgang'
+    schuechterner: 'Schüchterner', saeule: 'Säule', saeulen: 'Säulen', tuer: 'Tür', geheimtuer: 'Geheimtür', durchgang: 'Durchgang'
   };
   function suggest(sNorm, known) {
     var words = sNorm.split(/[^a-z0-9_]+/).filter(function (w) { return w.length >= 5; });
@@ -114,7 +114,7 @@ var SentenceLang = (function () {
   }
 
   function friendly(msg, mode) {
-    var m = msg.replace(/ \((?:S|E|K|D|O|\*|1|2|3)\)/g, '');
+    var m = msg.replace(/ \((?:S|E|K|D|O|\*|1|2|3|%)\)/g, '');
     if (/^Der Ausgang .*eingemauert/.test(m)) m = 'Der Ausgang ist nicht erreichbar. Verbinde die Räume mit einem Gang oder einer Tür, zum Beispiel: Gang von Eingang nach Turm.';
     if (/^Es fehlt ein Start/.test(m)) m += ' Schreib zum Beispiel: Start in Eingang.';
     if (/^Es fehlt ein Ausgang/.test(m)) m += ' Schreib zum Beispiel: Ausgang in Turm.';
@@ -219,12 +219,12 @@ var SentenceLang = (function () {
         return;
       }
       var ms = mentions(st.s);
-      var isConn = /\b(tuer|tueren|gang|gaenge|durchgang|verbindung|verbind\w*|oeffnung)\b/.test(st.s);
+      var isConn = /\b(tuer|tueren|gang|gaenge|geheim\w*|durchgang|verbindung|verbind\w*|oeffnung)\b/.test(st.s);
       var distinct = [];
       ms.forEach(function (f) { if (distinct.indexOf(f.key) < 0) distinct.push(f.key); });
       if (isConn && distinct.length >= 2) {
         st.kind = 'conn';
-        conns.push({ a: distinct[0], b: distinct[1], door: /\b(tuer|tueren|verschlossen|abgeschlossen)\b/.test(st.s), raw: st.raw });
+        conns.push({ a: distinct[0], b: distinct[1], secret: /\bgeheim/.test(st.s), door: /\b(tuer|tueren|verschlossen|abgeschlossen)\b/.test(st.s), raw: st.raw });
         ctx = distinct[distinct.length - 1];
         return;
       }
@@ -314,7 +314,7 @@ var SentenceLang = (function () {
       if (!pick) pick = cells[mid];
       usedOpen[rk(pick[0], pick[1])] = 1;
       var gx = pick[0] + ox, gy = pick[1] + oy;
-      grid[gy][gx] = cn.door ? 'D' : (grid[gy][gx] === 'D' ? 'D' : '.');
+      grid[gy][gx] = cn.secret ? '%' : cn.door ? 'D' : (grid[gy][gx] === 'D' ? 'D' : '.');
       occ[rk(gx, gy)] = 1;
       var nb = horiz ? [[gx - 1, gy], [gx + 1, gy]] : [[gx, gy - 1], [gx, gy + 1]];
       nb.forEach(function (p) { reserved[rk(p[0], p[1])] = 1; });

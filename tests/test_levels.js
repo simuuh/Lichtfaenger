@@ -34,6 +34,15 @@ test('unbekanntes Thema gibt eine Warnung', () => {
   assert.match(r.warnings[0], /Mond/);
 });
 
+test('Geheimwände: Durchgang für den Solver, mit Warnungen', () => {
+  const only = lvl('######', '#S%.E#', '######', '######');
+  assert.equal(only.ok, true);
+  assert.match(only.warnings.join(), /nur durch eine Geheimwand/);
+  const side = lvl('#######', '#S.E%*#', '#...%.#', '#######');
+  assert.deepEqual([side.ok, side.warnings], [true, []]);
+  assert.match(lvl('#####', '#S.E%', '#...#', '#####').warnings.join(), /nirgendwohin/);
+});
+
 test('Formfehler werden gemeldet', () => {
   hasError(lvl('#####', '#S?E#', '#...#', '#####'), /Zeile 2.*"\?"/);
   hasError(lvl('###', '#S#'), /zu klein/);

@@ -119,7 +119,8 @@
     exitLock();
     sfx.win();
     $('winTitle').textContent = 'Geschafft!';
-    $('winText').textContent = 'Freunde: ' + G.friends + ' von ' + G.ghosts.length + '. Sterne: ' + G.stars + ' von ' + G.starTotal + '.';
+    $('winText').textContent = 'Freunde: ' + G.friends + ' von ' + G.ghosts.length + '. Sterne: ' + G.stars + ' von ' + G.starTotal + '.' +
+      (G.slabs.length ? ' Geheimwände: ' + G.slabs.filter((s) => s.open >= 1).length + ' von ' + G.slabs.length + '.' : '');
     const nextBtn = $('winNext');
     nextBtn.hidden = !(source === 'example' && sourceIndex < LevelTools.EXAMPLES.length - 1);
     $('winEdit').hidden = source !== 'custom';
@@ -285,7 +286,7 @@
   let genToken = 0;
   const PREV_COL = {
     '#': '#4a4f78', B: '#8a5a30', '.': '#1a1a30', S: '#46c28a', E: '#ffd36b', K: '#f5c542', D: '#a0642d',
-    O: '#e08a1e', '*': '#ffe27a', '1': '#6fa8ff', '2': '#ff7ab8', '3': '#6fe0a0'
+    O: '#e08a1e', '*': '#ffe27a', '1': '#6fa8ff', '2': '#ff7ab8', '3': '#6fe0a0', '%': '#7a6fb0'
   };
 
   function activeText() { return edMode === 'saetze' ? st.value : ta.value; }
@@ -424,7 +425,7 @@
   function legend() {
     const box = $('legend');
     const rows = [
-      ['#', 'Wand'], ['B', 'Bücherregal'], ['.', 'Boden'], ['S', 'Start'], ['E', 'Ausgang'], ['K', 'Schlüssel'],
+      ['#', 'Wand'], ['B', 'Bücherregal'], ['%', 'Geheimwand'], ['.', 'Boden'], ['S', 'Start'], ['E', 'Ausgang'], ['K', 'Schlüssel'],
       ['D', 'Tür'], ['O', 'Öl'], ['*', 'Stern'], ['1', 'Flüsterer'], ['2', 'Hüpfer'], ['3', 'Schüchterner']
     ];
     rows.forEach(function (r) {
@@ -524,6 +525,7 @@
     set: function (o) { if (o.light !== undefined) G.lightLvl = o.light; ['px', 'py', 'ang', 'third'].forEach(function (k) { if (o[k] !== undefined) G[k] = o[k]; }); },
     ghosts: function () { return G.ghosts.map(function (g) { return { t: g.type, x: g.x, y: g.y, p: g.prog, f: g.friend, s: g.state }; }); },
     secret: function () { return G.secret; },
+    slabs: function () { return G.slabs; },
     keys: keys
   };
 })();

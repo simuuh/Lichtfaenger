@@ -91,6 +91,32 @@ test('eine Öl-Flasche macht das helle Licht wieder möglich', () => {
   assert.equal(G.lightLvl, 1);
 });
 
+const HIDDEN = ['########', '#S..%.*#', '#...####', '#E..####', '########'];
+test('Geheimwand: dagegenlaufen öffnet sie, vorher ist sie eine Wand', () => {
+  const g = start(...HIDDEN), G = g.G, s = G.slabs[0];
+  assert.deepEqual([G.slabs.length, s.look, G.isSolid(4, 1)], [1, '#', true]);
+  put(G, 3, 1, 0); g.run(3);
+  assert.equal(s.moving, false, 'nur davorstehen öffnet nichts');
+  assert.ok(g.events.some((e) => e[0] === 'say' && /dagegen/.test(e[1].text)), 'Funki gibt einen Hinweis');
+  G.keys.up = true; g.run(1);
+  assert.equal(s.moving, true);
+  assert.equal(G.isSolid(4, 1), true, 'zu, solange sie sich bewegt');
+  g.run(4);
+  assert.equal(G.isSolid(4, 1), false);
+  assert.equal(G.stars, 1);
+});
+
+test('Geheimwand neben einem Regal sieht aus wie ein Regal', () => {
+  const g = start('#######', '#S.B..#', '#..%..#', '#E.B..#', '#######');
+  assert.equal(g.G.slabs[0].look, 'B');
+});
+
+test('liegt der Ausgang hinter einer Geheimwand, führt Funki dorthin', () => {
+  const g = start('###########', '#S........#', '#.........#', '########%##', '#E........#', '###########');
+  g.run(30);
+  assert.ok(g.events.some((e) => e[0] === 'say' && /Luftzug/.test(e[1].text)));
+});
+
 test('wegschauen öffnet nichts', () => {
   const g = start(...TRAP);
   g.G.items.forEach((it) => { if (it.x < 5) it.taken = true; });

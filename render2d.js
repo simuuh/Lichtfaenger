@@ -655,13 +655,19 @@ var Render2D = (function () {
       let stepX, stepY, sdx, sdy;
       if (rdx < 0) { stepX = -1; sdx = (cx - mx) * ddx; } else { stepX = 1; sdx = (mx + 1 - cx) * ddx; }
       if (rdy < 0) { stepY = -1; sdy = (cy - my) * ddy; } else { stepY = 1; sdy = (my + 1 - cy) * ddy; }
-      let side = 0, hit = false, ch = '#', guard = 0;
+      let side = 0, hit = false, ch = '#', guard = 0, slab = null;
       while (!hit && guard++ < 90) {
         if (sdx < sdy) { sdx += ddx; mx += stepX; side = 0; } else { sdy += ddy; my += stepY; side = 1; }
         if (mx < 0 || my < 0 || mx >= MW || my >= MH) { hit = true; ch = '#'; }
         else {
           const c = map[my][mx];
           if (c === '#' || c === 'B' || c === 'D' || c === 'E') { hit = true; ch = c; }
+          else if (c === '%') {
+            /* Geheimwand: schiebt sich zur Seite, durch den offenen Teil sieht man hindurch. */
+            const p = side === 0 ? sdx - ddx : sdy - ddy, w = side === 0 ? cy + p * rdy : cx + p * rdx;
+            const s = G.slabAt(mx, my);
+            if (w - Math.floor(w) >= s.open) { hit = true; slab = s; ch = s.look; }
+          }
         }
       }
       let perp = side === 0 ? sdx - ddx : sdy - ddy;
@@ -672,6 +678,7 @@ var Render2D = (function () {
       let de = Math.floor(lineH / 2 + H / 2); if (de >= H) de = H - 1;
       let wx = side === 0 ? cy + perp * rdy : cx + perp * rdx;
       wx -= Math.floor(wx);
+      if (slab) wx -= slab.open;
       let tx = Math.floor(wx * TS);
       if ((side === 0 && rdx > 0) || (side === 1 && rdy < 0)) tx = TS - 1 - tx;
       /* Kichert dahinter ein Geist, wackeln die Bücher. */
@@ -686,6 +693,7 @@ var Render2D = (function () {
       if (wv && wv.shim) eK = 0.1 + 0.09 * Math.sin(time * 1.7 + wx * 5 + mx * 1.3 + my);
       else if (ch === 'D') eK = (keyCount > 0 ? 0.5 : 0.22) * (0.75 + 0.25 * Math.sin(time * 3));
       else if (ch === 'E') eK = (showExit ? 1.1 : 0.7) * (0.8 + 0.2 * Math.sin(time * 2.4));
+      if (slab && (tx === 0 || tx === TS - 1)) eK = 0.22 + 0.14 * Math.sin(time * 2.5);
       const stepT = TS / lineH;
       let tp = (ds - H / 2 + lineH / 2) * stepT;
       for (let y = ds; y <= de; y++) {
