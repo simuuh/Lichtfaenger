@@ -112,3 +112,21 @@ test('die Kamera startet nie in einer Wand', () => {
     assert.equal(G.isSolid(Math.floor(G.px - G.dirX * G.camBack), Math.floor(G.py - G.dirY * G.camBack)), false, e.id);
   }
 });
+
+test('Funki steckt nie in einer Wand und bleibt beim Kind in Sicht', () => {
+  for (const e of L.EXAMPLES) for (const third of [true, false]) {
+    const { G } = start(...e.text.split('\n')), label = e.id + (third ? ' Schulterblick' : ' Ego');
+    G.third = third; G.keys.up = true;
+    let bad = 0, hidden = 0, n = 0;
+    const solid = (x, y) => G.isSolid(Math.floor(x), Math.floor(y));
+    for (let i = 0; i < 6000; i++) {
+      /* Läuft im Zickzack an Wänden und Türen entlang, 100 Sekunden lang. */
+      G.ang += Math.sin(i / 47) * 0.05 + 0.006;
+      G.update(1 / 60);
+      const f = G.funki; n++;
+      for (const d of [[0, 0], [0.12, 0], [-0.12, 0], [0, 0.12], [0, -0.12]]) if (solid(f.x + d[0], f.y + d[1])) { bad++; break; }
+      for (let k = 1; k < 20; k++) if (solid(G.px + (f.x - G.px) * k / 20, G.py + (f.y - G.py) * k / 20)) { hidden++; break; }
+    }
+    assert.deepEqual([bad, hidden], [0, 0], label + ' von ' + n);
+  }
+});

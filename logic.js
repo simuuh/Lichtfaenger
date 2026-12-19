@@ -40,7 +40,7 @@ var GameLogic = (function () {
   let items = [], ghosts = [], friends = 0, showExit = false;
   let exitPos = [0, 0];
   let time = 0, walkPhase = 0, moving = false;
-  let funki = { x: 0, y: 0 };
+  let funki = { x: 0, y: 0 }, funkiSide = -1;
   let lastProgress = 0, hintIdx = 0;
   let lamp = LAMP[1], lampR = 5.6, cosHalf = 0.85, lampI = 1;
   let bubbleTimer = 0;
@@ -93,6 +93,31 @@ var GameLogic = (function () {
     return Math.max(0, t - 0.1);
   }
 
+  /* ---------- Funki ---------- */
+
+  /* Fliegt geradeaus von x0, y0 nach x1, y1 und hält vor Wänden, Regalen und Türen an. */
+  function fly(x0, y0, x1, y1) {
+    const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 0.04));
+    for (let i = 1; i <= n; i++) {
+      if (isSolidR(x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n, 0.2)) { x1 = x0 + (x1 - x0) * (i - 1) / n; y1 = y0 + (y1 - y0) * (i - 1) / n; break; }
+    }
+    return [x1, y1];
+  }
+
+  /* Platz neben dem Kind. Steht die Kamera nah, fliegt Funki weiter vorn, damit man ihn sieht.
+     Ist auf seiner Seite eine Wand, wechselt er auf die andere. side: -1 links, 1 rechts. */
+  function funkiSpot() {
+    const ahead = Math.max(0.1, 1.3 - camBack), a = fly(px, py, px + dirX * ahead, py + dirY * ahead);
+    const beside = (s) => fly(a[0], a[1], a[0] - dirY * 0.55 * s, a[1] + dirX * 0.55 * s);
+    const room = (p) => Math.hypot(p[0] - a[0], p[1] - a[1]);
+    const here = beside(funkiSide);
+    if (room(here) >= 0.3) return here;
+    const other = beside(-funkiSide);
+    if (room(other) < room(here) + 0.1) return here;
+    funkiSide = -funkiSide;
+    return other;
+  }
+
   /* ---------- Level laden ---------- */
 
   /* difficulty: 0 = einfach, 1 = mittel (auch für eigene Levels), 2 = knifflig */
@@ -136,7 +161,9 @@ var GameLogic = (function () {
     oil = OIL_MAX; lightLvl = 1; keyCount = 0; stars = 0; friends = 0; showExit = false;
     time = 0; lastProgress = 0; hintIdx = 0; pushCd = 0; velF = 0; velS = 0; angVel = 0;
     camBack = cameraRoom();
-    funki.x = px - 0.4; funki.y = py;
+    funkiSide = -1;
+    const f = funkiSpot();
+    funki.x = f[0]; funki.y = f[1];
     for (const k in said) delete said[k];
     bubbleTimer = 0; secret = null;
     helpAt = 0; helpT = 0; helpGoal = null;
@@ -222,9 +249,10 @@ var GameLogic = (function () {
     camBack += (cameraRoom() - camBack) * Math.min(1, dt * 10);
 
     updateHelp(dt);
-    const tx = helpGoal ? helpGoal[0] : px - (-dirY) * 0.55 + dirX * 0.1, ty = helpGoal ? helpGoal[1] : py - dirX * 0.55 + dirY * 0.1;
-    funki.x += (tx - funki.x) * Math.min(1, dt * 4);
-    funki.y += (ty - funki.y) * Math.min(1, dt * 4);
+    const goal = helpGoal || funkiSpot(), fk = Math.min(1, dt * 4);
+    /* Funki bleibt immer in freier Sicht zum Kind, also nie in oder hinter einer Wand. */
+    const fp = fly(px, py, funki.x + (goal[0] - funki.x) * fk, funki.y + (goal[1] - funki.y) * fk);
+    funki.x = fp[0]; funki.y = fp[1];
 
     if (pushCd > 0) pushCd -= dt;
 

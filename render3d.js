@@ -806,8 +806,8 @@ var Render3D = (function () {
 
       funki.g.position.set(G.funki.x, 0.72 + 0.04 * Math.sin(t * 5), G.funki.y); funki.g.rotation.y = -G.ang;
       funkiLight.position.copy(funki.g.position);
-      /* Zu nah an der Kamera würde Funki das halbe Bild verdecken. */
-      funki.g.visible = Math.hypot(G.funki.x - G.px + dx * G.camBack, G.funki.y - G.py + dy * G.camBack) > 1.1;
+      /* Nah an der Kamera wird Funki kleiner, sonst verdeckt er das halbe Bild. */
+      funki.g.scale.setScalar(clamp(Math.hypot(G.funki.x - G.px + dx * G.camBack, G.funki.y - G.py + dy * G.camBack) / 1.1, 0.2, 1));
       funki.wings.forEach((w) => { w.rotation.x = w.userData.s * Math.sin(t * 38) * 0.7; });
     }
 

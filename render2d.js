@@ -773,8 +773,9 @@ var Render2D = (function () {
       });
     });
     list.push({
-      x: funki.x, y: funki.y, spr: SPR.funki[Math.sin(time * 22) > 0 ? 1 : 0], scale: 0.3,
-      lift: 0.55 + 0.04 * Math.sin(time * 5), emit: 1, glow: [255, 235, 140], glowR: 1.8, glowI: 0.6, minTy: 0.7
+      /* Nah an der Kamera kleiner, sonst verdeckt er das halbe Bild. */
+      x: funki.x, y: funki.y, spr: SPR.funki[Math.sin(time * 22) > 0 ? 1 : 0], scale: 0.3 * clamp(Math.hypot(funki.x - cx, funki.y - cy) / 1.1, 0.2, 1),
+      lift: 0.55 + 0.04 * Math.sin(time * 5), emit: 1, glow: [255, 235, 140], glowR: 1.8, glowI: 0.6
     });
     if (camBack > 0.45) {
       list.push({
