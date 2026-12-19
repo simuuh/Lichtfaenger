@@ -1,0 +1,107 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const L = require('../levels.js');
+const GameLogic = require('../logic.js');
+
+function start(...rows) {
+  const parsed = L.parse(rows.join('\n'));
+  assert.deepEqual(parsed.errors, []);
+  const events = [];
+  const G = GameLogic.create((type, data) => events.push([type, data]));
+  G.load(parsed);
+  return { G, events, has: (t) => events.some((e) => e[0] === t), run: (sec) => { for (let i = 0; i < sec * 60; i++) G.update(1 / 60); } };
+}
+const put = (G, x, y, ang) => { G.px = x + 0.5; G.py = y + 0.5; if (ang !== undefined) G.ang = ang; };
+const lightSecret = (g) => {
+  const s = g.G.secret;
+  /* Vom Feld direkt vor dem Stein aus anleuchten. */
+  put(g.G, Math.floor(s.fx), Math.floor(s.fy), Math.atan2(s.y + 0.5 - Math.floor(s.fy) - 0.5, s.x + 0.5 - Math.floor(s.fx) - 0.5));
+  g.run(4);
+};
+
+/* Links eine Sackgasse. Wer dort den einzigen Schlüssel braucht, kam früher nicht mehr weiter. */
+const TRAP = ['#############', '#.DSK.D.KDKE#', '#.#...#..####', '#############'];
+
+test('Schlüssel öffnet die Tür und wird verbraucht', () => {
+  const g = start(...TRAP);
+  put(g.G, 4, 1); g.run(0.1);
+  assert.equal(g.G.keyCount, 1);
+  put(g.G, 5, 1); g.run(0.1);
+  assert.equal(g.G.map[1][6], '.');
+  assert.equal(g.G.keyCount, 0);
+});
+
+test('kein Geheimstein, solange ein Schlüssel erreichbar ist', () => {
+  const g = start(...TRAP);
+  put(g.G, 3, 2); put(g.G, 3, 1); g.run(0.02);
+  g.G.items.forEach((it) => { it.y += it.x < 5 ? 1 : 0; });
+  g.run(0.1);
+  assert.equal(g.G.secret, null);
+  assert.equal(g.G.map[1][2], 'D');
+});
+
+test('Sackgasse: Geheimstein erscheint und öffnet beim Anleuchten die Tür', () => {
+  const g = start(...TRAP);
+  put(g.G, 4, 1); g.run(0.1);
+  put(g.G, 3, 1); g.run(0.1);
+  assert.equal(g.G.map[1][2], '.', 'Schlüssel an der Sackgasse verbraucht');
+  put(g.G, 5, 1); g.run(0.1);
+  assert.ok(g.G.secret);
+  assert.equal(g.G.map[1][6], 'D');
+  lightSecret(g);
+  assert.equal(g.G.map[1][6], '.');
+  assert.equal(g.G.secret, null);
+});
+
+test('Geheimstein geht auch mit leerer Laterne', () => {
+  const g = start(...TRAP);
+  g.G.items.forEach((it) => { if (it.x < 5) it.taken = true; });
+  g.G.lightLvl = 2;
+  put(g.G, 4, 2); g.run(45);
+  assert.equal(g.G.oil, 0);
+  put(g.G, 5, 1); g.run(0.1);
+  assert.ok(g.G.secret);
+  lightSecret(g);
+  assert.equal(g.G.map[1][6], '.');
+});
+
+test('wegschauen öffnet nichts', () => {
+  const g = start(...TRAP);
+  g.G.items.forEach((it) => { if (it.x < 5) it.taken = true; });
+  put(g.G, 5, 1); g.run(0.02);
+  const s = g.G.secret;
+  g.G.ang = Math.atan2(s.fy - g.G.py, s.fx - g.G.px) + Math.PI;
+  g.run(4);
+  assert.equal(g.G.map[1][6], 'D');
+});
+
+test('Ausgang meldet den Sieg', () => {
+  const g = start('#####', '#S.E#', '#...#', '#####');
+  put(g.G, 2, 1); g.run(0.02);
+  assert.ok(g.has('win'));
+});
+
+test('alle Beispiele: an jeder Tür ohne Schlüssel geht es weiter', () => {
+  for (const e of L.EXAMPLES) {
+    const g = start(...e.text.split('\n'));
+    g.G.items.forEach((it) => { it.taken = true; });
+    for (let y = 0; y < g.G.MH; y++) for (let x = 0; x < g.G.MW; x++) {
+      if (g.G.map[y][x] !== 'D') continue;
+      const n = [[1, 0], [-1, 0], [0, 1], [0, -1]].map((d) => [x + d[0], y + d[1]]).find((c) => !g.G.isSolid(c[0], c[1]));
+      put(g.G, n[0], n[1]); g.run(0.02);
+      assert.ok(g.G.secret, e.id);
+      lightSecret(g);
+      assert.equal(g.G.map[y][x], '.', e.id + ' Tür ' + x + ',' + y);
+    }
+  }
+});
+
+test('zwei probierte Türen öffnen sich zusammen', () => {
+  const g = start(...TRAP);
+  g.G.items.forEach((it) => { if (it.x < 5) it.taken = true; });
+  put(g.G, 5, 1); g.run(0.02);
+  put(g.G, 3, 1); g.run(0.02);
+  lightSecret(g);
+  assert.deepEqual([g.G.map[1][2], g.G.map[1][6]], ['.', '.']);
+});

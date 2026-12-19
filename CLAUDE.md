@@ -13,7 +13,7 @@ Gewaltfreies Doom-artiges Browserspiel für Kinder ab 8. Hauptfigur Laternenkind
 | `render2d.js` | `Render2D.create(canvas, G)`: Raycaster, Texturen, Sprites, Staub. Liest nur den Zustand `G`. Jeder Renderer liefert `load`, `tick`, `render`. |
 | `game.js` | Oberfläche: Menü, Editor, Eingabe, Ton, HUD, Tests-API `window.__lf`. |
 
-Tests: `node --test tests/test_levels.js tests/test_sentences.js tests/test_browser.js`. Der Browsertest spielt headless in Chrome oder Edge: alle Beispiele starten, dann Menü → Editor → Testen → Gewinnen. Anderer Browser: Umgebungsvariable `BROWSER` setzen.
+Tests: `node --test tests/test_levels.js tests/test_sentences.js tests/test_logic.js tests/test_browser.js`. Der Browsertest spielt headless in Chrome oder Edge: alle Beispiele starten, dann Menü → Editor → Testen → Gewinnen. Anderer Browser: Umgebungsvariable `BROWSER` setzen.
 
 ## Level-Format (Zeichen)
 
@@ -37,6 +37,7 @@ Der Compiler baut daraus das Zeichen-Format und läuft durch `LevelTools.parse`.
 - Laterne: 3 Lichtstufen (Radius, Öffnungswinkel, Ölverbrauch). Öl 0 gibt schwaches Notlicht. Öl wird durch `O` aufgefüllt.
 - Geister anleuchten (Kegel plus Sichtlinie) füllt Fortschritt, Sprite wechselt über 6 Farbstufen, bei 100 % Freund mit kurzer Geschichte. Typ 2 (Hüpfer) nur anleuchtbar, wenn er am Boden ist. Typ 3 (Schüchterner) zeigt nur Augen, verrät nach Freundschaft den Ausgang (Kompass).
 - Türen: brauchen einen Schlüssel. Funki sagt beim ersten Versuch ohne Schlüssel einen Hinweis.
+- Geheimstein: Steht das Kind ohne Schlüssel vor einer Tür und ist auch keiner mehr erreichbar, glitzert in der Nähe ein Wandstein mit Stern. Anleuchten öffnet die Tür. So bleibt niemand stecken.
 - Kamera: Schulterblick (Standard) oder Ego (Taste V). Tempo-Stufen (Taste T). Maus: Klick ins Bild sperrt den Zeiger, Ziehen als Rückfall.
 
 ## Grafik

@@ -428,6 +428,7 @@
     step: function (dt) { if (playing) step(dt); },
     set: function (o) { if (o.light !== undefined) G.lightLvl = o.light; ['px', 'py', 'ang', 'third'].forEach(function (k) { if (o[k] !== undefined) G[k] = o[k]; }); },
     ghosts: function () { return G.ghosts.map(function (g) { return { t: g.type, x: g.x, y: g.y, p: g.prog, f: g.friend }; }); },
+    secret: function () { return G.secret; },
     keys: keys
   };
 })();

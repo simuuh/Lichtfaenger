@@ -29,6 +29,7 @@ var GameLogic = (function () {
   let lastProgress = 0, hintIdx = 0;
   let lamp = LAMP[1], lampR = 5.6, cosHalf = 0.85, lampI = 1;
   let bubbleTimer = 0;
+  let secret = null;
   let pushCd = 0;
   const said = {};
   const keys = {};
@@ -115,7 +116,7 @@ var GameLogic = (function () {
     camBack = third ? 2 : 0;
     funki.x = px - 0.4; funki.y = py;
     for (const k in said) delete said[k];
-    bubbleTimer = 0;
+    bubbleTimer = 0; secret = null;
     updateLamp();
   }
 
@@ -241,6 +242,8 @@ var GameLogic = (function () {
       if (g.prog >= 1) befriend(g);
     }
 
+    if (secret) updateSecret(dt);
+
     for (const it of items) {
       if (it.taken) continue;
       if (Math.hypot(it.x - px, it.y - py) < 0.55) {
@@ -259,9 +262,10 @@ var GameLogic = (function () {
       const dd = Math.hypot(xx + 0.5 - px, yy + 0.5 - py);
       if (c === 'D' && dd < 1.05) {
         if (keyCount > 0) {
-          keyCount--; map[yy][xx] = '.'; progress(); emit('sound', 'door');
+          keyCount--; openDoor(xx, yy);
           say('Funki', 'Die Tür ist offen!', 3000);
-        } else sayOnce('nokey', 'Funki', 'Die Tür ist zu. Du brauchst einen Schlüssel. Such etwas Goldenes, das leuchtet.', 5000);
+        } else if (!keyInReach()) showSecret(xx, yy);
+        else sayOnce('nokey', 'Funki', 'Die Tür ist zu. Du brauchst einen Schlüssel. Such etwas Goldenes, das leuchtet.', 5000);
       } else if (c === 'E' && dd < 1.05) { emit('win'); return; }
     }
 
@@ -277,6 +281,63 @@ var GameLogic = (function () {
     }
 
     if (bubbleTimer > 0) { bubbleTimer -= dt * 1000; if (bubbleTimer <= 0) emit('sayEnd'); }
+  }
+
+  /* ---------- Geheimstein ---------- */
+
+  /* Niemand soll stecken bleiben: Gibt es an einer Tür keinen erreichbaren Schlüssel mehr,
+     glitzert in der Nähe ein Stein in der Wand. Wer ihn anleuchtet, öffnet die Tür. */
+
+  function reachable() {
+    const start = [Math.floor(px), Math.floor(py)], seen = new Set([start.join()]), cells = [start];
+    for (let i = 0; i < cells.length; i++) for (const d of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const x = cells[i][0] + d[0], y = cells[i][1] + d[1];
+      if (isSolid(x, y) || seen.has(x + ',' + y)) continue;
+      seen.add(x + ',' + y); cells.push([x, y]);
+    }
+    return { cells: cells, has: function (x, y) { return seen.has(x + ',' + y); } };
+  }
+
+  function keyInReach() {
+    const area = reachable();
+    return items.some((it) => it.type === 'K' && !it.taken && area.has(Math.floor(it.x), Math.floor(it.y)));
+  }
+
+  function openDoor(x, y) { map[y][x] = '.'; progress(); emit('sound', 'door'); }
+
+  function showSecret(doorX, doorY) {
+    if (secret) {
+      /* Der Stein merkt sich jede probierte Tür und öffnet sie alle. */
+      if (!secret.doors.some((o) => o[0] === doorX && o[1] === doorY)) secret.doors.push([doorX, doorY]);
+    }
+    else {
+      /* Am liebsten ein Wandstück etwa drei Felder neben der Tür. */
+      let best = null, bestCost = 1e9;
+      for (const c of reachable().cells) for (const d of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const x = c[0] + d[0], y = c[1] + d[1];
+        if (x < 0 || y < 0 || x >= MW || y >= MH || (map[y][x] !== '#' && map[y][x] !== 'B')) continue;
+        const cost = Math.abs(Math.hypot(x - doorX, y - doorY) - 3) + (map[y][x] === 'B' ? 5 : 0);
+        if (cost < bestCost) {
+          bestCost = cost;
+          /* fx, fy: Punkt knapp vor der Wand, den die Laterne treffen muss. */
+          best = { x: x, y: y, fx: x + 0.5 - d[0] * 0.55, fy: y + 0.5 - d[1] * 0.55, prog: 0, doors: [[doorX, doorY]] };
+        }
+      }
+      if (!best) { openDoor(doorX, doorY); say('Funki', 'Die Tür war gar nicht richtig zu!', 3000); return; }
+      secret = best;
+      progress();
+    }
+    sayOnce('secret', 'Funki', 'Hier ist kein Schlüssel mehr. Aber ein Stein in der Wand glitzert! Such den Stern und leuchte ihn an.', 7000);
+  }
+
+  function updateSecret(dt) {
+    const dx = secret.fx - px, dy = secret.fy - py, d = Math.hypot(dx, dy);
+    const lit = d < lampR * 0.9 && (d < 0.05 || (dx * dirX + dy * dirY) / d > cosHalf) && los(px, py, secret.fx, secret.fy);
+    secret.prog = Math.max(0, secret.prog + (lit ? lamp.chg * 0.6 : -0.3) * dt);
+    if (secret.prog < 1) return;
+    secret.doors.forEach((o) => openDoor(o[0], o[1]));
+    secret = null;
+    say('Funki', 'Klick! Der Geheimstein hat die Tür geöffnet.', 4500);
   }
 
   /* ---------- Schnittstelle ---------- */
@@ -304,6 +365,7 @@ var GameLogic = (function () {
     get cosHalf() { return cosHalf; },
     get lampI() { return lampI; },
     get camBack() { return camBack; },
+    get secret() { return secret; },
     get px() { return px; }, set px(v) { px = v; },
     get py() { return py; }, set py(v) { py = v; },
     get ang() { return ang; }, set ang(v) { ang = v; },

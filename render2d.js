@@ -312,10 +312,23 @@ var Render2D = (function () {
     if (th.style === 'bibliothek') { walls = bibWalls(th.wall); floor = bibFloor(th.floor); ceil = bibCeil(th.ceil); }
     else if (th.style === 'spiegelsaal') { walls = spiegelWalls(th.wall); floor = spiegelFloor(); ceil = spiegelCeil(th.ceil); }
     else { walls = kellerWalls(th.wall); floor = kellerFloor(th.floor); ceil = kellerCeil(th.ceil); }
-    tex = { walls: walls, '#': walls[0].t, B: makeShelf(5), D: makeDoor(), E: makeExit(walls[0].t), floor: floor, ceil: ceil };
+    tex = { walls: walls, '#': walls[0].t, B: makeShelf(5), secret: makeSecret(walls[0].t), D: makeDoor(), E: makeExit(walls[0].t), floor: floor, ceil: ceil };
     ambK = th.ambient;
     ambC = th.amb;
     fogC = th.fog || [12, 16, 40];
+  }
+
+  /* Wandstein mit Stern: das Zeichen für den Geheimstein. */
+  const STAR = pack(225, 160, 50);
+  function makeSecret(stone) {
+    const t = new Uint32Array(stone);
+    for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) {
+      const dx = x - 15.5, dy = y - 15.5, d = Math.hypot(dx, dy);
+      const edge = 6.5 + 3.5 * Math.cos(5 * Math.atan2(dx, -dy));
+      if (d < edge) t[y * TS + x] = STAR;
+      else if (d < edge + 2) t[y * TS + x] = pack(40, 36, 60);
+    }
+    return t;
   }
 
   function wallVar(mx, my) {
@@ -510,7 +523,7 @@ var Render2D = (function () {
   let map = [], MW = 0, MH = 0;
   let px = 0, py = 0, ang = 0, dirX = 1, dirY = 0, planeX = 0, planeY = 0.66, camBack = 0;
   let keyCount = 0, items = [], ghosts = [], showExit = false, time = 0, walkPhase = 0, moving = false;
-  let funki = { x: 0, y: 0 }, lamp = null, lampR = 0, lampR2 = 0, cosHalf = 0, lampI = 1, lightLvl = 1;
+  let funki = { x: 0, y: 0 }, lamp = null, lampR = 0, lampR2 = 0, cosHalf = 0, lampI = 1, lightLvl = 1, secret = null;
   let dust = [];
   const isSolid = G.isSolid;
 
@@ -521,7 +534,7 @@ var Render2D = (function () {
     planeX = -dirY * 0.66; planeY = dirX * 0.66;
     keyCount = G.keyCount; items = G.items; ghosts = G.ghosts; showExit = G.showExit;
     time = G.time; walkPhase = G.walkPhase; moving = G.moving; funki = G.funki;
-    lamp = G.lamp; lampR = lamp.r; lampR2 = lampR * lampR; cosHalf = G.cosHalf; lampI = G.lampI; lightLvl = G.lightLvl;
+    lamp = G.lamp; lampR = lamp.r; lampR2 = lampR * lampR; cosHalf = G.cosHalf; lampI = G.lampI; lightLvl = G.lightLvl; secret = G.secret;
   }
 
   /* ---------- Licht ---------- */
@@ -618,6 +631,8 @@ var Render2D = (function () {
       const L = lightAt(cx + rdx * perp, cy + rdy * perp) * (side ? 0.85 : 1);
       let T = tex[ch], wv = null;
       if (ch === '#') { wv = wallVar(mx, my); T = wv.t; }
+      const isSecret = secret && mx === secret.x && my === secret.y;
+      if (isSecret) { T = tex.secret; wv = null; }
       let eK = 0;
       if (wv && wv.shim) eK = 0.1 + 0.09 * Math.sin(time * 1.7 + wx * 5 + mx * 1.3 + my);
       else if (ch === 'D') eK = (keyCount > 0 ? 0.5 : 0.22) * (0.75 + 0.25 * Math.sin(time * 3));
@@ -627,7 +642,10 @@ var Render2D = (function () {
       for (let y = ds; y <= de; y++) {
         const ty = Math.floor(tp) & (TS - 1);
         tp += stepT;
-        buf[y * W + x] = shadePx(T[ty * TS + tx], L, perp, eK);
+        const texel = T[ty * TS + tx];
+        /* Beim Geheimstein glimmt nur der Stern, nicht die ganze Wand. */
+        if (isSecret) eK = (texel | 0) === STAR ? 0.2 + 0.12 * Math.sin(time * 5) + secret.prog * 0.6 : 0;
+        buf[y * W + x] = shadePx(texel, L, perp, eK);
       }
     }
   }
