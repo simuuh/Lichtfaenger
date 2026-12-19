@@ -54,3 +54,30 @@ test('Keller in 3D, Umschalten, andere Themen in 2D', { skip }, async () => {
   assert.deepEqual([r.secret, r.low, r.back, r.sameState, r.library3d], [true, false, true, true, false]);
   assert.ok(r.info[1].geometries <= r.info[0].geometries + 5, 'Speicher wächst: ' + JSON.stringify(r.info));
 });
+
+/* Läuft auf der echten Grafikkarte, falls es eine gibt. Ungültige Zahlen in einem Shader
+   zeigen sich nur dort: Der Leuchteffekt macht daraus ein schwarzes Bild. */
+async function brightness() {
+  const lf = window.__lf, dark = [];
+  window.requestAnimationFrame = () => 0;
+  await new Promise((r) => setTimeout(r, 50));
+  const c = document.createElement('canvas'); c.width = 32; c.height = 18;
+  const g = c.getContext('2d', { willReadFrequently: true });
+  lf.quality('hoch'); lf.start(0);
+  for (let n = 0; n < 60; n++) {
+    lf.set({ px: 8.5, py: 6.5, ang: n * 0.21 - 0.9, light: n % 3 });
+    lf.step(1 / 30);
+    g.drawImage(document.getElementById('screen3d'), 0, 0, 32, 18);
+    const d = g.getImageData(0, 0, 32, 18).data;
+    let sum = 0;
+    for (let i = 0; i < d.length; i += 4) sum += d[i] + d[i + 1] + d[i + 2];
+    if (sum / (32 * 18 * 3) < 3) dark.push(n);
+  }
+  return { is3d: lf.is3d(), dark: dark };
+}
+
+test('kein schwarzes Bild beim Umsehen auf «Hoch»', { skip }, async () => {
+  const { errors, result } = await play(brightness, ['--ignore-gpu-blocklist', '--enable-unsafe-swiftshader']);
+  assert.deepEqual(errors, []);
+  assert.deepEqual(result, { is3d: true, dark: [] });
+});

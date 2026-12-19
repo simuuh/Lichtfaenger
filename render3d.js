@@ -136,14 +136,15 @@ var Render3D = (function () {
     const wallLights = [0, 1, 2].map(function () { const l = new T.PointLight(0xff8f3a, 0, 4.2, 1.5); l.userData = { src: null, k: 0 }; scene.add(l); return l; });
     const ghostLights = [0, 1].map(function () { const l = new T.PointLight(0xffffff, 0, 3.6, 1.4); scene.add(l); return l; });
 
-    /* Sichtbarer Lichtkegel der Laterne. */
+    /* Sichtbarer Lichtkegel der Laterne. t kann am Rand knapp über 1 liegen, und pow einer negativen
+       Zahl ist ungültig: Der Leuchteffekt machte daraus ein schwarzes Bild. Darum max(). */
     const beamGeo = new T.ConeGeometry(1, 1, 28, 1, true);
     beamGeo.translate(0, -0.5, 0); beamGeo.rotateZ(Math.PI / 2);
     const beam = new T.Mesh(beamGeo, new T.ShaderMaterial({
       transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide,
       uniforms: { k: { value: 0.1 } },
       vertexShader: 'varying float t; varying vec3 n; varying vec3 v; void main(){ t = position.x; n = normalize(normalMatrix * normal); vec4 p = modelViewMatrix * vec4(position, 1.0); v = normalize(-p.xyz); gl_Position = projectionMatrix * p; }',
-      fragmentShader: 'uniform float k; varying float t; varying vec3 n; varying vec3 v; void main(){ float e = abs(dot(normalize(n), normalize(v))); float a = k * pow(1.0 - t, 1.6) * e * e * smoothstep(0.0, 0.06, t); gl_FragColor = vec4(vec3(1.0, 0.78, 0.42) * a, 1.0); }'
+      fragmentShader: 'uniform float k; varying float t; varying vec3 n; varying vec3 v; void main(){ float e = abs(dot(normalize(n), normalize(v))); float a = k * pow(max(1.0 - t, 0.0), 1.6) * e * e * smoothstep(0.0, 0.06, t); gl_FragColor = vec4(vec3(1.0, 0.78, 0.42) * a, 1.0); }'
     }));
     scene.add(beam);
 
