@@ -151,6 +151,7 @@ button:hover{border-color:var(--gold)}button:focus-visible,textarea:focus-visibl
 #game .lamps button[aria-pressed="true"]{background:var(--gold);color:#241a00;border-color:var(--gold);font-weight:600}
 #game .stage{position:relative;max-width:960px}
 #game canvas{display:block;width:100%;height:auto;aspect-ratio:16/9;image-rendering:pixelated;border-radius:12px;border:1px solid var(--line);background:#000;touch-action:none;cursor:grab}
+#game #screen3d{image-rendering:auto}
 #game #bubble{position:absolute;left:12px;right:12px;bottom:12px;background:rgba(14,14,28,.9);border:1px solid var(--gold);border-radius:10px;padding:8px 12px;font-size:15px;pointer-events:none}
 #game #bubble b{color:var(--gold);margin-right:6px}
 #game #compass{position:absolute;top:10px;right:12px;width:44px;height:44px;border-radius:50%;background:rgba(14,14,28,.8);border:1px solid var(--gold);text-align:center;pointer-events:none}
@@ -171,6 +172,7 @@ button:hover{border-color:var(--gold)}button:focus-visible,textarea:focus-visibl
 </div>
 <div class="stage">
 <canvas id="screen" width="320" height="180" aria-label="Spielansicht"></canvas>
+<canvas id="screen3d" width="960" height="540" aria-label="Spielansicht" hidden></canvas>
 <div id="bubble" hidden><b id="bubbleWho"></b><span id="bubbleText"></span></div>
 <div id="compass" hidden title="Richtung zum Ausgang"><span id="compassArrow">&#8593;</span></div>
 <div id="win" hidden>
@@ -193,6 +195,7 @@ button:hover{border-color:var(--gold)}button:focus-visible,textarea:focus-visibl
 <span class="gap"></span>
 <button id="camBtn">Schulterblick</button>
 <button id="speedBtn">Tempo: Normal</button>
+<button id="gfxBtn">Grafik: Hoch</button>
 <button id="muteBtn">Ton an</button>
 <button id="menuBtn">Menü</button>
 </div>
@@ -202,6 +205,8 @@ button:hover{border-color:var(--gold)}button:focus-visible,textarea:focus-visibl
 <script src="sentences.js"></script>
 <script src="logic.js"></script>
 <script src="render2d.js"></script>
+<script src="vendor/three.js"></script>
+<script src="render3d.js"></script>
 <script src="game.js"></script>
 <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
 </body>

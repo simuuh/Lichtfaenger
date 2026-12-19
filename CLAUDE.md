@@ -6,14 +6,16 @@ Gewaltfreies Doom-artiges Browserspiel für Kinder ab 8. Hauptfigur Laternenkind
 
 | Datei | Inhalt |
 |---|---|
-| `index.html` | Seite mit Menü, Editor, Spiel. Lädt `levels.js`, `sentences.js`, `logic.js`, `render2d.js`, `game.js`. |
+| `index.html` | Seite mit Menü, Editor, Spiel. Lädt `levels.js`, `sentences.js`, `logic.js`, `render2d.js`, `vendor/three.js`, `render3d.js`, `game.js`. |
 | `levels.js` | `LevelTools`: `parse(text)`, `EXAMPLES` (3 Levels), `TEMPLATE`, `THEMES`. Zeichen-Format, Validierung, Lösbarkeits-Solver. |
 | `sentences.js` | `SentenceLang`: `compile`, `describe` (Promise), `EXAMPLES`, `TEMPLATE`, `llm` (Hook, derzeit `null`). Übersetzt deutsche Sätze in das Zeichen-Format. |
 | `logic.js` | `GameLogic.create(emit)`: Spielzustand und Ablauf ohne DOM und Canvas, läuft in Node. Meldet Text, Ton und Sieg als Ereignisse. |
 | `render2d.js` | `Render2D.create(canvas, G)`: Raycaster, Texturen, Sprites, Staub. Liest nur den Zustand `G`. Jeder Renderer liefert `load`, `tick`, `render`. |
+| `render3d.js` | `Render3D.create(canvas, G, quality)`: 3D-Grafik mit Three.js. `THEMES` nennt die fertigen Themen (derzeit nur `keller`), alle anderen laufen in 2D. |
+| `vendor/three.js` | Three.js 0.187.0 als normales Skript (globale Variable `THREE`). Herkunft und Neubau: `vendor/README.md`. |
 | `game.js` | Oberfläche: Menü, Editor, Eingabe, Ton, HUD, Tests-API `window.__lf`. |
 
-Tests: `node --test tests/test_levels.js tests/test_sentences.js tests/test_logic.js tests/test_browser.js`. Der Browsertest spielt headless in Chrome oder Edge: alle Beispiele starten, dann Menü → Editor → Testen → Gewinnen. Anderer Browser: Umgebungsvariable `BROWSER` setzen.
+Tests: `node --test tests/test_*.js`. `test_browser.js` spielt headless in Chrome oder Edge ohne WebGL (2D-Rückfall): alle Beispiele starten, dann Menü → Editor → Testen → Gewinnen. `test_3d.js` prüft den 3D-Keller mit Software-WebGL. Anderer Browser: Umgebungsvariable `BROWSER` setzen.
 
 ## Level-Format (Zeichen)
 
@@ -49,10 +51,10 @@ Der Compiler baut daraus das Zeichen-Format und läuft durch `LevelTools.parse`.
 Der Raycaster hat Grenzen (gleich hohe Wände, keine echten Schatten, keine Spiegelungen). Ziel ist ein stilisierter 3D-Look (Toon-Shading, wenige Polygone) mit Three.js. Three.js wird lokal mitgeliefert (kein CDN zur Laufzeit).
 
 Vorgehen:
-1. ~~Spiellogik von Rendering trennen~~ erledigt: `logic.js`, `render2d.js`, `game.js`. `render3d.js` folgt.
+1. ~~Spiellogik von Rendering trennen~~ erledigt: `logic.js`, `render2d.js`, `game.js`. `render3d.js` erledigt für den Keller.
 2. `render3d.js`: Level-Builder (ASCII-Raster → Wände, Boden, Decke, Türen, Regale), Laterne als PointLight mit Schatten plus Lichtkegel und Staub, Funki als kleines Licht, Geister als durchscheinende Körper (Lathe-Geometrie), die beim Anleuchten ihre Farbe annehmen und den Raum einfärben.
-3. Keller (Fackeln, Steinbögen), danach Bibliothek, dann Spiegelsaal mit echten Spiegelungen (CubeCamera oder Reflector) und Kronleuchtern.
-4. Qualitätsstufen: Hoch (Schatten, Bloom), Mittel (nur Laternenschatten), Niedrig (Raycaster als Fallback für schwache Geräte).
+3. ~~Keller (Fackeln, Steinbögen)~~ erledigt, danach Bibliothek, dann Spiegelsaal mit echten Spiegelungen (CubeCamera oder Reflector) und Kronleuchtern.
+4. ~~Qualitätsstufen~~ erledigt (Knopf «Grafik», Taste G): Hoch (feiner Laternenschatten, Bloom), Mittel (gröberer Schatten, kein Bloom), Niedrig (Raycaster). Ohne WebGL läuft automatisch 2D. Ruckelt es, schaltet das Spiel selbst herunter, ausser das Kind hat selbst gewählt (`lf_quality`).
 5. Option: Pixel-Look durch Rendern in 320x180 und Hochskalieren mit `image-rendering: pixelated`.
 
 Eine Vorschau (Keller und Spiegelsaal, Three.js r128) wurde im Chat gebaut: Held mit Laterne, Fackeln, Spiegel, Kronleuchter, zwei Geister, die beim Anleuchten bunt werden.
@@ -101,7 +103,7 @@ Ziel: Kinder gestalten eigene Geister und setzen sie in ihre Levels.
 
 ## Konventionen
 
-- Keine externen Bibliotheken, keine Netzwerkzugriffe zur Laufzeit.
+- Keine externen Bibliotheken ausser dem mitgelieferten Three.js, keine Netzwerkzugriffe zur Laufzeit.
 - Texte für Kinder: kurz, freundlich, ohne Fachwörter. Fehlermeldungen sagen, was zu tun ist.
 - `localStorage` immer in try/catch.
 - Nach Änderungen: `node --check` für alle JS-Dateien, beide Node-Tests, Headless-Browser-Flow (Menü → Editor → Test → Gewinnen).

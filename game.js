@@ -1,9 +1,9 @@
 'use strict';
 
-/* Oberfläche: verbindet Logik (logic.js) und Renderer (render2d.js) mit Menü, Editor, Eingabe und Ton. */
+/* Oberfläche: verbindet Logik (logic.js) und Renderer (render2d.js, render3d.js) mit Menü, Editor, Eingabe und Ton. */
 (function () {
   const $ = (id) => document.getElementById(id);
-  const canvas = $('screen');
+  const canvas = $('screen'), canvas3d = $('screen3d');
   let playing = false, source = 'example', sourceIndex = 0;
 
   /* ---------- Ton ---------- */
@@ -43,11 +43,58 @@
     win: finishLevel
   };
   const G = GameLogic.create(function (type, data) { on[type](data); });
-  const view = Render2D.create(canvas, G);
+
+  /* ---------- Grafik: 3D, mit 2D als Rückfall ---------- */
+
+  const QUALITY = { hoch: 'Hoch', mittel: 'Mittel', niedrig: 'Niedrig' };
+  const view2d = Render2D.create(canvas, G);
+  let view = view2d, view3d = null, no3d = false, active = canvas, current = null;
+  let quality = 'hoch', chosen = false, slow = 0, frames = 0;
+  try { const q = localStorage.getItem('lf_quality'); if (QUALITY[q]) { quality = q; chosen = true; } } catch (e) { /* egal */ }
+
+  function get3d() {
+    if (view3d || no3d) return view3d;
+    try {
+      view3d = Render3D.create(canvas3d, G, quality);
+      canvas3d.addEventListener('webglcontextlost', function () { no3d = true; view3d = null; if (current) showView(); });
+    } catch (e) { no3d = true; }
+    return view3d;
+  }
+  function showView() {
+    const want = quality !== 'niedrig' && Render3D.THEMES.indexOf(current.theme) >= 0 ? get3d() : null;
+    if (active !== (want ? canvas3d : canvas)) exitLock();
+    view = want || view2d;
+    active = want ? canvas3d : canvas;
+    canvas.hidden = !!want; canvas3d.hidden = !want;
+    if (want) want.setQuality(quality);
+    view.load(current);
+    slow = 0; frames = 0;
+  }
+  function setQuality(q) {
+    quality = q;
+    $('gfxBtn').textContent = 'Grafik: ' + QUALITY[q];
+    if (current) showView();
+  }
+  function cycleQuality() {
+    const list = Object.keys(QUALITY);
+    chosen = true;
+    setQuality(list[(list.indexOf(quality) + 1) % list.length]);
+    try { localStorage.setItem('lf_quality', quality); } catch (e) { /* egal */ }
+    G.say('Funki', view === view2d && quality !== 'niedrig' ? 'Hier gibt es nur die einfache Grafik.' : 'Grafik: ' + QUALITY[quality], 1800);
+  }
+  /* Ruckelt es, schaltet das Spiel selbst eine Stufe herunter. Eine eigene Wahl bleibt. */
+  function watchSpeed(sec) {
+    if (chosen || view === view2d || sec > 0.5) return;
+    slow += sec;
+    if (++frames < 90) return;
+    if (slow / frames > 1 / 24) setQuality(quality === 'hoch' ? 'mittel' : 'niedrig');
+    slow = 0; frames = 0;
+  }
 
   function loadLevel(parsed) {
     G.load(parsed);
-    view.load(parsed);
+    current = parsed;
+    showView();
     $('win').hidden = true;
     bubble.hidden = true;
     $('compass').hidden = true;
@@ -93,6 +140,7 @@
   }
   function frame(ts) {
     const dt = Math.min(0.05, (ts - last) / 1000 || 0.016);
+    if (playing) watchSpeed((ts - last) / 1000);
     last = ts;
     if (playing) {
       step(dt);
@@ -126,6 +174,7 @@
     else if (e.key === '3') G.setLight(2);
     else if (e.key === 'v' || e.key === 'V') toggleCam();
     else if (e.key === 't' || e.key === 'T') cycleSpeed();
+    else if (e.key === 'g' || e.key === 'G') cycleQuality();
     else if (e.key === 'm' || e.key === 'M') { muted = !muted; $('muteBtn').textContent = muted ? 'Ton aus' : 'Ton an'; }
     else if (e.key === 'Escape') backToMenu();
     else return;
@@ -137,13 +186,14 @@
   let drag = null, moved = 0, locked = false;
   function exitLock() { try { if (document.pointerLockElement) document.exitPointerLock(); } catch (x) { /* egal */ } }
   document.addEventListener('pointerlockchange', function () {
-    locked = document.pointerLockElement === canvas;
+    locked = document.pointerLockElement === active;
     $('mouseHint').textContent = locked ? 'Maus-Steuerung an. Esc beendet sie.' : 'Klick ins Bild: Maus-Steuerung. Oder mit gedrückter Maustaste ziehen.';
   });
   document.addEventListener('pointerlockerror', function () {
     locked = false;
     $('mouseHint').textContent = 'Maus-Steuerung geht hier nicht. Zieh mit gedrückter Maustaste.';
   });
+  [canvas, canvas3d].forEach(function (canvas) {
   canvas.addEventListener('pointerdown', function (e) {
     drag = e.clientX; moved = 0;
     try { canvas.setPointerCapture(e.pointerId); } catch (x) { /* egal */ }
@@ -167,6 +217,7 @@
     }
   });
   canvas.addEventListener('pointercancel', function () { drag = null; });
+  });
 
   document.querySelectorAll('[data-k]').forEach(function (b) {
     const k = b.getAttribute('data-k');
@@ -405,6 +456,8 @@
     $('menuBtn').addEventListener('click', backToMenu);
     $('camBtn').addEventListener('click', toggleCam);
     $('speedBtn').addEventListener('click', cycleSpeed);
+    $('gfxBtn').addEventListener('click', cycleQuality);
+    $('gfxBtn').textContent = 'Grafik: ' + QUALITY[quality];
     $('muteBtn').addEventListener('click', function () { muted = !muted; $('muteBtn').textContent = muted ? 'Ton aus' : 'Ton an'; });
     for (let i = 0; i < 3; i++) $('lamp' + (i + 1)).addEventListener('click', function () { G.setLight(i); });
     $('winAgain').addEventListener('click', function () {
@@ -425,6 +478,9 @@
   window.__lf = {
     state: function () { return { px: G.px, py: G.py, ang: G.ang, oil: G.oil, keys: G.keyCount, friends: G.friends, stars: G.stars, playing: playing, third: G.third, camBack: G.camBack }; },
     start: startExample,
+    is3d: function () { return view !== view2d; },
+    quality: function (q) { chosen = true; setQuality(q); },
+    view: function () { return view; },
     step: function (dt) { if (playing) step(dt); },
     set: function (o) { if (o.light !== undefined) G.lightLvl = o.light; ['px', 'py', 'ang', 'third'].forEach(function (k) { if (o[k] !== undefined) G[k] = o[k]; }); },
     ghosts: function () { return G.ghosts.map(function (g) { return { t: g.type, x: g.x, y: g.y, p: g.prog, f: g.friend }; }); },
