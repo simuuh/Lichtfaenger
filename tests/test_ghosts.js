@@ -15,9 +15,13 @@ function start(text, difficulty, openDoors) {
   G.load(parsed, difficulty);
   return { G, events, run: (sec, each) => { for (let i = 0; i < sec / DT; i++) { G.update(DT); if (each) each(); } } };
 }
+/* Gleiche Schritte wie los in logic.js. Sonst meint der Bot an einer Wandecke, er sehe den Geist, und bleibt für immer stehen. */
 function los(G, x0, y0, x1, y1) {
-  const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 0.1);
-  for (let i = 1; i < n; i++) if (G.isSolid(Math.floor(x0 + (x1 - x0) * i / n), Math.floor(y0 + (y1 - y0) * i / n))) return false;
+  const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 0.15);
+  for (let i = 1; i < n; i++) {
+    const t = i / n;
+    if (G.isSolid(Math.floor(x0 + (x1 - x0) * t), Math.floor(y0 + (y1 - y0) * t))) return false;
+  }
   return true;
 }
 /* Abstand in Schritten von jedem Feld zu x, y */

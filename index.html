@@ -49,9 +49,9 @@ button:hover{border-color:var(--gold)}button:focus-visible,textarea:focus-visibl
 <ul>
 <li><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> oder Pfeiltasten: laufen und drehen, <kbd>Q</kbd> <kbd>E</kbd>: seitlich gehen</li>
 <li><kbd>1</kbd> <kbd>2</kbd>: Laterne normal oder hell (hell braucht Öl)</li>
-<li><kbd>V</kbd>: zwischen Schulterblick und Ego-Sicht wechseln, <kbd>T</kbd>: Tempo (langsam, normal, schnell), <kbd>M</kbd>: Ton, <kbd>Esc</kbd>: Menü</li>
+<li><kbd>V</kbd>: zwischen Schulterblick und Ego-Sicht wechseln, <kbd>T</kbd>: Tempo (langsam, normal, schnell), <kbd>M</kbd>: Ton, <kbd>F</kbd>: Vollbild, <kbd>Esc</kbd>: Menü</li>
 <li>Maus: ins Bild klicken, dann drehst du mit der Maus ohne Taste. Mit Esc gibst du die Maus wieder frei.</li>
-<li>Auf dem Handy: Tasten unter dem Bild, mit dem Finger über das Bild wischen dreht dich</li>
+<li>Auf Tablet und Handy: «Laufen» im Bild gedrückt halten, mit dem Finger über das Bild wischen dreht dich</li>
 </ul>
 </div>
 <div class="box">
@@ -149,6 +149,7 @@ button:hover{border-color:var(--gold)}button:focus-visible,textarea:focus-visibl
 
 <section id="game" hidden>
 <style>
+#game{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 #game .hud{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-bottom:8px;font-size:15px}
 #game .chip{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:4px 10px;white-space:nowrap}
 #game .oil{display:inline-block;vertical-align:middle;width:90px;height:10px;background:#0b0b17;border:1px solid var(--line);border-radius:5px;overflow:hidden;margin-left:6px}
@@ -161,15 +162,31 @@ button:hover{border-color:var(--gold)}button:focus-visible,textarea:focus-visibl
 #game #screen3d{image-rendering:auto}
 #game #bubble{position:absolute;left:12px;right:12px;bottom:12px;background:rgba(14,14,28,.9);border:1px solid var(--gold);border-radius:10px;padding:8px 12px;font-size:15px;pointer-events:none}
 #game #bubble b{color:var(--gold);margin-right:6px}
+#game #walk{display:none;position:absolute;left:12px;bottom:12px;width:88px;height:88px;padding:0;border-radius:50%;background:rgba(14,14,28,.7);border:2px solid var(--gold);color:var(--text);font-size:14px;line-height:1.2;touch-action:none}
+#game #walk span{display:block;font-size:34px;line-height:1.1}
+#game #walk.on{background:var(--gold);color:#241a00}
+@media (any-pointer:coarse){#game #walk{display:block}#game #bubble{left:112px}}
 #game #compass{position:absolute;top:10px;right:12px;width:44px;height:44px;border-radius:50%;background:rgba(14,14,28,.8);border:1px solid var(--gold);text-align:center;pointer-events:none}
 #game #compassArrow{display:block;font-size:26px;line-height:42px;color:var(--gold)}
 #game #loading{position:absolute;inset:0;z-index:1;background:#0e0e1c;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:var(--gold);font-size:22px;text-align:center}
 #game #loading span{font-size:56px;line-height:1}
 #game #win{position:absolute;inset:0;background:rgba(10,10,22,.86);border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:16px}
 #game #win h2{font-size:30px;color:var(--gold);margin:0}
-#game .pad{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;user-select:none;-webkit-user-select:none;touch-action:none}
+#game .pad{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;touch-action:none}
 #game .pad button{min-width:48px;min-height:44px;font-size:18px;touch-action:none}
 #game .gap{flex:1 1 20px}
+body:has(#game.full){overflow:hidden}
+#game.full{position:fixed;inset:0;z-index:10;background:#000;display:flex;align-items:center;justify-content:center}
+#game.full .stage{flex:none;max-width:none;width:min(100vw,calc(100vh*16/9));width:min(100vw,calc(100dvh*16/9))}
+#game.full canvas{border:0;border-radius:0}
+#game.full .hud{position:absolute;z-index:2;top:8px;left:12px;right:240px;margin:0;gap:6px;font-size:14px;pointer-events:none}
+#game.full .lamps{pointer-events:auto}
+#game.full .pad{position:absolute;z-index:2;top:8px;right:12px;margin:0}
+#game.full .pad>:not(#fullBtn):not(#menuBtn),#game.full #mouseHint{display:none}
+#game.full .pad button{font-size:16px}
+#game.full #walk{position:fixed;z-index:1}
+#game.full #compass{top:64px}
+@media (orientation:portrait){#game.full .hud{right:12px}#game.full .pad{top:auto;bottom:12px}#game.full #compass{top:10px}}
 </style>
 <div class="hud">
 <span class="chip" id="hudTitle" style="color:var(--gold)">Level</span>
@@ -183,6 +200,7 @@ button:hover{border-color:var(--gold)}button:focus-visible,textarea:focus-visibl
 <canvas id="screen" width="320" height="180" aria-label="Spielansicht"></canvas>
 <canvas id="screen3d" width="960" height="540" aria-label="Spielansicht" hidden></canvas>
 <div id="bubble" hidden><b id="bubbleWho"></b><span id="bubbleText"></span></div>
+<button id="walk" data-k="up" tabindex="-1" aria-label="Laufen"><span aria-hidden="true">&#128099;</span>Laufen</button>
 <div id="compass" hidden title="Richtung zum Ausgang"><span id="compassArrow">&#8593;</span></div>
 <div id="loading" role="status" hidden><span aria-hidden="true">&#127982;</span>Funki zündet die Laterne an …</div>
 <div id="win" hidden>
@@ -207,6 +225,7 @@ button:hover{border-color:var(--gold)}button:focus-visible,textarea:focus-visibl
 <button id="speedBtn">Tempo: Normal</button>
 <button id="gfxBtn">Grafik: Hoch</button>
 <button id="muteBtn">Ton an</button>
+<button id="fullBtn" aria-pressed="false">Vollbild</button>
 <button id="menuBtn">Menü</button>
 </div>
 </section>
@@ -218,6 +237,5 @@ button:hover{border-color:var(--gold)}button:focus-visible,textarea:focus-visibl
 <script src="vendor/three.js"></script>
 <script src="render3d.js"></script>
 <script src="game.js"></script>
-<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
 </body>
 </html>

@@ -27,6 +27,26 @@ async function scenario() {
   await new Promise((r) => setTimeout(r, 50));
   out.game = !$('game').hidden && lf.state().playing;
 
+  /* Langes Drücken auf dem Tablet: laufen ja, Kontextmenü und Textauswahl nein. */
+  const up = document.querySelector('[data-k="up"]');
+  const fire = (type) => !up.dispatchEvent(new Event(type, { bubbles: true, cancelable: true }));
+  fire('pointerdown');
+  out.longPress = fire('touchstart') && fire('contextmenu') && lf.keys.up === true && getComputedStyle(up).userSelect === 'none';
+  fire('pointerup');
+  out.longPress = out.longPress && lf.keys.up === false;
+
+  /* Vollbild füllt das Fenster, geht im Menü aus und beim nächsten Level wieder an. */
+  const full = () => $('game').classList.contains('full');
+  $('fullBtn').click();
+  out.full = full() && $('game').getBoundingClientRect().width === innerWidth;
+  $('menuBtn').click();
+  out.full = out.full && !full();
+  $('edTest').click();
+  await new Promise((r) => setTimeout(r, 50));
+  out.full = out.full && full();
+  $('fullBtn').click();
+  out.full = out.full && !full();
+
   /* Kürzester Weg vom Start zum Ausgang, dann wirklich hinlaufen. */
   const lv = SentenceLang.compile(text).parsed;
   const id = (c) => c[0] + ',' + c[1];
@@ -91,7 +111,7 @@ test('Menü → Editor → Testen → Gewinnen, ohne WebGL in 2D', { skip }, asy
   assert.deepEqual(errors.filter((e) => !/WebGL/.test(e)), []);
   assert.equal(out.examples.length, 5);
   for (const e of out.examples) { assert.equal(e.playing, true); assert.equal(e.is3d, false); assert.ok(e.colors > 50, 'Bild fast leer: ' + e.colors); }
-  for (const k of ['menu', 'editor', 'game', 'won', 'backInEditor']) assert.equal(out[k], true, k + ' ' + JSON.stringify(out));
+  for (const k of ['menu', 'editor', 'game', 'longPress', 'full', 'won', 'backInEditor']) assert.equal(out[k], true, k + ' ' + JSON.stringify(out));
   assert.equal(out.winTitle, 'Geschafft!');
   assert.deepEqual([out.mine, out.mineShown, out.mineRuns, out.brokenInEditor, out.mineGone], [['Satzlevel', 'Zeichenlevel', 'Kaputt'], true, [true, true], true, true]);
 });

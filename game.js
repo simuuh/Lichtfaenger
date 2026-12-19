@@ -44,6 +44,7 @@
     exitKnown: function () { $('compass').hidden = false; },
     win: finishLevel
   };
+  const TOUCH = window.matchMedia('(pointer: coarse)').matches;
   const G = GameLogic.create(function (type, data) { on[type](data); });
 
   /* ---------- Grafik: 3D, mit 2D als Rückfall ---------- */
@@ -110,7 +111,7 @@
     $('compass').hidden = true;
     $('hudTitle').textContent = parsed.name;
     setTimeout(function () {
-      if (playing) G.say('Funki', 'Hallo! Mit W A S D oder den Pfeilen läufst du. Leuchte die Geister an, dann werden sie deine Freunde.', 7500);
+      if (playing) G.say('Funki', 'Hallo! ' + (TOUCH ? 'Halte «Laufen» gedrückt, dann läufst du. Wisch im Bild, um dich zu drehen.' : 'Mit W A S D oder den Pfeilen läufst du.') + ' Leuchte die Geister an, dann werden sie deine Freunde.', 7500);
     }, 400);
   }
 
@@ -190,6 +191,7 @@
     else if (e.key === 'v' || e.key === 'V') toggleCam();
     else if (e.key === 't' || e.key === 'T') cycleSpeed();
     else if (e.key === 'g' || e.key === 'G') cycleQuality();
+    else if (e.key === 'f' || e.key === 'F') toggleFull();
     else if (e.key === 'm' || e.key === 'M') { muted = !muted; $('muteBtn').textContent = muted ? 'Ton aus' : 'Ton an'; }
     else if (e.key === 'Escape') backToMenu();
     else return;
@@ -208,6 +210,9 @@
     locked = false;
     $('mouseHint').textContent = 'Maus-Steuerung geht hier nicht. Zieh mit gedrückter Maustaste.';
   });
+  if (TOUCH) {
+    $('mouseHint').textContent = 'Halte «Laufen» gedrückt. Wisch im Bild, um dich umzuschauen.';
+  }
   [canvas, canvas3d].forEach(function (canvas) {
   canvas.addEventListener('pointerdown', function (e) {
     drag = e.clientX; moved = 0;
@@ -236,13 +241,48 @@
 
   document.querySelectorAll('[data-k]').forEach(function (b) {
     const k = b.getAttribute('data-k');
-    const on = function (e) { keys[k] = true; e.preventDefault(); };
-    const off = function () { keys[k] = false; };
+    const on = function (e) { keys[k] = true; b.classList.add('on'); e.preventDefault(); };
+    const off = function () { keys[k] = false; b.classList.remove('on'); };
     b.addEventListener('pointerdown', on);
     b.addEventListener('pointerup', off);
     b.addEventListener('pointerleave', off);
     b.addEventListener('pointercancel', off);
+    b.addEventListener('lostpointercapture', off);
+    // Safari öffnet sonst beim langen Drücken Lupe und Textauswahl
+    b.addEventListener('touchstart', function (e) { if (e.cancelable) e.preventDefault(); }, { passive: false });
   });
+  // Langes Drücken gilt auf dem Tablet als Rechtsklick: im Spiel kein Kontextmenü
+  $('game').addEventListener('contextmenu', function (e) { e.preventDefault(); });
+
+  /* ---------- Vollbild ---------- */
+
+  /* Die Klasse füllt das Fenster, auch wo der Browser kein echtes Vollbild erlaubt (iPhone).
+     wantFull merkt sich die Wahl, damit das nächste Level wieder gross startet. */
+  let wantFull = false;
+  const fullElement = () => document.fullscreenElement || document.webkitFullscreenElement;
+  function setFull(want) {
+    const el = $('game');
+    el.classList.toggle('full', want);
+    $('fullBtn').textContent = want ? 'Vollbild aus' : 'Vollbild';
+    $('fullBtn').setAttribute('aria-pressed', String(want));
+    try {
+      if (want && !fullElement()) {
+        const ask = el.requestFullscreen || el.webkitRequestFullscreen;
+        const r = ask && ask.call(el);
+        if (r && r.then) r.then(function () { return TOUCH && screen.orientation.lock('landscape'); }).catch(function () { /* geht hier nicht */ });
+      } else if (!want && fullElement()) {
+        const r = (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+        if (r && r.catch) r.catch(function () { /* egal */ });
+      }
+    } catch (x) { /* egal */ }
+  }
+  function toggleFull() { wantFull = !wantFull; setFull(wantFull); }
+  ['fullscreenchange', 'webkitfullscreenchange'].forEach(function (name) {
+    document.addEventListener(name, function () {
+      if (!fullElement() && $('game').classList.contains('full')) { wantFull = false; setFull(false); }
+    });
+  });
+  $('fullBtn').addEventListener('click', toggleFull);
 
   /* ---------- Menü und Editor ---------- */
 
@@ -256,6 +296,7 @@
   function startParsed(parsed, src, idx) {
     source = src; sourceIndex = idx || 0;
     show('game');
+    if (wantFull) setFull(true);
     playing = true;
     G.releaseKeys();
     loadLevel(parsed);
@@ -266,6 +307,7 @@
   function backToMenu() {
     playing = false;
     exitLock();
+    setFull(false);
     G.releaseKeys();
     show(source === 'custom' ? 'editor' : 'menu');
     if (source === 'custom') refreshEditor();
