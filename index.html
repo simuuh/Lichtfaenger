@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lichtfänger</title>
+<meta name="claude:search" content="Lichtfänger ist ein gewaltfreies Ego-Abenteuer im Pixel-Look, ähnlich einem frühen Doom, für Kinder ab 8. Man läuft mit einer Laterne durch ein dunkles Schloss, befreundet ängstliche Geister durch Anleuchten, sammelt Schlüssel und Öl und findet den Ausgang. Eigene Levels schreibt man als Text aus Zeichen und testet sie sofort. Dunkles Design mit warmem Laternenlicht.">
+<style>
+:root{color-scheme:dark;--bg:#0e0e1c;--panel:#17172b;--line:#2b2b4a;--text:#ece9f8;--muted:#9d9bb8;--gold:#ffcf6b;--ok:#6fe0a0;--warn:#ef9f27;--err:#ff7a7a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:980px;margin:0 auto;padding:20px 16px 48px}
+[hidden]{display:none!important}
+h1{font-size:30px;margin:0;color:var(--gold);letter-spacing:.5px}
+h2{font-size:18px;margin:0 0 8px}
+button{font:inherit;color:var(--text);background:#23233f;border:1px solid var(--line);border-radius:8px;padding:8px 14px;cursor:pointer}
+button:hover{border-color:var(--gold)}button:focus-visible,textarea:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<header style="margin-bottom:18px">
+<h1>Lichtfänger</h1>
+<p style="margin:2px 0 0;color:var(--muted)">Bring das Licht zurück ins Schloss und mach die Geister zu Freunden.</p>
+</header>
+
+<section id="menu">
+<style>
+#menu .box{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin-bottom:14px}
+#menu .big{display:block;width:100%;text-align:left;font-size:18px;padding:14px 16px;margin:0 0 10px;border-color:#3a3a66}
+#menu ul{margin:6px 0 0;padding-left:20px;color:var(--muted)}
+#menu li{margin:2px 0}
+#menu kbd{background:#23233f;border:1px solid var(--line);border-radius:4px;padding:0 6px;font:13px ui-monospace,monospace;color:var(--text)}
+#menu .accent{border-color:var(--gold);color:var(--gold)}
+</style>
+<div class="box">
+<h2>Spielen</h2>
+<div id="exampleBtns"></div>
+<button id="toEditor" class="big accent" style="margin-bottom:0">Eigenes Level bauen</button>
+</div>
+<div class="box">
+<h2>Steuerung</h2>
+<ul>
+<li><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> oder Pfeiltasten: laufen und drehen, <kbd>Q</kbd> <kbd>E</kbd>: seitlich gehen</li>
+<li><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd>: Laterne schwach, normal, hell (hell braucht mehr Öl)</li>
+<li><kbd>V</kbd>: zwischen Schulterblick und Ego-Sicht wechseln, <kbd>T</kbd>: Tempo (langsam, normal, schnell), <kbd>M</kbd>: Ton, <kbd>Esc</kbd>: Menü</li>
+<li>Maus: ins Bild klicken, dann drehst du mit der Maus ohne Taste. Mit Esc gibst du die Maus wieder frei.</li>
+<li>Auf dem Handy: Tasten unter dem Bild, mit dem Finger über das Bild wischen dreht dich</li>
+</ul>
+</div>
+<div class="box">
+<h2>So geht es</h2>
+<ul>
+<li>Leuchte Geister an, bis sie bunt werden. Dann sind sie Freunde und erzählen etwas.</li>
+<li>Goldene Schlüssel öffnen die leuchtenden Türen. Öl füllt die Laterne wieder auf.</li>
+<li>Das Tor mit dem hellen Licht ist der Ausgang. Es gibt kein Game Over.</li>
+</ul>
+</div>
+</section>
+
+<section id="editor" hidden>
+<style>
+#editor .cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+@media (max-width:760px){#editor .cols{grid-template-columns:minmax(0,1fr)}}
+#editor textarea{width:100%;height:280px;resize:vertical;background:#0b0b17;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:10px;overflow:auto}
+#editor #senttext{font:16px/1.5 system-ui,sans-serif}
+#editor #lvltext,#editor #asciiOut{font:15px/1.15 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre}
+#editor #asciiOut{height:160px;color:var(--muted)}
+#editor .row{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+#editor [aria-pressed="true"]{background:var(--gold);color:#241a00;border-color:var(--gold);font-weight:600}
+#editor .primary{background:var(--gold);color:#241a00;border-color:var(--gold);font-weight:600}
+#editor .ghost{background:transparent}
+#editor .panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-top:12px}
+#editor #preview{display:block;max-width:100%;height:auto;border:1px solid var(--line);border-radius:6px;image-rendering:pixelated;background:#0b0b17}
+#editor .err{color:var(--err);margin:4px 0}#editor .ok{color:var(--ok);margin:4px 0}#editor .warn{color:var(--warn);margin:4px 0}
+#editor .muted{color:var(--muted);margin:4px 0}
+#editor ul.leg{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}
+#editor ul.help{margin:0;padding-left:20px}#editor ul.help li{margin:3px 0}
+#editor code{background:#23233f;border-radius:4px;padding:0 5px;font:14px ui-monospace,monospace}
+#editor .sw{display:inline-block;width:24px;height:24px;border-radius:4px;text-align:center;font:600 14px/24px ui-monospace,monospace;vertical-align:middle}
+#editor .saved-row{display:flex;gap:8px;margin:6px 0}
+</style>
+<div class="row" style="margin-top:0"><button id="edBack">Zurück</button></div>
+<h2>Eigenes Level</h2>
+<div class="row" role="group" aria-label="Schreibweise" style="margin-top:0">
+<button id="modeS" aria-pressed="true">In Sätzen beschreiben</button>
+<button id="modeC" aria-pressed="false">Mit Zeichen zeichnen</button>
+</div>
+<div class="cols">
+<div>
+<div id="sentPane">
+<label for="senttext" style="display:block;margin-bottom:4px;color:var(--muted)">Beschreibe dein Level in Sätzen</label>
+<textarea id="senttext" spellcheck="false" autocomplete="off"></textarea>
+</div>
+<div id="charPane" hidden>
+<label for="lvltext" style="display:block;margin-bottom:4px;color:var(--muted)">Level-Text (ein Zeichen pro Feld)</label>
+<textarea id="lvltext" spellcheck="false" autocomplete="off" autocapitalize="off"></textarea>
+</div>
+<div class="row">
+<button id="edTest" class="primary">Testen</button>
+<button id="edSave">Speichern</button>
+<button id="edCopy">Text kopieren</button>
+<button id="edTemplate" class="ghost">Leere Vorlage</button>
+</div>
+<div class="row" id="exTemplates"></div>
+<p id="copyMsg" style="margin:0;color:var(--ok);min-height:1.5em" aria-live="polite"></p>
+</div>
+<div>
+<div style="color:var(--muted);margin-bottom:4px">Vorschau</div>
+<canvas id="preview" width="10" height="10"></canvas>
+<div id="editMsgs" class="panel" aria-live="polite"></div>
+</div>
+</div>
+<div class="panel" id="sentHelp">
+<h2>So schreibst du Sätze</h2>
+<ul class="help">
+<li>Raum anlegen: <code>Raum Eingang 6x5.</code> (Breite mal Höhe)</li>
+<li>Wo er liegt: <code>Raum Turm 5x5 unter Eingang.</code> Möglich sind <code>rechts von</code>, <code>links von</code>, <code>unter</code>, <code>über</code>. Ohne Angabe kommt er rechts vom letzten Raum.</li>
+<li>Verbinden: <code>Gang von Eingang nach Turm.</code> ist offen, <code>Tür von Eingang nach Turm.</code> braucht einen Schlüssel.</li>
+<li>Dinge: <code>In Turm: Ausgang, 2 Sterne.</code> oder <code>Start in Eingang.</code></li>
+<li>Es gibt: Start, Ausgang, Schlüssel, Öl, Stern, Flüsterer, Hüpfer, Schüchterner, Geist, Regal, Säule. Zahlen als 3 oder drei.</li>
+<li>Wo im Raum: <code>in der Ecke</code>, <code>in der Mitte</code>, <code>oben links</code>, <code>links</code>, <code>rechts</code>, <code>oben</code>, <code>unten</code>. Ohne Angabe verteilt das Spiel die Dinge selbst.</li>
+<li>Optional: <code>Name: Mein Schloss</code> und <code>Thema: keller</code> (oder bibliothek, spiegelsaal) in eigene Zeilen.</li>
+</ul>
+</div>
+<div class="panel" id="asciiPanel">
+<h2>So sieht das Level als Zeichen aus</h2>
+<textarea id="asciiOut" readonly spellcheck="false" aria-label="Erzeugter Level-Text"></textarea>
+<div class="row" style="margin-bottom:0"><button id="edToChars" class="ghost">Zum Feinschliff in den Zeichen-Editor übernehmen</button></div>
+</div>
+<div class="panel" id="charHelp" hidden>
+<h2>Zeichen</h2>
+<ul id="legend" class="leg"></ul>
+<p style="margin:10px 0 0;color:var(--muted)">Zeilen mit <code>Name:</code> und <code>Thema:</code> (keller, bibliothek, spiegelsaal) sind optional. Der Rand sollte aus <code>#</code> bestehen.</p>
+</div>
+<div class="panel">
+<h2>Gespeicherte Levels</h2>
+<div id="savedList"></div>
+</div>
+</section>
+
+<section id="game" hidden>
+<style>
+#game .hud{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-bottom:8px;font-size:15px}
+#game .chip{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:4px 10px;white-space:nowrap}
+#game .oil{display:inline-block;vertical-align:middle;width:90px;height:10px;background:#0b0b17;border:1px solid var(--line);border-radius:5px;overflow:hidden;margin-left:6px}
+#game .oil i{display:block;height:100%;width:100%;background:var(--gold)}
+#game .lamps{display:flex;gap:4px}
+#game .lamps button{padding:4px 10px}
+#game .lamps button[aria-pressed="true"]{background:var(--gold);color:#241a00;border-color:var(--gold);font-weight:600}
+#game .stage{position:relative;max-width:960px}
+#game canvas{display:block;width:100%;height:auto;aspect-ratio:16/9;image-rendering:pixelated;border-radius:12px;border:1px solid var(--line);background:#000;touch-action:none;cursor:grab}
+#game #bubble{position:absolute;left:12px;right:12px;bottom:12px;background:rgba(14,14,28,.9);border:1px solid var(--gold);border-radius:10px;padding:8px 12px;font-size:15px;pointer-events:none}
+#game #bubble b{color:var(--gold);margin-right:6px}
+#game #compass{position:absolute;top:10px;right:12px;width:44px;height:44px;border-radius:50%;background:rgba(14,14,28,.8);border:1px solid var(--gold);text-align:center;pointer-events:none}
+#game #compassArrow{display:block;font-size:26px;line-height:42px;color:var(--gold)}
+#game #win{position:absolute;inset:0;background:rgba(10,10,22,.86);border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:16px}
+#game #win h2{font-size:30px;color:var(--gold);margin:0}
+#game .pad{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;user-select:none;-webkit-user-select:none;touch-action:none}
+#game .pad button{min-width:48px;min-height:44px;font-size:18px;touch-action:none}
+#game .gap{flex:1 1 20px}
+</style>
+<div class="hud">
+<span class="chip" id="hudTitle" style="color:var(--gold)">Level</span>
+<span class="chip">Öl<span class="oil"><i id="oilFill"></i></span></span>
+<span class="lamps" role="group" aria-label="Lichtstärke"><button id="lamp1" aria-pressed="false">Schwach</button><button id="lamp2" aria-pressed="true">Normal</button><button id="lamp3" aria-pressed="false">Hell</button></span>
+<span class="chip">Schlüssel <b id="hudKeys">0</b></span>
+<span class="chip">Freunde <b id="hudFriends">0/0</b></span>
+<span class="chip">Sterne <b id="hudStars">0/0</b></span>
+</div>
+<div class="stage">
+<canvas id="screen" width="320" height="180" aria-label="Spielansicht"></canvas>
+<div id="bubble" hidden><b id="bubbleWho"></b><span id="bubbleText"></span></div>
+<div id="compass" hidden title="Richtung zum Ausgang"><span id="compassArrow">&#8593;</span></div>
+<div id="win" hidden>
+<h2 id="winTitle">Geschafft!</h2>
+<p id="winText" style="margin:0"></p>
+<div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center">
+<button id="winNext" style="background:var(--gold);color:#241a00;border-color:var(--gold);font-weight:600">Nächstes Level</button>
+<button id="winEdit">Zurück zum Editor</button>
+<button id="winAgain">Nochmal</button>
+<button id="winMenu">Menü</button>
+</div>
+</div>
+</div>
+<p id="mouseHint" style="margin:8px 0 0;color:var(--muted);font-size:14px">Klick ins Bild: Maus-Steuerung. Oder mit gedrückter Maustaste ziehen.</p>
+<div class="pad">
+<button data-k="left" aria-label="Links drehen">&#9664;</button>
+<button data-k="up" aria-label="Vorwärts">&#9650;</button>
+<button data-k="down" aria-label="Rückwärts">&#9660;</button>
+<button data-k="right" aria-label="Rechts drehen">&#9654;</button>
+<span class="gap"></span>
+<button id="camBtn">Schulterblick</button>
+<button id="speedBtn">Tempo: Normal</button>
+<button id="muteBtn">Ton an</button>
+<button id="menuBtn">Menü</button>
+</div>
+</section>
+</main>
+<script src="levels.js"></script>
+<script src="sentences.js"></script>
+<script src="game.js"></script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
