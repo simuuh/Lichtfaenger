@@ -628,6 +628,9 @@ var Render2D = (function () {
       wx -= Math.floor(wx);
       let tx = Math.floor(wx * TS);
       if ((side === 0 && rdx > 0) || (side === 1 && rdy < 0)) tx = TS - 1 - tx;
+      /* Kichert dahinter ein Geist, wackeln die Bücher. */
+      const shake = ch === 'B' && ghosts.some((g) => g.giggle > 0 && g.shelf && g.shelf[0] === mx && g.shelf[1] === my);
+      if (shake) tx = Math.max(0, Math.min(TS - 1, tx + Math.round(Math.sin(time * 38) * 1.5)));
       const L = lightAt(cx + rdx * perp, cy + rdy * perp) * (side ? 0.85 : 1);
       let T = tex[ch], wv = null;
       if (ch === '#') { wv = wallVar(mx, my); T = wv.t; }
@@ -759,13 +762,13 @@ var Render2D = (function () {
     ghosts.forEach(function (g) {
       let sprite, stage = Math.min(5, Math.floor(g.prog * 5.99));
       if (g.friend) stage = 5;
-      if (g.type === 3 && g.hidden) sprite = SPR.eyes;
+      if (g.hidden) sprite = SPR.eyes;
       else sprite = (((time * 0.6 + g.seed) % 4) < 0.1 ? SPR.ghostB : SPR.ghost)[g.type][stage];
       const col = mix([120, 130, 160], GHOST_COL[g.type], g.friend ? 1 : Math.min(1, g.prog * 1.2));
       list.push({
         x: g.x, y: g.y, spr: sprite, scale: g.type === 2 ? 0.7 : g.type === 3 ? 0.55 : 0.75,
         lift: 0.05 + (g.hopH || 0) + 0.04 * Math.sin(time * 2 + g.seed), emit: 0.35 + g.prog * 0.5,
-        glow: col, glowR: 1.1, glowI: g.hidden ? 0.1 : 0.45 + g.prog * 0.5,
+        glow: col, glowR: 1.1, glowI: g.hidden ? (g.giggle > 0 ? 0.35 : 0.1) : 0.45 + g.prog * 0.5,
         shadow: g.hidden ? 0 : 0.6, wob: g.hidden ? 0 : (g.type === 2 ? 0.5 : 1.3), seed: g.seed
       });
     });

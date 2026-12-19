@@ -344,7 +344,14 @@ var Render3D = (function () {
       });
       const h = halo(GREY, 1.1, 0.2); h.position.y = 0.32; inner.add(h);
       const stars = [0, 1, 2].map(function () { const s = mesh(starGeo, M.star, g, 0, 0, 0, 0.03); s.visible = false; return s; });
-      return { g: g, inner: inner, mat: mat, body: body, face: face, eyes: eyes, mouth: mouth, cheeks: cheeks, springs: springs, halo: h, stars: stars, yaw: 0, col: new T.Color() };
+      /* Bücher, die am Regal wackeln, wenn der Geist dahinter kichert */
+      const books = new T.Group(); books.visible = false;
+      DIRS.forEach(function (d) {
+        [-0.2, 0.16].forEach(function (u, j) {
+          mesh(boxGeo, j ? M.star : M.pink, books, d[0] * 0.6 + d[1] * u, 0.58 + j * 0.4, d[1] * 0.6 + d[0] * u, 0.09, 0.24, 0.09);
+        });
+      });
+      return { books: books, g: g, inner: inner, mat: mat, body: body, face: face, eyes: eyes, mouth: mouth, cheeks: cheeks, springs: springs, halo: h, stars: stars, yaw: 0, col: new T.Color() };
     }
 
     /* ---------- Level bauen ---------- */
@@ -452,7 +459,7 @@ var Render3D = (function () {
         arch: { geo: archGeo(H), mat: M.tint, cast: true }, paper: { geo: sheetGeo, mat: M.paper }
       });
       G.items.forEach(addItem);
-      G.ghosts.forEach(function (gh) { const o = makeGhost(gh.type); own(o.mat); o.gh = gh; level.add(o.g); ghostObjs.push(o); });
+      G.ghosts.forEach(function (gh) { const o = makeGhost(gh.type); own(o.mat); o.gh = gh; level.add(o.g, o.books); ghostObjs.push(o); });
     }
 
     function floorAndCeiling(bt, x, y) {
@@ -753,7 +760,8 @@ var Render3D = (function () {
       }
 
       for (const o of ghostObjs) {
-        const to = -Math.atan2(G.py - o.gh.y, G.px - o.gh.x);
+        /* Wer davonhuscht, schaut nach vorn. Sonst schauen Geister das Kind an. */
+        const to = o.gh.state === 'erschrocken' && o.gh.scare <= 0 ? -o.gh.dir : -Math.atan2(G.py - o.gh.y, G.px - o.gh.x);
         o.yaw += Math.atan2(Math.sin(to - o.yaw), Math.cos(to - o.yaw)) * Math.min(1, dt * 5);
       }
 
@@ -845,11 +853,16 @@ var Render3D = (function () {
       o.inner.rotation.z = 0.05 * Math.sin(s * 1.7); o.inner.rotation.x = 0.06 * Math.sin(s * 2.3);
       const sq = g.type === 2 ? (g.grounded && !g.friend ? 0.93 + 0.04 * Math.sin(s * 9) : 1.05) : 1 + 0.025 * Math.sin(s * 3);
       o.inner.scale.set(1 / Math.sqrt(sq), sq, 1 / Math.sqrt(sq));
-      o.springs.forEach((p) => { p.scale.y = g.grounded ? 0.7 : 1.35; });
+      o.books.visible = g.giggle > 0 && !!g.shelf;
+      if (o.books.visible) {
+        o.books.position.set(g.shelf[0] + 0.5, 0, g.shelf[1] + 0.5);
+        o.books.children.forEach((b, i) => { b.rotation.z = b.rotation.x = 0.16 * Math.sin(t * 34 + i * 2); });
+      }
+      o.springs.forEach((p) => { p.visible = !g.hidden; p.scale.y = g.grounded ? 0.7 : 1.35; });
       tmpC.setHex(GREY); tmpC2.setHex(GHOST_COL[g.type]); o.col.copy(tmpC).lerp(tmpC2, k);
       o.mat.color.copy(o.col).multiplyScalar(0.45); o.mat.emissive.copy(o.col); o.mat.emissiveIntensity = 0.12 + 0.48 * k;
       o.body.visible = !g.hidden; o.mouth.visible = !g.hidden;
-      o.halo.material.color.copy(o.col); o.halo.material.opacity = g.hidden ? 0 : 0.1 + 0.3 * k;
+      o.halo.material.color.copy(o.col); o.halo.material.opacity = g.hidden ? (g.giggle > 0 ? 0.2 : 0) : 0.1 + 0.3 * k;
       o.mouth.scale.y = happy ? -1 : 1; o.mouth.position.y = happy ? -0.085 : -0.12;
       o.cheeks.forEach((c) => { c.visible = happy && !g.hidden; });
       const blink = (t * 0.6 + g.seed) % 4 < 0.1 ? 0.12 : 1;

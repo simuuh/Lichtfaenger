@@ -1,0 +1,141 @@
+'use strict';
+/* Verhalten der Geister: verstecken, hervorschauen, davonhuschen, Freund werden. */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const L = require('../levels.js');
+const GameLogic = require('../logic.js');
+
+const DT = 1 / 30;
+function start(text, difficulty, openDoors) {
+  const parsed = L.parse(text);
+  assert.deepEqual(parsed.errors, []);
+  if (openDoors) parsed.rows = parsed.rows.map((r) => r.replace(/D/g, '.'));
+  const events = [];
+  const G = GameLogic.create((type, data) => events.push([type, data]));
+  G.load(parsed, difficulty);
+  return { G, events, run: (sec, each) => { for (let i = 0; i < sec / DT; i++) { G.update(DT); if (each) each(); } } };
+}
+function los(G, x0, y0, x1, y1) {
+  const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 0.1);
+  for (let i = 1; i < n; i++) if (G.isSolid(Math.floor(x0 + (x1 - x0) * i / n), Math.floor(y0 + (y1 - y0) * i / n))) return false;
+  return true;
+}
+/* Abstand in Schritten von jedem Feld zu x, y */
+function steps(G, x, y) {
+  const dist = new Map([[x + ',' + y, 0]]), cells = [[x, y]];
+  for (const c of cells) for (const d of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    const n = [c[0] + d[0], c[1] + d[1]];
+    if (G.isSolid(n[0], n[1]) || dist.has(n.join())) continue;
+    dist.set(n.join(), dist.get(c.join()) + 1); cells.push(n);
+  }
+  return dist;
+}
+/* Spielt wie ein Kind: zum Geist laufen, hinschauen, leuchten. */
+function chase(G, g) {
+  const d = Math.hypot(g.x - G.px, g.y - G.py), cx = Math.floor(G.px), cy = Math.floor(G.py);
+  let tx = g.x, ty = g.y;
+  const sees = d < G.lamp.r * 0.7 && los(G, G.px, G.py, g.x, g.y);
+  if (!sees) {
+    const dist = steps(G, Math.floor(g.x), Math.floor(g.y)), here = dist.get(cx + ',' + cy);
+    assert.notEqual(here, undefined, g.name + ' ist nicht erreichbar');
+    const n = [[1, 0], [-1, 0], [0, 1], [0, -1]].map((o) => [cx + o[0], cy + o[1]]).find((c) => dist.get(c.join()) === here - 1) || [cx, cy];
+    const off = n[0] === cx ? G.px - cx - 0.5 : G.py - cy - 0.5, to = Math.abs(off) > 0.12 ? [cx, cy] : n;
+    tx = to[0] + 0.5; ty = to[1] + 0.5;
+  }
+  G.ang = Math.atan2(ty - G.py, tx - G.px);
+  G.keys.up = !sees;
+}
+
+test('jeder Geist bleibt erreichbar, flieht höchstens zweimal und wird ein Freund', () => {
+  for (const e of L.EXAMPLES) for (const level of [0, 1, 2]) {
+    const { G } = start(e.text, level, true), label = e.id + ' Stufe ' + level;
+    let t = 0;
+    for (; t < 400 && G.friends < G.ghosts.length; t += DT) {
+      chase(G, G.ghosts.filter((g) => !g.friend).sort((a, b) => Math.hypot(a.x - G.px, a.y - G.py) - Math.hypot(b.x - G.px, b.y - G.py))[0]);
+      G.update(DT);
+      for (const g of G.ghosts) {
+        assert.equal(G.isSolid(Math.floor(g.x), Math.floor(g.y)), false, label + ': ' + g.name + ' steckt in der Wand');
+        assert.ok(g.fled <= level, label + ': ' + g.name + ' flieht zu oft');
+      }
+    }
+    assert.equal(G.friends, G.ghosts.length, label + ': ' + JSON.stringify(G.ghosts.map((g) => [g.name, g.state, g.prog])));
+    assert.ok(G.ghosts.every((g) => g.state === 'freund'));
+  }
+});
+
+test('hinter geschlossenen Türen bleiben die Geister in ihrem Bereich', () => {
+  for (const e of L.EXAMPLES) {
+    const { G, run } = start(e.text, 2), rows = L.parse(e.text).rows;
+    const home = [];
+    rows.forEach((r, y) => [...r].forEach((c, x) => { if ('123'.includes(c)) home.push(steps(G, x, y)); }));
+    run(60, () => G.ghosts.forEach((g, i) => assert.ok(home[i].has(Math.floor(g.x) + ',' + Math.floor(g.y)), e.id + ' ' + g.name)));
+  }
+});
+
+test('Level 1 ist einfach, danach sind die Geister am Start versteckt und ausser Sicht', () => {
+  const easy = start(L.EXAMPLES[0].text, 0).G;
+  assert.deepEqual(easy.ghosts.map((g) => [g.type, g.state]).sort(), [[1, 'neugierig'], [2, 'neugierig'], [3, 'versteckt']]);
+  for (const i of [1, 2]) {
+    const { G } = start(L.EXAMPLES[i].text, i);
+    for (const g of G.ghosts) {
+      assert.equal(g.state, 'versteckt'); assert.equal(g.hidden, true);
+      assert.equal(los(G, G.px, G.py, g.x, g.y), false, g.name + ' ist gleich zu sehen');
+    }
+  }
+});
+
+const ROOMS = ['###############', '#S......#.....#', '#.......#.###.#', '#.......#.#...#', '#....1....#.E##', '#.......#.###.#', '#.......#.....#', '###############'];
+const room = (type) => ROOMS.join('\n').replace('1', type);
+
+test('versteckt → neugierig: Geister kommen hervor, aber nie ganz nah', () => {
+  for (const type of ['1', '2', '3']) {
+    const g = start(room(type), 1), G = g.G, gh = G.ghosts[0];
+    G.px = 6.5; G.py = 4.5; G.ang = Math.PI;
+    let seen = false, near = 99;
+    g.run(40, () => { if (gh.state === 'neugierig') { seen = true; near = Math.min(near, Math.hypot(gh.x - G.px, gh.y - G.py)); } });
+    if (type !== '3') assert.ok(seen, 'Typ ' + type + ' schaut nie hervor');
+    assert.ok(near > 1.2, 'Typ ' + type + ' kommt zu nah: ' + near);
+  }
+});
+
+test('neugierig → erschrocken → versteckt → zutraulich → Freund, der mitläuft', () => {
+  const g = start(room('1'), 1), G = g.G, gh = G.ghosts[0], seen = [];
+  for (let t = 0; t < 120 && !gh.friend; t += DT) {
+    chase(G, gh); G.update(DT);
+    if (seen[seen.length - 1] !== gh.state) seen.push(gh.state);
+  }
+  G.keys.up = false;
+  const order = ['erschrocken', 'versteckt', 'zutraulich', 'freund'];
+  assert.deepEqual(seen.filter((s, i) => order.includes(s) && i >= seen.indexOf('erschrocken')), order, seen.join());
+  assert.ok(g.events.some((e) => e[0] === 'sound' && e[1] === 'startle'));
+  /* Das Kind geht weg, der Freund kommt nach. */
+  G.px = 1.5; G.py = 1.5; g.run(13);
+  assert.ok(Math.hypot(gh.x - G.px, gh.y - G.py) < 2.5, 'Freund bleibt zurück');
+});
+
+test('der Schüchterne flieht leise', () => {
+  const g = start(room('3'), 1), G = g.G, gh = G.ghosts[0];
+  for (let t = 0; t < 120 && !gh.friend; t += DT) { chase(G, gh); G.update(DT); }
+  assert.equal(gh.fled, 1);
+  assert.deepEqual(g.events.filter((e) => e[0] === 'sound' && (e[1] === 'startle' || e[1] === 'giggle')), []);
+});
+
+test('ohne Versteck in Reichweite bleibt der Geist stehen', () => {
+  const g = start('#######\n#S...1#\n#####E#\n#######', 2), G = g.G, gh = G.ghosts[0];
+  for (let t = 0; t < 60 && !gh.friend; t += DT) { chase(G, gh); G.update(DT); }
+  assert.equal(gh.friend, true);
+});
+
+test('Kichern verrät das Regal, und Funki hilft nach einer Weile', () => {
+  const g = start(L.EXAMPLES[1].text, 1), G = g.G, gh = G.ghosts.find((o) => o.type === 2);
+  assert.ok(gh.shelf, 'Hüpfer versteckt sich nicht am Regal');
+  assert.equal(G.isSolid(gh.shelf[0], gh.shelf[1]), true);
+  /* Nahe dran, aber mit dem Rücken zu ihm. */
+  let giggled = false;
+  G.px = 8.5; G.py = 5.5;
+  for (let t = 0; t < 12; t += DT) { G.ang = Math.atan2(G.py - gh.y, G.px - gh.x); G.update(DT); giggled = giggled || gh.giggle > 0; }
+  assert.ok(giggled);
+  const h = start(L.EXAMPLES[1].text, 1);
+  h.run(30);
+  assert.ok(h.events.some((e) => e[0] === 'say' && /Ich höre einen Geist/.test(e[1].text)));
+});

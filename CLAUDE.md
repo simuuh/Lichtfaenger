@@ -44,6 +44,8 @@ Start in Eingang. Ausgang in Turm. In Eingang: Schlüssel, ein Flüsterer.
 
 - Laterne: 3 Stufen (Reichweite, Winkel, Ölverbrauch). Ohne Öl bleibt ein schwaches Notlicht.
 - Geister: Licht im Kegel mit freier Sicht füllt den Fortschritt, bei 100 % Freund mit Geschichte. Hüpfer nur am Boden anleuchtbar. Schüchterner zeigt zuerst nur Augen und verrät als Freund den Ausgang.
+- Verhalten (`state`): versteckt → neugierig → erschrocken (huscht ins nächste Versteck) → zutraulich → freund (läuft kurz mit). Charakter pro Typ in `TEMPER`, Schwierigkeit in `TRICKY` (Beispiele: Levelnummer, eigene Levels: mittel). Level 1 ohne Flucht, sonst höchstens zweimal.
+- Geister laufen nur über freien Boden (`flood`), so bleibt jeder erreichbar. Hinweise: Augen, Kichern, wackelnde Bücher, nach 25 Sekunden ohne Fortschritt hilft Funki.
 - Niemand bleibt stecken: Ist an einer Tür kein Schlüssel mehr erreichbar, erscheint ein Geheimstein, der sie beim Anleuchten öffnet.
 
 ## Konventionen
@@ -59,6 +61,7 @@ Start in Eingang. Ausgang in Turm. In Eingang: Schlüssel, ein Flüsterer.
 Nach jeder Änderung: `node --check` für geänderte JS-Dateien und `node --test tests/test_*.js`.
 
 - `test_levels.js`, `test_sentences.js`, `test_logic.js`: reine Logik in Node.
+- `test_ghosts.js`: Verhalten der Geister. Ein Bot befreundet in jedem Beispiel auf jeder Stufe alle.
 - `test_browser.js`: Menü → Editor → Testen → Gewinnen, ohne WebGL in 2D.
 - `test_3d.js`: 3D mit Software-WebGL, dazu Suche nach schwarzen Bildern auf der echten Grafikkarte.
 

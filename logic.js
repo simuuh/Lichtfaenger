@@ -2,7 +2,7 @@
 
 /* Spiellogik ohne DOM und Canvas. Läuft auch in Node.
    create(emit) liefert den Spielzustand G. Ereignisse: emit('say', {who, text}), 'sayEnd',
-   'sound' (pickup, door, boing, friend), 'exitKnown', 'win'. */
+   'sound' (pickup, door, boing, friend, giggle, startle), 'exitKnown', 'win'. */
 var GameLogic = (function () {
   function create(emit) {
   const OIL_MAX = 100;
@@ -18,7 +18,22 @@ var GameLogic = (function () {
     3: ['Ich habe mich versteckt, weil ich so schüchtern bin. Der Ausgang ist dort!', 'Du bist nett! Komm, ich zeige dir den Weg nach draussen.']
   };
 
+  /* Charakter pro Typ: ab wann er das Kind bemerkt, wie nah er kommt, Tempo beim Schleichen und beim Huschen. */
+  const TEMPER = {
+    1: { notice: 5, watch: 2.2, walk: 0.9, run: 2.6 },
+    2: { notice: 5, watch: 2.4, walk: 1.2, run: 3.0 },
+    3: { notice: 3.5, watch: 99, walk: 0.7, run: 2.2 }
+  };
+  /* Schwierigkeit: flee = so oft huscht ein Geist davon, far = so weit vom Platz in der Karte versteckt er sich. */
+  const TRICKY = [
+    { hide: false, flee: { 1: 0, 2: 0, 3: 0 }, far: 0, wait: 1 },
+    { hide: true, flee: { 1: 1, 2: 1, 3: 1 }, far: 6, wait: 4 },
+    { hide: true, flee: { 1: 1, 2: 2, 3: 2 }, far: 10, wait: 7 }
+  ];
+  const SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+
   let map = [], MW = 0, MH = 0;
+  let tricky = TRICKY[1], helpAt = 0, helpT = 0, helpThink = 0, helpGoal = null;
   let px = 1.5, py = 1.5, ang = 0, dirX = 1, dirY = 0;
   let third = true, camBack = 2;
   let oil = OIL_MAX, lightLvl = 1, keyCount = 0, stars = 0, starTotal = 0;
@@ -80,7 +95,9 @@ var GameLogic = (function () {
 
   /* ---------- Level laden ---------- */
 
-  function loadLevel(parsed) {
+  /* difficulty: 0 = einfach, 1 = mittel (auch für eigene Levels), 2 = knifflig */
+  function loadLevel(parsed, difficulty) {
+    tricky = TRICKY[difficulty === undefined ? 1 : Math.max(0, Math.min(TRICKY.length - 1, difficulty))];
     map = parsed.rows.map((r) => r.split(''));
     MH = map.length; MW = map[0].length;
     items = []; ghosts = []; starTotal = 0;
@@ -96,15 +113,12 @@ var GameLogic = (function () {
       } else if (c === '1' || c === '2' || c === '3') {
         const type = +c;
         const g = {
-          type: type, x: x + 0.5, y: y + 0.5, vx: 0, vy: 0, prog: 0, friend: false, seed: Math.random() * 6,
-          hopH: 0, grounded: true, hidden: type === 3, name: NAMES[type][names[type] % 3],
+          type: type, x: x + 0.5, y: y + 0.5, prog: 0, friend: false, seed: Math.random() * 6,
+          hopH: 0, grounded: true, hidden: false, state: 'neugierig', nest: [x, y], home: [x, y], path: [], dir: 0,
+          fled: 0, wait: tricky.wait, think: 0, away: 0, scare: 0, giggle: 0, giggleIn: 1.5 + type * 0.5, shelf: null, play: false, follow: 0, beat: null, name: NAMES[type][names[type] % 3],
           story: STORY[type][names[type] % 2], rate: type === 1 ? 0.8 : type === 2 ? 1.4 : 0.7
         };
         names[type]++;
-        if (type === 1) {
-          const horiz = !isSolid(x - 1, y) && !isSolid(x + 1, y);
-          g.vx = horiz ? 0.7 : 0; g.vy = horiz ? 0 : 0.7;
-        }
         ghosts.push(g);
         map[y][x] = '.';
       } else if (c === 'E') { exitPos = [x + 0.5, y + 0.5]; }
@@ -125,6 +139,13 @@ var GameLogic = (function () {
     funki.x = px - 0.4; funki.y = py;
     for (const k in said) delete said[k];
     bubbleTimer = 0; secret = null;
+    helpAt = 0; helpT = 0; helpGoal = null;
+    ghosts.forEach(function (g) {
+      if (!tricky.hide && g.type !== 3) return;
+      const nest = tricky.hide && findNest(g, 0, tricky.far, 0);
+      if (nest) { g.x = nest.x + 0.5; g.y = nest.y + 0.5; }
+      settle(g);
+    });
     updateLamp();
   }
 
@@ -144,7 +165,8 @@ var GameLogic = (function () {
 
   function blockedByGhost(x, y) {
     for (const g of ghosts) {
-      if (g.friend || g.type === 3) continue;
+      /* Nur wer stehen bleibt, steht im Weg. So versperrt kein scheuer Geist einen Gang. */
+      if (g.state !== 'zutraulich' || g.type === 3) continue;
       const nd = Math.hypot(x - g.x, y - g.y);
       if (nd < 0.5 && nd < Math.hypot(px - g.x, py - g.y)) return true;
     }
@@ -160,7 +182,7 @@ var GameLogic = (function () {
   function progress() { lastProgress = time; }
 
   function befriend(g) {
-    g.friend = true; g.prog = 1; g.hidden = false;
+    g.friend = true; g.prog = 1; g.hidden = false; g.state = 'freund'; g.follow = 14; g.path = []; g.think = 0; g.giggle = 0;
     friends++;
     progress();
     emit('sound', 'friend');
@@ -199,34 +221,30 @@ var GameLogic = (function () {
 
     camBack += (cameraRoom() - camBack) * Math.min(1, dt * 10);
 
-    const tx = px - (-dirY) * 0.55 + dirX * 0.1, ty = py - dirX * 0.55 + dirY * 0.1;
+    updateHelp(dt);
+    const tx = helpGoal ? helpGoal[0] : px - (-dirY) * 0.55 + dirX * 0.1, ty = helpGoal ? helpGoal[1] : py - dirX * 0.55 + dirY * 0.1;
     funki.x += (tx - funki.x) * Math.min(1, dt * 4);
     funki.y += (ty - funki.y) * Math.min(1, dt * 4);
 
     if (pushCd > 0) pushCd -= dt;
 
     for (const g of ghosts) {
+      behave(g, dt);
       const dx = g.x - px, dy = g.y - py, d = Math.hypot(dx, dy);
       if (g.friend) {
         g.hopH = (g.type === 2 ? 0.14 * Math.abs(Math.sin(time * 4 + g.seed)) : 0.05 + 0.04 * Math.sin(time * 3 + g.seed));
         continue;
       }
-      if (g.type === 1 && d > 0.9) {
-        const nx = g.x + g.vx * dt, ny = g.y + g.vy * dt;
-        const ax = g.x + Math.sign(g.vx) * 0.35 + g.vx * dt, ay = g.y + Math.sign(g.vy) * 0.35 + g.vy * dt;
-        if (isSolid(Math.floor(ax), Math.floor(ay))) { g.vx = -g.vx; g.vy = -g.vy; }
-        else { g.x = nx; g.y = ny; }
-      }
       if (g.type === 2) {
         const ph = (time + g.seed) % 1.8;
         g.grounded = ph < 0.7;
         g.hopH = g.grounded ? 0 : Math.sin(Math.PI * (ph - 0.7) / 1.1) * 0.42;
-        if (d < 0.8 && pushCd <= 0) {
+        if (d < 0.8 && pushCd <= 0 && g.state !== 'erschrocken') {
           const nxp = px - dx / (d || 1) * 0.9, nyp = py - dy / (d || 1) * 0.9;
           if (!isSolidR(nxp, nyp, 0.22)) { px = nxp; py = nyp; }
           pushCd = 1.4;
           emit('sound', 'boing');
-          sayOnce('hop', 'Funki', 'Hopsi schubst dich! Leuchte ihn an, wenn er gerade gelandet ist.', 5500);
+          sayOnce('hop', 'Funki', g.name + ' schubst dich! Leuchte ihn an, wenn er gerade gelandet ist.', 5500);
         }
       }
       let lit = false;
@@ -234,13 +252,15 @@ var GameLogic = (function () {
         const c = (dx * dirX + dy * dirY) / d;
         if (c > cosHalf && los(px, py, g.x, g.y)) lit = true;
       }
-      if (g.type === 2 && !g.grounded) lit = false;
+      if ((g.type === 2 && !g.grounded) || g.state === 'erschrocken') lit = false;
       if (lit) {
         const prox = 1.25 - 0.6 * (d / lampR);
         g.prog += dt * lamp.chg * prox * g.rate;
-        if (g.hidden && g.prog > 0.05) g.hidden = false;
         if (g.type === 1) sayOnce('lit1', 'Funki', 'Gut! Halte das Licht auf ihn, bis er bunt wird.', 4500);
-      } else g.prog = Math.max(0, g.prog - 0.3 * dt);
+        litGhost(g);
+      } else if (g.state !== 'erschrocken') g.prog = Math.max(Math.min(g.prog, trust(g)), g.prog - 0.3 * dt);
+      /* Versteckte Geister und Schüchterne zeigen nur ihre Augen. */
+      g.hidden = g.prog <= trust(g) + 0.05 && ((g.state === 'versteckt' && !g.path.length) || (g.type === 3 && g.state === 'neugierig'));
       if (g.prog >= 1) befriend(g);
     }
 
@@ -285,20 +305,239 @@ var GameLogic = (function () {
     if (bubbleTimer > 0) { bubbleTimer -= dt * 1000; if (bubbleTimer <= 0) emit('sayEnd'); }
   }
 
+  /* ---------- Wege ---------- */
+
+  /* Alle Felder, die man von x, y aus zu Fuss erreicht. path(x, y) ist der kürzeste Weg ohne das Startfeld,
+     oder null. avoid(x, y) sperrt Felder zusätzlich. */
+  function flood(sx, sy, avoid) {
+    const dist = new Int16Array(MW * MH).fill(-1), prev = new Int16Array(MW * MH), cells = [[sx, sy]];
+    const has = (x, y) => x >= 0 && y >= 0 && x < MW && y < MH && dist[y * MW + x] >= 0;
+    dist[sy * MW + sx] = 0;
+    for (let i = 0; i < cells.length; i++) for (const d of SIDES) {
+      const cx = cells[i][0], cy = cells[i][1], x = cx + d[0], y = cy + d[1];
+      if (isSolid(x, y) || dist[y * MW + x] >= 0 || (avoid && avoid(x, y))) continue;
+      dist[y * MW + x] = dist[cy * MW + cx] + 1; prev[y * MW + x] = cy * MW + cx;
+      cells.push([x, y]);
+    }
+    return {
+      cells: cells, has: has,
+      dist: (x, y) => dist[y * MW + x],
+      path: function (x, y) {
+        if (!has(x, y)) return null;
+        const out = [];
+        for (let i = y * MW + x; dist[i] > 0; i = prev[i]) out.unshift([i % MW, Math.floor(i / MW)]);
+        return out;
+      }
+    };
+  }
+
+  const cellOf = (o) => [Math.floor(o.x), Math.floor(o.y)];
+
+  /* Ein neuer Weg beginnt in der Feldmitte, sonst schneidet der Geist eine Wandecke. */
+  function setPath(g, path) {
+    const c = cellOf(g);
+    g.path = path.slice();
+    if (!path.length || Math.abs(path[0][0] === c[0] ? g.x - c[0] - 0.5 : g.y - c[1] - 0.5) > 0.02) g.path.unshift(c);
+  }
+  function walk(g, speed, dt) {
+    let left = speed * dt;
+    while (g.path.length && left > 0) {
+      const dx = g.path[0][0] + 0.5 - g.x, dy = g.path[0][1] + 0.5 - g.y, d = Math.hypot(dx, dy);
+      if (d > 0.001) g.dir = Math.atan2(dy, dx);
+      if (d <= left) { g.x += dx; g.y += dy; left -= d; g.path.shift(); }
+      else { g.x += dx / d * left; g.y += dy / d * left; left = 0; }
+    }
+  }
+
+  /* ---------- Geister: Verhalten ---------- */
+
+  /* versteckt → neugierig → erschrocken (huscht ins nächste Versteck) → … → zutraulich → freund.
+     Geister laufen nur über freien Boden, darum bleibt jeder erreichbar. */
+
+  /* Wie gut versteckt ein Feld? Nischen und Sackgassen zählen am meisten, Regale helfen. 0 = kein Versteck. */
+  function nook(x, y) {
+    const c = SIDES.map((d) => (isSolid(x + d[0], y + d[1]) ? map[y + d[1]][x + d[0]] : ''));
+    const n = c.filter(Boolean).length;
+    if (c.indexOf('D') >= 0 || c.indexOf('E') >= 0 || items.some((it) => !it.taken && Math.floor(it.x) === x && Math.floor(it.y) === y)) return 0;
+    if (n === 2 && !!c[0] === !!c[1]) return 0; /* Durchgang */
+    return (n >= 3 ? 3 : n === 2 ? 2 : 0) + (c.indexOf('B') >= 0 ? 1.5 : 0);
+  }
+
+  /* Bestes Versteck, das min bis max Schritte entfernt ist, ausser Sicht und nicht am Kind vorbei. */
+  function findNest(g, min, max, ideal) {
+    const c = cellOf(g), area = flood(c[0], c[1], (x, y) => Math.hypot(x + 0.5 - px, y + 0.5 - py) < 1.3);
+    let best = null, bestScore = -1e9;
+    for (const p of area.cells) {
+      const x = p[0], y = p[1], n = area.dist(x, y), k = nook(x, y);
+      if (n < min || n > max || !k || los(px, py, x + 0.5, y + 0.5)) continue;
+      if (ghosts.some((o) => o !== g && o.nest[0] === x && o.nest[1] === y)) continue;
+      const score = k - Math.abs(n - ideal) * 0.15;
+      if (score > bestScore) { bestScore = score; best = { x: x, y: y, path: area.path(x, y) }; }
+    }
+    return best;
+  }
+
+  /* Das Vertrauen aus früheren Begegnungen bleibt. */
+  function trust(g) { return g.fled * 0.2; }
+
+  function settle(g) {
+    const c = cellOf(g);
+    g.state = 'versteckt'; g.nest = c; g.path = []; g.wait = tricky.wait; g.think = 0; g.away = 0;
+    const d = SIDES.find((o) => isSolid(c[0] + o[0], c[1] + o[1]) && map[c[1] + o[1]][c[0] + o[0]] === 'B');
+    g.shelf = d ? [c[0] + d[0], c[1] + d[1]] : null;
+    g.hidden = true;
+  }
+
+  function startle(g) {
+    const nest = findNest(g, 3, 12, 5);
+    /* Kein Versteck in Reichweite: Dann traut er sich gleich. */
+    if (!nest) { g.fled = tricky.flee[g.type]; calm(g); return; }
+    g.state = 'erschrocken'; g.scare = 0.4; g.fled++; g.nest = [nest.x, nest.y];
+    setPath(g, nest.path);
+    progress();
+    if (g.type !== 3) emit('sound', 'startle');
+    sayOnce('startle', 'Funki', g.name + ' ist noch scheu und versteckt sich. Such ihn noch einmal!', 5000);
+  }
+
+  function calm(g) {
+    g.state = 'zutraulich'; g.path = [];
+    progress();
+    if (g.fled) sayOnce('calm', 'Funki', g.name + ' bleibt jetzt stehen. Leuchte weiter!', 4000);
+  }
+
+  function litGhost(g) {
+    if (g.state === 'versteckt') { g.state = 'neugierig'; g.away = 0; progress(); }
+    if (g.state !== 'neugierig') return;
+    g.path = [];
+    if (g.fled >= tricky.flee[g.type]) calm(g);
+    else if (g.prog >= trust(g) + 0.3) startle(g);
+  }
+
+  /* Im einfachen Level schwebt der Flüsterer hin und her. */
+  function patrol(g) {
+    if (g.type !== 1 || g.path.length) return;
+    if (!g.beat) {
+      const h = g.home, d = !isSolid(h[0] - 1, h[1]) && !isSolid(h[0] + 1, h[1]) ? [1, 0] : [0, 1];
+      g.beat = [1, -1].map(function (s) {
+        let x = h[0], y = h[1];
+        while (!isSolid(x + d[0] * s, y + d[1] * s)) { x += d[0] * s; y += d[1] * s; }
+        return [x, y];
+      });
+    }
+    g.beat.reverse();
+    const c = cellOf(g), path = flood(c[0], c[1]).path(g.beat[0][0], g.beat[0][1]);
+    if (path && path.length) setPath(g, path);
+  }
+
+  function pathToChild(g, max) {
+    const c = cellOf(g), path = flood(c[0], c[1]).path(Math.floor(px), Math.floor(py));
+    return path && path.length <= max ? path : null;
+  }
+
+  function behave(g, dt) {
+    const T = TEMPER[g.type], d = Math.hypot(g.x - px, g.y - py);
+    g.think -= dt;
+    if (g.giggle > 0) g.giggle -= dt;
+    if (g.state === 'freund') return follow(g, d, dt);
+    if (g.state === 'erschrocken') {
+      if (g.scare > 0) g.scare -= dt;
+      else { walk(g, T.run, dt); if (!g.path.length) settle(g); }
+    } else if (g.state === 'versteckt') {
+      if (g.path.length) { walk(g, T.walk, dt); if (!g.path.length) settle(g); return; }
+      if (d < 7 && (g.giggleIn -= dt) <= 0) {
+        g.giggleIn = 8; g.giggle = 1.3;
+        if (g.type !== 3) emit('sound', 'giggle');
+      }
+      if (d < T.notice && (g.wait -= dt) <= 0 && g.think <= 0) {
+        g.think = 0.5;
+        if (pathToChild(g, 10)) { g.state = 'neugierig'; g.away = 0; g.think = 0; }
+      }
+    } else if (g.state === 'neugierig') curious(g, T, d, dt);
+  }
+
+  function curious(g, T, d, dt) {
+    const sees = d < T.notice + 2 && los(px, py, g.x, g.y);
+    /* Dem Schüchternen darf man nicht zu nahe kommen. */
+    if (g.type === 3 && d < 1.2 && g.fled < tricky.flee[3]) { startle(g); return; }
+    if (sees && d <= T.watch) {
+      g.away = 0;
+      /* Der Hüpfer spielt: Er springt auf ein Feld nebenan. Beim Anleuchten bleibt er stehen. */
+      if (g.type === 2 && tricky.hide) {
+        if (!g.play) { g.play = true; g.path = []; }
+        if (!g.path.length && g.think <= 0) {
+          g.think = 2.2;
+          const c = cellOf(g), open = SIDES.map((o) => [c[0] + o[0], c[1] + o[1]]).filter(function (o) {
+            const far = Math.hypot(o[0] + 0.5 - px, o[1] + 0.5 - py);
+            return !isSolid(o[0], o[1]) && far > 1.5 && far < T.watch;
+          });
+          if (open.length) setPath(g, [open[Math.floor(time) % open.length]]);
+        }
+        walk(g, T.walk, dt);
+      } else g.path = [];
+      return;
+    }
+    g.play = false;
+    if (d < T.notice + 2) {
+      if (g.think <= 0) {
+        g.think = 0.5;
+        const path = pathToChild(g, 10);
+        if (path) { g.away = 0; setPath(g, path.slice(0, -1)); } else { g.away += 0.5; g.path = []; }
+      }
+    } else g.away += dt;
+    if (g.away > 3 || (!tricky.hide && d >= T.notice + 2)) {
+      if (!tricky.hide && g.type !== 3) patrol(g);
+      else {
+        const nest = findNest(g, 0, 10, 0);
+        g.state = 'versteckt'; g.wait = tricky.wait;
+        if (nest) { g.nest = [nest.x, nest.y]; setPath(g, nest.path); } else settle(g);
+        return;
+      }
+    }
+    walk(g, T.walk, dt);
+  }
+
+  /* Ein neuer Freund läuft ein Stück mit und bleibt dann stehen. */
+  function follow(g, d, dt) {
+    if (g.follow <= 0) return;
+    g.follow -= dt;
+    if (d < 1.4) { g.path = []; return; }
+    if (g.think <= 0) { g.think = 0.4; const p = pathToChild(g, 20); setPath(g, p ? p.slice(0, -1) : []); }
+    walk(g, 1.7, dt);
+  }
+
+  /* Findet das Kind lange nichts, hört Funki etwas und fliegt ein Stück voraus. */
+  function updateHelp(dt) {
+    if (helpT > 0) helpT -= dt;
+    if (helpT <= 0) helpGoal = null;
+    helpThink -= dt;
+    const start = helpT <= 0 && time - Math.max(lastProgress, helpAt) > 25;
+    if (!start && (helpT <= 0 || helpThink > 0)) return;
+    helpThink = 0.4;
+    const area = reachable();
+    let best = null;
+    for (const g of ghosts) {
+      const c = cellOf(g);
+      if (g.friend || !area.has(c[0], c[1])) continue;
+      if (!best || area.dist(c[0], c[1]) < area.dist(best[0], best[1])) best = c;
+    }
+    const path = best && area.path(best[0], best[1]);
+    if (start) helpAt = time;
+    if (!path || path.length < 2) { helpT = 0; helpGoal = null; return; }
+    const to = path[Math.min(1, path.length - 1)], aim = path[Math.min(2, path.length - 1)];
+    helpGoal = [to[0] + 0.5, to[1] + 0.5];
+    if (!start) return;
+    helpT = 6;
+    const a = Math.atan2(aim[1] + 0.5 - py, aim[0] + 0.5 - px) - ang, rel = Math.atan2(Math.sin(a), Math.cos(a));
+    const where = Math.abs(rel) < 0.8 ? 'vor dir' : Math.abs(rel) > 2.35 ? 'hinter dir' : rel > 0 ? 'rechts' : 'links';
+    say('Funki', 'Psst! Ich höre einen Geist. Such ' + where + '!', 5500);
+  }
+
   /* ---------- Geheimstein ---------- */
 
   /* Niemand soll stecken bleiben: Gibt es an einer Tür keinen erreichbaren Schlüssel mehr,
      glitzert in der Nähe ein Stein in der Wand. Wer ihn anleuchtet, öffnet die Tür. */
 
-  function reachable() {
-    const start = [Math.floor(px), Math.floor(py)], seen = new Set([start.join()]), cells = [start];
-    for (let i = 0; i < cells.length; i++) for (const d of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-      const x = cells[i][0] + d[0], y = cells[i][1] + d[1];
-      if (isSolid(x, y) || seen.has(x + ',' + y)) continue;
-      seen.add(x + ',' + y); cells.push([x, y]);
-    }
-    return { cells: cells, has: function (x, y) { return seen.has(x + ',' + y); } };
-  }
+  function reachable() { return flood(Math.floor(px), Math.floor(py)); }
 
   function keyInReach() {
     const area = reachable();

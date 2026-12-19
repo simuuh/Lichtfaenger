@@ -28,6 +28,8 @@
     pickup: () => beep(660, 0.14, 'triangle', 0.06, 1320),
     door: () => beep(240, 0.3, 'square', 0.035, 110),
     boing: () => beep(260, 0.22, 'sine', 0.07, 700),
+    giggle: () => { [880, 1040, 930].forEach((f, i) => setTimeout(() => beep(f, 0.09, 'sine', 0.03, f * 1.15), i * 110)); },
+    startle: () => beep(520, 0.25, 'sine', 0.035, 880),
     friend: () => { beep(523, 0.14, 'triangle', 0.06); setTimeout(() => beep(659, 0.14, 'triangle', 0.06), 120); setTimeout(() => beep(784, 0.25, 'triangle', 0.06), 240); },
     win: () => { [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => beep(f, 0.25, 'triangle', 0.06), i * 150)); }
   };
@@ -98,7 +100,8 @@
   }
 
   function loadLevel(parsed) {
-    G.load(parsed);
+    /* Beispiele werden von Level zu Level kniffliger, eigene Levels sind mittel. */
+    G.load(parsed, source === 'example' ? sourceIndex : 1);
     current = parsed;
     showView();
     $('win').hidden = true;
@@ -495,7 +498,7 @@
     view: function () { return view; },
     step: function (dt) { if (playing) step(dt); },
     set: function (o) { if (o.light !== undefined) G.lightLvl = o.light; ['px', 'py', 'ang', 'third'].forEach(function (k) { if (o[k] !== undefined) G[k] = o[k]; }); },
-    ghosts: function () { return G.ghosts.map(function (g) { return { t: g.type, x: g.x, y: g.y, p: g.prog, f: g.friend }; }); },
+    ghosts: function () { return G.ghosts.map(function (g) { return { t: g.type, x: g.x, y: g.y, p: g.prog, f: g.friend, s: g.state }; }); },
     secret: function () { return G.secret; },
     keys: keys
   };
