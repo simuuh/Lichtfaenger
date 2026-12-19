@@ -84,3 +84,20 @@ test('kein schwarzes Bild beim Umsehen auf «Hoch»', { skip }, async () => {
   assert.deepEqual(errors, []);
   assert.deepEqual(result, { is3d: true, dark: [] });
 });
+
+async function loading() {
+  const lf = window.__lf, $ = (id) => document.getElementById(id), out = {};
+  const wait = async () => { for (let i = 0; i < 100 && !$('loading').hidden; i++) await new Promise((r) => setTimeout(r, 30)); return $('loading').hidden; };
+  lf.quality('mittel'); lf.start(0);
+  out.first = !$('loading').hidden;
+  out.done = await wait();
+  lf.start(0); out.again = !$('loading').hidden;
+  lf.start(2); out.flat = !$('loading').hidden;
+  return out;
+}
+
+test('Ladeanzeige nur beim ersten 3D-Start', { skip }, async () => {
+  const { errors, result } = await play(loading, ['--ignore-gpu-blocklist', '--enable-unsafe-swiftshader']);
+  assert.deepEqual(errors, []);
+  assert.deepEqual(result, { first: true, done: true, again: false, flat: false });
+});

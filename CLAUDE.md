@@ -68,7 +68,13 @@ Eine Vorschau (Keller und Spiegelsaal, Three.js r128) wurde im Chat gebaut: Held
 4. Weitere Raumlooks pro Thema (Fackeln, Kerzen, Kronleuchter).
 5. LLM-Anbindung für freie Levelbeschreibungen.
 6. Ton: bessere Effekte und Musik pro Thema.
-7. **Geister besser verstecken** (Wunsch aus dem Spieltest: Sie «sind einfach da» und zu leicht zu finden). Für spätere Levels, von Level zu Level schwieriger: in Nischen, hinter Regalen oder im Dunkeln, zuerst nur Augen, Kichern oder ein Schatten als Hinweis. Manche huschen weg und verstecken sich neu. Funki hilft nach einer Weile. Level 1 bleibt einfach. `hidden` gibt es in `logic.js` schon für Typ 3.
+7. **Geister als kleine Figuren mit eigenem Verhalten** (Wunsch aus dem Spieltest: Sie «sind einfach da» und zu leicht zu finden). Einfache Zustände in `logic.js` statt echter KI, in Node testbar:
+   - Zustände: versteckt → neugierig (schaut hervor) → erschrocken (huscht ins nächste Versteck) → zutraulich (bleibt stehen, lässt sich anleuchten) → Freund (läuft ein Stück mit).
+   - Verstecke aus der Karte berechnen: Nischen, Sackgassen, hinter Regalen, ausser Sicht. Wege per BFS wie beim Geheimstein (`reachable`).
+   - Hinweise: Augen im Dunkeln, Kichern, wackelnde Bücher. Funki hilft nach einer Weile.
+   - Charakter pro Typ: Flüsterer neugierig, Hüpfer verspielt, Schüchterner flieht leise.
+   - Schwierigkeit steigt pro Level, Level 1 bleibt einfach. Höchstens zweimal fliehen, nie erschrecken, jeder Geist bleibt erreichbar (Test dafür).
+   - Passt zum Feld `behavior` im Geister-Designer, darum am besten vor dem Designer bauen.
 8. Default-Tempo ggf. auf «Langsam», wenn Kinder noch seekrank werden.
 
 ## Geister-Designer (Anforderung)

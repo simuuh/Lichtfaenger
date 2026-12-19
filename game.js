@@ -49,7 +49,8 @@
   const QUALITY = { hoch: 'Hoch', mittel: 'Mittel', niedrig: 'Niedrig' };
   const view2d = Render2D.create(canvas, G);
   let view = view2d, view3d = null, no3d = false, active = canvas, current = null;
-  let quality = 'hoch', chosen = false, slow = 0, frames = 0;
+  let quality = 'hoch', chosen = false, slow = 0, frames = 0, waitFrames = 0;
+  const warmed = {};
   try { const q = localStorage.getItem('lf_quality'); if (QUALITY[q]) { quality = q; chosen = true; } } catch (e) { /* egal */ }
 
   function get3d() {
@@ -68,6 +69,11 @@
     canvas.hidden = !!want; canvas3d.hidden = !want;
     if (want) want.setQuality(quality);
     view.load(current);
+    /* Beim ersten Mal braucht die Grafikkarte etwas Zeit. Solange zeigt das Spiel die Ladeanzeige. */
+    const key = current.theme + quality;
+    waitFrames = want && !warmed[key] ? 3 : 0;
+    if (want) warmed[key] = true;
+    $('loading').hidden = !waitFrames;
     slow = 0; frames = 0;
   }
   function setQuality(q) {
@@ -142,6 +148,12 @@
     const dt = Math.min(0.05, (ts - last) / 1000 || 0.016);
     if (playing) watchSpeed((ts - last) / 1000);
     last = ts;
+    if (playing && waitFrames > 0) {
+      /* Erst muss die Anzeige auf dem Bildschirm sein, dann wird vorbereitet. */
+      if (--waitFrames === 0) { view.warm(); $('loading').hidden = true; }
+      requestAnimationFrame(frame);
+      return;
+    }
     if (playing) {
       step(dt);
       if (playing) { if ((hudTick++ % 3) === 0) updateHud(); }

@@ -912,9 +912,16 @@ var Render3D = (function () {
       if (quality === 'hoch') composer.render(); else renderer.render(scene, camera);
     }
 
+    /* Erstes Bild zeichnen und warten, bis die Grafikkarte alles vorbereitet hat. */
+    function warm() {
+      render();
+      const gl = renderer.getContext();
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+    }
+
     setQuality(quality);
     return {
-      load: load, tick: tick, render: render, setQuality: setQuality,
+      load: load, tick: tick, render: render, warm: warm, setQuality: setQuality,
       info: function () { return { torches: torches.length, doors: doors.length, ghosts: ghostObjs.length, geometries: renderer.info.memory.geometries, calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }; }
     };
   }
