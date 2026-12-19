@@ -65,7 +65,7 @@ test('Menü → Editor → Testen → Gewinnen, ohne WebGL in 2D', { skip }, asy
   const { errors, result: out } = await play(scenario, ['--disable-gpu', '--disable-3d-apis']);
   /* Three.js meldet das fehlende WebGL selbst. Alles andere ist ein Fehler. */
   assert.deepEqual(errors.filter((e) => !/WebGL/.test(e)), []);
-  assert.equal(out.examples.length, 3);
+  assert.equal(out.examples.length, 4);
   for (const e of out.examples) { assert.equal(e.playing, true); assert.equal(e.is3d, false); assert.ok(e.colors > 50, 'Bild fast leer: ' + e.colors); }
   for (const k of ['menu', 'editor', 'game', 'won', 'backInEditor']) assert.equal(out[k], true, k + ' ' + JSON.stringify(out));
   assert.equal(out.winTitle, 'Geschafft!');

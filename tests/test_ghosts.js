@@ -75,7 +75,7 @@ test('hinter geschlossenen Türen bleiben die Geister in ihrem Bereich', () => {
 test('Level 1 ist einfach, danach sind die Geister am Start versteckt und ausser Sicht', () => {
   const easy = start(L.EXAMPLES[0].text, 0).G;
   assert.deepEqual(easy.ghosts.map((g) => [g.type, g.state]).sort(), [[1, 'neugierig'], [2, 'neugierig'], [3, 'versteckt']]);
-  for (const i of [1, 2]) {
+  for (const i of [1, 2, 3]) {
     const { G } = start(L.EXAMPLES[i].text, i);
     for (const g of G.ghosts) {
       assert.equal(g.state, 'versteckt'); assert.equal(g.hidden, true);

@@ -5,11 +5,13 @@
    Karte (x, y) liegt in 3D auf (x, z), y zeigt nach oben, ein Feld ist 1 gross. */
 var Render3D = (function () {
   /* Themen mit fertigem 3D-Look. Alle anderen zeigt game.js in 2D. */
-  const THEMES = ['keller', 'bibliothek'];
+  const THEMES = ['keller', 'bibliothek', 'spiegelsaal', 'schlossgarten'];
   /* h: Raumhöhe, core: Wand hinter den Steinen, sky/ground: Grundlicht von oben und unten */
   const STYLES = {
     keller: { h: 1.6, fog: 0x0a0c1c, density: 0.11, sky: 0x8a94cc, ground: 0x2e2a40, hemi: 0.8, core: 0x2b2d42, arch: 0x8088a6, stone: 0x99a0bd },
-    bibliothek: { h: 2.2, fog: 0x100a10, density: 0.1, sky: 0x9a8cb8, ground: 0x33262c, hemi: 0.75, core: 0x241a18, arch: 0x5e4436, stone: 0x7c5c48 }
+    bibliothek: { h: 2.2, fog: 0x100a10, density: 0.1, sky: 0x9a8cb8, ground: 0x33262c, hemi: 0.75, core: 0x241a18, arch: 0x5e4436, stone: 0x7c5c48 },
+    spiegelsaal: { h: 2.5, fog: 0x0c1226, density: 0.075, sky: 0xa8b8e8, ground: 0x4a5272, hemi: 1.15, core: 0x2c3858, arch: 0xb4c2dc, stone: 0xd8aa4c },
+    schlossgarten: { h: 1.5, fog: 0x14203e, density: 0.065, sky: 0x8ca6e8, ground: 0x24382c, hemi: 0.85, moon: 0.9, core: 0x16301e, arch: 0x2c5a34, stone: 0x3f7a42 }
   };
   const ARCH_R = 0.42, ARCH_Y = 0.88; /* Bogen: Radius und Höhe des Ansatzes */
   const CHUNK = 8;
@@ -194,6 +196,76 @@ var Render3D = (function () {
     (function () { const p = windowGeo.attributes.position, uv = windowGeo.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / 0.52 + 0.5, p.getY(i) / 0.91); })();
     M.moon = glow(0x7aa0ff, { transparent: true, opacity: 0.2, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide });
 
+    /* Spiegelsaal: Marmor und Spiegel mit Goldrahmen */
+    M.marble = toon(0xffffff, { map: painted(128, 128, function (g) {
+      g.fillStyle = '#f4f6fc'; g.fillRect(0, 0, 128, 128);
+      for (let i = 0; i < 9; i++) {
+        g.strokeStyle = i % 3 ? 'rgba(130,146,184,0.12)' : 'rgba(110,124,168,0.24)'; g.lineWidth = i % 3 ? 5 : 1;
+        const y = hash(i, 1, 1) * 150 - 10, b = hash(i, 2, 1) * 60 - 30;
+        g.beginPath(); g.moveTo(y - 30, -5); g.bezierCurveTo(y + b, 40, y + 20 - b, 80, y + 45 + b, 133); g.stroke();
+      }
+    }) });
+    M.crystal = toon(0xe8f4ff, { emissive: 0xa8ccff, emissiveIntensity: 0.55 });
+    const round = function (r, h) { const p = new T.Shape(); p.moveTo(-r, 0); p.lineTo(-r, h); p.absarc(0, h, r, Math.PI, 0, true); p.lineTo(r, 0); p.lineTo(-r, 0); return p; };
+    const MIRROR_R = 0.36, MIRROR_Y = 0.36, MIRROR_H = 1.2;
+    const mirrorGeo = new T.ShapeGeometry(round(MIRROR_R, MIRROR_H), 12).toNonIndexed();
+    const frameGeo = (function () {
+      const s = round(MIRROR_R + 0.05, MIRROR_H + 0.05), hole = round(MIRROR_R, MIRROR_H);
+      s.holes.push(new T.Path(hole.getPoints(12).map((p) => new T.Vector2(p.x, p.y + 0.05)).reverse()));
+      const g = new T.ExtrudeGeometry(s, { depth: 0.09, bevelEnabled: false, curveSegments: 12 });
+      g.translate(0, MIRROR_Y - 0.05, 0);
+      return g;
+    })();
+    /* Einfacher Spiegel: gemalter Glanz und ein Rundbild des Saals. Echte Spiegelung nur auf «Hoch». */
+    const probe = new T.WebGLCubeRenderTarget(128, { type: T.HalfFloatType, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter });
+    const probeCam = new T.CubeCamera(0.1, 40, probe); scene.add(probeCam);
+    M.mirror = glow(0xffffff, { envMap: probe.texture, combine: T.MixOperation, reflectivity: 0.6, map: painted(64, 128, function (g, w, h) {
+      const c = g.createLinearGradient(0, 0, w, h); c.addColorStop(0, '#6f8cb8'); c.addColorStop(0.5, '#3c5384'); c.addColorStop(1, '#5f7cae');
+      g.fillStyle = c; g.fillRect(0, 0, w, h);
+      g.fillStyle = 'rgba(220,236,255,0.35)';
+      [[10, 12], [30, 4]].forEach((o) => { g.beginPath(); g.moveTo(o[0], h); g.lineTo(o[0] + o[1], h); g.lineTo(o[0] + o[1] + 50, 0); g.lineTo(o[0] + 50, 0); g.fill(); });
+    }) });
+
+    /* Schlossgarten: Blätter, Gras und Nachthimmel */
+    const leafGeo = new T.IcosahedronGeometry(1, 0), bladeGeo = new T.ConeGeometry(1, 1, 3); bladeGeo.translate(0, 0.5, 0);
+    const poleGeo = cyl(0.016, 0.024, 1.1, 8), glassGeo = cyl(0.062, 0.044, 0.13, 6), roofGeo = new T.ConeGeometry(0.095, 0.07, 6);
+    M.glass = glow(0xffdc90);
+    let skyDome = null;
+    function makeSkyDome() {
+      const tex = painted(2048, 1024, function (g, w, h) {
+        const c = g.createLinearGradient(0, 0, 0, h / 2);
+        c.addColorStop(0, '#080e26'); c.addColorStop(0.65, '#14204a'); c.addColorStop(1, '#3c5490');
+        g.fillStyle = c; g.fillRect(0, 0, w, h / 2 + 1); g.fillStyle = '#14203e'; g.fillRect(0, h / 2, w, h / 2);
+        for (let i = 0; i < 900; i++) {
+          const r = 0.8 + (i % 9 === 0 ? 1.4 : 0.4);
+          g.globalAlpha = 0.35 + hash(i, 5, 1) * 0.65;
+          oval(g, i % 5 ? '#dfe8ff' : '#fff0c0', hash(i, 4, 1) * w, hash(i, 3, 1) * 500, r, r);
+        }
+        g.globalAlpha = 1;
+        const mx = 1760, my = 418, r = g.createRadialGradient(mx, my, 20, mx, my, 120);
+        r.addColorStop(0, 'rgba(200,216,255,0.5)'); r.addColorStop(1, 'rgba(200,216,255,0)'); g.fillStyle = r; g.fillRect(mx - 120, my - 120, 240, 240);
+        oval(g, '#fff4d0', mx, my, 27, 27);
+        [[-8, -6, 6], [9, 4, 4], [-3, 11, 3]].forEach((o) => oval(g, '#ecdcae', mx + o[0], my + o[1], o[2], o[2]));
+        /* Hügel und das Schloss am Horizont */
+        g.fillStyle = '#1c2a52'; g.beginPath(); g.moveTo(0, h / 2 + 2);
+        for (let x = 0; x <= w; x += 16) { const a = x / w * Math.PI * 2; g.lineTo(x, h / 2 - 16 - 8 * Math.sin(a * 3) - 5 * Math.sin(a * 7 + 1)); }
+        g.lineTo(w, h / 2 + 2); g.fill();
+        [860, 1900].forEach(function (x0) {
+          g.save(); g.translate(x0 * 0.4, h / 2 * 0.4); g.scale(0.6, 0.6);
+          g.fillStyle = '#18244a'; g.fillRect(x0 - 70, h / 2 - 62, 140, 64);
+          [[-82, 92, 26], [-34, 112, 22], [12, 134, 28], [60, 98, 26]].forEach(function (o) {
+            g.fillStyle = '#18244a'; g.fillRect(x0 + o[0], h / 2 - o[1], o[2], o[1]);
+            g.beginPath(); g.moveTo(x0 + o[0] - 4, h / 2 - o[1]); g.lineTo(x0 + o[0] + o[2] / 2, h / 2 - o[1] - 34); g.lineTo(x0 + o[0] + o[2] + 4, h / 2 - o[1]); g.fill();
+            g.fillStyle = '#ffd070'; g.fillRect(x0 + o[0] + o[2] / 2 - 2, h / 2 - o[1] + 10, 5, 8);
+          });
+          g.restore();
+        });
+      });
+      const m = new T.Mesh(new T.SphereGeometry(40, 32, 20), glow(0xffffff, { map: tex, side: T.BackSide, fog: false, depthWrite: false }));
+      m.renderOrder = -1; m.frustumCulled = false; scene.add(m);
+      return m;
+    }
+
     const flameGeo = new T.ConeGeometry(0.05, 0.2, 8); flameGeo.translate(0, 0.08, 0);
     function flame(parent, x, y, z, size) {
       return { a: mesh(flameGeo, M.flameOut, parent, x, y, z, size), b: mesh(flameGeo, M.flameIn, parent, x, y, z, size * 0.6), s: size };
@@ -208,6 +280,9 @@ var Render3D = (function () {
     let style = STYLES.keller, H = style.h;
     const sky = new T.HemisphereLight(style.sky, style.ground, style.hemi);
     scene.add(sky);
+    /* Mondlicht, nur im Garten hell. Bleibt immer da, damit die Anzahl Lichter gleich ist. */
+    const moonLight = new T.DirectionalLight(0xb8ccff, 0);
+    moonLight.position.set(-0.6, 1, 0.45); scene.add(moonLight);
     const lantern = new T.SpotLight(0xffc67a, 6, 8, 0.6, 0.55, 1);
     lantern.castShadow = true;
     lantern.shadow.bias = -0.002; lantern.shadow.normalBias = 0.02;
@@ -305,6 +380,22 @@ var Render3D = (function () {
     dust.frustumCulled = false;
     scene.add(dust);
 
+    /* Glühwürmchen im Garten */
+    const FLIES = 80, flyHome = [], flyGeo = new T.BufferGeometry();
+    flyGeo.setAttribute('position', new T.BufferAttribute(new Float32Array(FLIES * 3), 3));
+    flyGeo.setAttribute('color', new T.BufferAttribute(new Float32Array(FLIES * 3), 3));
+    const flies = new T.Points(flyGeo, new T.PointsMaterial({ map: haloTex, size: 0.13, vertexColors: true, transparent: true, blending: T.AdditiveBlending, depthWrite: false }));
+    flies.frustumCulled = false; flies.visible = false; scene.add(flies);
+    function poseFlies(t) {
+      const p = flyGeo.attributes.position, c = flyGeo.attributes.color;
+      flyHome.forEach(function (f, i) {
+        const k = Math.max(0, Math.sin(t * (0.7 + f.s * 0.6) + f.s * 40));
+        p.setXYZ(i, f.x + 0.3 * Math.sin(t * 0.5 + f.s * 20), 0.5 + f.s * 0.8 + 0.15 * Math.sin(t * 0.9 + f.s * 33), f.y + 0.3 * Math.cos(t * 0.4 + f.s * 27));
+        c.setXYZ(i, 0.95 * k, k, 0.4 * k);
+      });
+      p.needsUpdate = c.needsUpdate = true;
+    }
+
     /* ---------- Geister ---------- */
 
     function clothGeo(profile, waves) {
@@ -357,7 +448,7 @@ var Render3D = (function () {
     /* ---------- Level bauen ---------- */
 
     let level = null, doors = [], torches = [], lightsrc = [], itemObjs = [], ghostObjs = [], secretObj = null, gate = null;
-    let ownMats = [], decor = [], taken = 0;
+    let ownMats = [], decor = [], taken = 0, mirrors = [], probeAt = 0;
     const tmpO = new T.Object3D(), tmpC = new T.Color(), tmpC2 = new T.Color();
     const own = (m) => { ownMats.push(m); return m; };
 
@@ -367,9 +458,11 @@ var Render3D = (function () {
       level.traverse(function (o) {
         if (o.isInstancedMesh) o.dispose();
         if (o.isSprite) o.material.dispose();
+        if (o.userData.ownGeo) o.geometry.dispose();
       });
       ownMats.forEach((m) => m.dispose());
-      ownMats = [];
+      ownMats = []; mirrors = [];
+      reflectors.forEach((r) => { r.visible = false; });
     }
 
     /* Sammelt gleiche Teile pro Kartenstück, damit die Grafikkarte wenig Arbeit hat. */
@@ -397,7 +490,12 @@ var Render3D = (function () {
     function load(parsed) {
       unload();
       style = STYLES[parsed.theme] || STYLES.keller; H = style.h;
-      const library = style === STYLES.bibliothek;
+      const library = style === STYLES.bibliothek, hall = style === STYLES.spiegelsaal, garden = style === STYLES.schlossgarten;
+      moonLight.intensity = style.moon || 0;
+      if (garden && !skyDome) skyDome = makeSkyDome();
+      if (skyDome) skyDome.visible = garden;
+      flies.visible = garden; flyHome.length = 0; flyGeo.attributes.position.array.fill(-99);
+      probeAt = hall ? 2 : 0;
       scene.background.setHex(style.fog); scene.fog.color.setHex(style.fog); scene.fog.density = style.density;
       sky.color.setHex(style.sky); sky.groundColor.setHex(style.ground); sky.intensity = style.hemi;
       decor = []; taken = 0;
@@ -412,7 +510,7 @@ var Render3D = (function () {
 
       for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
         if (solid(x, y)) continue;
-        if (library) libraryFloor(bt, x, y, solid); else floorAndCeiling(bt, x, y);
+        if (library) libraryFloor(bt, x, y, solid); else if (hall) marbleFloor(bt, x, y); else if (garden) lawn(bt, x, y, solid); else floorAndCeiling(bt, x, y);
 
         for (const d of DIRS) {
           const nx = x + d[0], ny = y + d[1];
@@ -427,9 +525,9 @@ var Render3D = (function () {
           const n = [-d[0], -d[1]], ry = Math.atan2(n[0], n[1]), t = [Math.round(Math.cos(ry)), Math.round(-Math.sin(ry))];
           const f = { x: x, y: y, n: n, t: t, ry: ry, cx: x + 0.5 + d[0] * 0.5, cy: y + 0.5 + d[1] * 0.5, kind: at(nx, ny), edge: nx <= 0 || ny <= 0 || nx >= MW - 1 || ny >= MH - 1 };
           faces.push(f);
-          const place = function (u, v, w, h, depth, color, kind) {
+          const place = function (u, v, w, h, depth, color, kind, spin) {
             tmpO.position.set(f.cx + t[0] * u, v, f.cy + t[1] * u);
-            tmpO.rotation.set(0, ry, 0); tmpO.scale.set(w, h, depth);
+            tmpO.rotation.set(0, ry, 0); if (spin) tmpO.rotateZ(spin); tmpO.scale.set(w, h, depth);
             bt.add(kind || 'stone', x, y, color);
           };
           if (f.kind === 'B') {
@@ -440,23 +538,28 @@ var Render3D = (function () {
           }
           const same = (k) => { const ax = x + t[0] * k, ay = y + t[1] * k; return !solid(ax, ay) && solid(ax + d[0], ay + d[1]) && at(ax + d[0], ay + d[1]) !== 'B'; };
           f.wide = same(-1) && same(1);
-          if (library) panels(place, f); else bricks(place, f, same(-1), same(1));
+          f.mirror = hall && f.kind === '#' && at(x, y) !== 'D' && at(x, y) !== 'E' && !solid(x + f.n[0], y + f.n[1]) && (same(-1) || same(1)) && (t[0] ? x : y) % 2 === 0;
+          if (library) panels(place, f); else if (hall) marbleWall(place, f); else if (garden) hedge(place, f); else bricks(place, f, same(-1), same(1));
         }
         arches(bt, at, solid, x, y);
       }
+      if (hall) buildMirrors(faces);
+      if (garden) plantTrees(bt, at, boxes);
 
       /* Fackeln mit etwas Abstand, nicht in engen Durchgängen */
       faces.forEach(function (f) {
-        if (f.kind !== '#' || hash(f.x, f.y, 50 + f.n[0] * 2 + f.n[1]) > 0.45 || torches.length >= 40) return;
+        if (f.kind !== '#' || f.mirror || hash(f.x, f.y, 50 + f.n[0] * 2 + f.n[1]) > 0.45 || torches.length >= 40) return;
         if (at(f.x, f.y) !== '.' || solid(f.x + f.n[0], f.y + f.n[1])) return;
         if (torches.some((o) => Math.hypot(o.x - f.cx, o.y - f.cy) < 3.6)) return;
-        if (library) addSconce(f); else addTorch(f);
+        if (library || hall) addSconce(f); else if (garden) addLampPost(f); else addTorch(f);
       });
-      if (library) decorate(bt, faces, solid);
+      if (library || hall) addChandeliers(solid, hall);
+      if (library) decorate(faces, solid);
 
       bt.build({
         stone: { geo: stoneGeo, mat: M.tint }, box: { geo: boxGeo, mat: M.tint }, wall: { geo: boxGeo, mat: M.tint, cast: true },
-        arch: { geo: archGeo(H), mat: M.tint, cast: true }, paper: { geo: sheetGeo, mat: M.paper }
+        arch: { geo: archGeo(H), mat: M.tint, cast: true }, paper: { geo: sheetGeo, mat: M.paper },
+        marble: { geo: sheetGeo, mat: M.marble }, frame: { geo: frameGeo, mat: M.gold }, leaf: { geo: leafGeo, mat: M.tint }, blade: { geo: bladeGeo, mat: M.tint }
       });
       G.items.forEach(addItem);
       G.ghosts.forEach(function (gh) { const o = makeGhost(gh.type); own(o.mat); o.gh = gh; level.add(o.g, o.books); ghostObjs.push(o); });
@@ -547,7 +650,7 @@ var Render3D = (function () {
       lightsrc.push({ x: f.cx + f.n[0] * 0.3, y: f.cy + f.n[1] * 0.3, h: 1.35, color: 0xffc088, k: 1.5, seed: o.seed, torch: o });
     }
 
-    function addChandelier(x, y) {
+    function addChandelier(x, y, hall) {
       const g = new T.Group(); g.position.set(x, H - 0.5, y); level.add(g);
       mesh(chainGeo, M.gold, g, 0, 0.27, 0, 1, 0.46, 1);
       const ring = mesh(hoopGeo, M.gold, g); ring.rotation.x = Math.PI / 2;
@@ -563,6 +666,15 @@ var Render3D = (function () {
       const o = { g: g, flames: flames, halo: h, bright: 0.3, x: x, y: y, seed: 0.1 + hash(x, y, 61) * 9 };
       torches.push(o);
       lightsrc.push({ x: x, y: y, h: H - 0.35, color: 0xffcc98, k: 2.4, seed: o.seed, torch: o });
+      if (hall) {
+        /* Kristalle statt Teppich */
+        for (let i = 0; i < 12; i++) {
+          const a = (i + 0.5) * Math.PI / 6, r = i % 2 ? 0.3 : 0.17;
+          mesh(leafGeo, M.crystal, g, Math.cos(a) * r, i % 2 ? -0.07 : -0.13, Math.sin(a) * r, 0.018, 0.04, 0.018);
+        }
+        mesh(leafGeo, M.crystal, g, 0, -0.17, 0, 0.04, 0.08, 0.04);
+        return;
+      }
       /* Teppich darunter */
       const rug = mesh(rugGeo, M.rug, level, x, 0.012, y); rug.receiveShadow = true;
     }
@@ -586,20 +698,209 @@ var Render3D = (function () {
       decor.push({ g: g, x: f.cx, y: f.cy });
     }
 
-    function decorate(bt, faces, solid) {
-      const far = (list, x, y, d) => !list.some((o) => Math.hypot(o.x - x, o.y - y) < d);
+    const far = (list, x, y, d) => !list.some((o) => Math.hypot(o.x - x, o.y - y) < d);
+    function addChandeliers(solid, hall) {
       const map = G.map, MW = G.MW, MH = G.MH;
       for (let y = 1; y < MH - 1; y++) for (let x = 1; x < MW - 1; x++) {
         let open = true;
         for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (solid(x + i, y + j) || map[y + j][x + i] === 'D' || map[y + j][x + i] === 'E') open = false;
-        if (open && torches.length < 40 && far(torches.filter((o) => o.flames.length === 6), x + 0.5, y + 0.5, 6.5)) addChandelier(x + 0.5, y + 0.5);
+        if (open && torches.length < 40 && far(torches.filter((o) => o.flames.length === 6), x + 0.5, y + 0.5, 6.5)) addChandelier(x + 0.5, y + 0.5, hall);
       }
+    }
+
+    function decorate(faces, solid) {
+      const map = G.map;
       faces.forEach(function (f, i) {
         if (f.kind !== '#' || map[f.y][f.x] !== '.' || solid(f.x + f.n[0], f.y + f.n[1])) return;
         if (!far(torches.filter((o) => o.flames.length === 2), f.cx, f.cy, 0.9) || !far(decor, f.cx, f.cy, 1.5) || decor.length >= 40) return;
         const k = hash(f.x, f.y, 70 + f.n[0] * 2 + f.n[1]);
         if (f.edge && k < 0.45) addWindow(f); else if (k > 0.4) addPicture(f, (hash(f.x, f.y, 80) * 97) | 0);
       });
+    }
+
+    /* ---------- Spiegelsaal ---------- */
+
+    function marbleFloor(bt, x, y) {
+      tmpO.position.set(x + 0.5, -0.05, y + 0.5); tmpO.rotation.set(0, 0, 0); tmpO.scale.set(1, 0.06, 1);
+      bt.add('box', x, y, shade(0xb08a40, 0.9));
+      /* Schachbrett mit feinen Goldfugen */
+      tmpO.position.set(x + 0.5, -0.012, y + 0.5); tmpO.rotation.set(-Math.PI / 2, 0, (hash(x, y, 1) * 4 | 0) * Math.PI / 2); tmpO.scale.set(0.975, 0.975, 1);
+      bt.add('marble', x, y, shade((x + y) % 2 ? 0x46588c : 0xaab4cc, 0.9 + hash(x, y, 2) * 0.15));
+      tmpO.position.set(x + 0.5, H + 0.06, y + 0.5); tmpO.rotation.set(0, 0, 0); tmpO.scale.set(1, 0.06, 1);
+      bt.add('box', x, y, shade(0x3c4a78, 0.9));
+      if (x % 2 === 0) { tmpO.position.set(x, H, y + 0.5); tmpO.scale.set(0.08, 0.08, 1.001); bt.add('box', x, y, shade(0xc09a48, 0.8)); }
+      if (y % 2 === 0) { tmpO.position.set(x + 0.5, H + 0.005, y); tmpO.scale.set(1.001, 0.07, 0.08); bt.add('box', x, y, shade(0xc09a48, 0.8)); }
+    }
+
+    function marbleWall(place, f) {
+      const gold = shade(0xd0a048, 0.95), white = shade(0xb8c4dc, 0.95);
+      place(0, H / 2, 1, H, 1, shade(0x8298c4, 0.95), 'marble');
+      place(0, 0.12, 1, 0.24, 0.07, shade(0x4a5c90, 1), 'box');
+      place(0, 0.255, 1, 0.03, 0.1, gold, 'box');
+      place(0, H - 0.06, 1, 0.12, 0.12, white, 'box');
+      place(0, H - 0.135, 1, 0.03, 0.14, gold, 'box');
+      [-0.465, 0.465].forEach(function (u) { place(u, (0.27 + H - 0.15) / 2, 0.07, H - 0.42, 0.08, white, 'box'); place(u, H - 0.24, 0.07, 0.06, 0.1, gold, 'box'); });
+      if (f.mirror) place(0, 0, 1, 1, 1, undefined, 'frame');
+    }
+
+    /* Alle Spiegel auf derselben Wandebene teilen sich eine Spiegelung, darum ein Netz pro Ebene. */
+    function buildMirrors(faces) {
+      const planes = new Map();
+      faces.forEach(function (f) {
+        if (!f.mirror) return;
+        const d = f.n[0] * f.cx + f.n[1] * f.cy, key = f.n.join() + '|' + d;
+        if (!planes.has(key)) planes.set(key, { n: f.n, d: d + 0.05, ry: f.ry, spots: [], u: [] });
+        const p = planes.get(key);
+        p.spots.push([f.cx + f.n[0] * 0.1, f.cy + f.n[1] * 0.1]); p.u.push(f.cx * f.t[0] + f.cy * f.t[1]);
+      });
+      const src = mirrorGeo.attributes.position;
+      planes.forEach(function (p) {
+        const pos = [], uv = [];
+        p.u.forEach(function (u) {
+          for (let i = 0; i < src.count; i++) {
+            pos.push(u + src.getX(i), MIRROR_Y + src.getY(i), 0);
+            uv.push(src.getX(i) / MIRROR_R / 2 + 0.5, src.getY(i) / (MIRROR_H + MIRROR_R));
+          }
+        });
+        const g = new T.BufferGeometry();
+        g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
+        g.setAttribute('normal', new T.Float32BufferAttribute(pos.map((v, i) => (i % 3 === 2 ? 1 : 0)), 3));
+        p.pane = mesh(g, M.mirror, level, p.n[0] * p.d, 0, p.n[1] * p.d);
+        p.pane.rotation.y = p.ry; p.pane.userData.ownGeo = true;
+        mirrors.push(p);
+      });
+    }
+
+    /* Echte Spiegel: höchstens zwei zugleich, denn jeder zeichnet den Saal noch einmal. */
+    const reflectors = [], MAX_REFLECT = 2;
+    const reflectShader = {
+      name: 'Spiegel', uniforms: { color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: null }, fog: { value: new T.Color(STYLES.spiegelsaal.fog) }, density: { value: STYLES.spiegelsaal.density } },
+      vertexShader: 'uniform mat4 textureMatrix; varying vec4 q; varying vec2 u; varying float z; void main(){ u = uv; q = textureMatrix * vec4(position, 1.0); vec4 p = modelViewMatrix * vec4(position, 1.0); z = -p.z; gl_Position = projectionMatrix * p; }',
+      fragmentShader: 'uniform vec3 color; uniform sampler2D tDiffuse; uniform vec3 fog; uniform float density; varying vec4 q; varying vec2 u; varying float z; void main(){ float s = u.x + u.y * 1.6; float shine = smoothstep(0.75, 0.8, s) * (1.0 - smoothstep(0.95, 1.0, s)) + 0.6 * smoothstep(1.06, 1.08, s) * (1.0 - smoothstep(1.14, 1.16, s)); vec3 c = texture2DProj(tDiffuse, q).rgb * color + vec3(0.012, 0.018, 0.032) + shine * vec3(0.02, 0.026, 0.036); float f = 1.0 - exp(-density * density * z * z); gl_FragColor = vec4(mix(c, fog, f), 1.0);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}'
+    };
+    function addReflector() {
+      const r = new T.Reflector(mirrorGeo, { textureWidth: 1024, textureHeight: 576, color: 0xe6eeff, shader: reflectShader });
+      const draw = r.onBeforeRender;
+      r.onBeforeRender = function (a, b, cam) {
+        if (cam !== camera) return;
+        /* Im Spiegelbild: andere Spiegel einfach, und das Kind ist auch in der Ego-Sicht zu sehen. */
+        const on = reflectors.filter((o) => o.visible && o !== r), third = hero.g.visible, lampPos = lamp.g.position.clone();
+        on.forEach((o) => { o.visible = false; o.userData.plane.pane.visible = true; });
+        hero.g.visible = shadowDisc.visible = true;
+        if (!third) lamp.g.position.set(G.px + G.dirX * 0.175 - G.dirY * 0.125, 0.25, G.py + G.dirY * 0.175 + G.dirX * 0.125);
+        draw.call(r, a, b, cam);
+        on.forEach((o) => { o.visible = true; o.userData.plane.pane.visible = false; });
+        hero.g.visible = shadowDisc.visible = third;
+        lamp.g.position.copy(lampPos); lamp.g.updateMatrixWorld(true);
+      };
+      r.visible = false; scene.add(r); reflectors.push(r);
+    }
+    function pickMirrors() {
+      if (!mirrors.length) return;
+      const c = camera.position, real = quality === 'hoch';
+      while (real && reflectors.length < MAX_REFLECT) addReflector();
+      const best = !real ? [] : mirrors.filter((p) => p.n[0] * c.x + p.n[1] * c.z > p.d + 0.02).map(function (p) {
+        let k = 99;
+        p.spots.forEach(function (s) {
+          const dx = s[0] - c.x, dy = s[1] - c.z, d = Math.hypot(dx, dy);
+          if (d < k && dx * G.dirX + dy * G.dirY > d * 0.45 && clearLine(G.px, G.py, s[0], s[1])) k = d;
+        });
+        return { p: p, k: k };
+      }).filter((o) => o.k < 12).sort((a, b) => a.k - b.k).slice(0, MAX_REFLECT);
+      mirrors.forEach((p) => { p.pane.visible = true; });
+      reflectors.forEach(function (r, i) {
+        r.visible = !!best[i];
+        if (!best[i]) return;
+        const p = best[i].p;
+        r.geometry = p.pane.geometry; r.position.copy(p.pane.position); r.rotation.y = p.ry;
+        r.userData.plane = p; p.pane.visible = false;
+      });
+    }
+    /* Rundbild des Saals für die einfachen Spiegel: beim Start und noch einmal, wenn alle Lichter brennen. */
+    function takeProbe() {
+      if (!probeAt || (probeAt === 1 && G.time < 1.2)) return;
+      probeAt--;
+      const hide = [hero.g, lamp.g, funki.g, beam, shadowDisc, dust].concat(mirrors.map((p) => p.pane), reflectors).filter((o) => o.visible);
+      hide.forEach((o) => { o.visible = false; });
+      probeCam.position.set(G.px, 0.9, G.py);
+      probeCam.update(renderer, scene);
+      hide.forEach((o) => { o.visible = true; });
+    }
+
+    /* ---------- Schlossgarten ---------- */
+
+    const GREENS = [0x3f7a42, 0x356e3c, 0x4c8a48, 0x2f6240], BLOOMS = [0xe878a8, 0xf0e8f4, 0xf0c050, 0xb088e0];
+    const clump = function (bt, x, y, px, py, pz, sx, sy, sz, seed, color) {
+      tmpO.position.set(px, py, pz); tmpO.rotation.set(hash(x, y, seed) * 3, hash(x, y, seed + 1) * 6, 0); tmpO.scale.set(sx, sy, sz);
+      bt.add('leaf', x, y, color || shade(GREENS[(hash(x, y, seed + 2) * 4) | 0], 0.75 + hash(x, y, seed + 3) * 0.4));
+    };
+
+    function lawn(bt, x, y, solid) {
+      if (G.map[y][x] === '.' && flyHome.length < FLIES && hash(x, y, 300) < 0.6) flyHome.push({ x: x + 0.5, y: y + 0.5, s: hash(x, y, 301) });
+      tmpO.position.set(x + 0.5, -0.03, y + 0.5); tmpO.rotation.set(0, 0, 0); tmpO.scale.set(1, 0.06, 1);
+      bt.add('box', x, y, shade(0x3f6a3c, 0.88 + hash(x, y, 1) * 0.14));
+      /* Trittsteine */
+      if (hash(x, y, 2) < 0.6) for (let i = 0; i < 2; i++) {
+        tmpO.position.set(x + 0.28 + i * 0.42 + hash(x, y, 3 + i) * 0.08, 0.002, y + 0.25 + hash(x, y, 5 + i) * 0.5);
+        tmpO.rotation.set(0, hash(x, y, 7 + i) * 3, 0); tmpO.scale.set(0.17 + hash(x, y, 9 + i) * 0.05, 0.014, 0.14);
+        bt.add('leaf', x, y, shade(0x8a94a8, 0.75 + hash(x, y, 11 + i) * 0.25));
+      }
+      for (let i = 0; i < 12; i++) {
+        tmpO.position.set(x + hash(x, y, 20 + i), 0, y + hash(x, y, 40 + i));
+        tmpO.rotation.set((hash(x, y, 60 + i) - 0.5) * 0.7, i, (hash(x, y, 80 + i) - 0.5) * 0.7); tmpO.scale.set(0.011, 0.05 + hash(x, y, 100 + i) * 0.06, 0.011);
+        bt.add('blade', x, y, shade(0x5c9a4c, 0.75 + hash(x, y, 120 + i) * 0.4));
+      }
+      if (hash(x, y, 140) < 0.35) for (let i = 0; i < 3; i++) {
+        const a = x + 0.15 + hash(x, y, 141 + i) * 0.7, b = y + 0.15 + hash(x, y, 145 + i) * 0.7;
+        tmpO.position.set(a, 0, b); tmpO.rotation.set(0, 0, 0); tmpO.scale.set(0.007, 0.1, 0.007); bt.add('blade', x, y, shade(0x5c9a4c, 0.9));
+        clump(bt, x, y, a, 0.095, b, 0.024, 0.017, 0.024, 150 + i * 4, shade(BLOOMS[(hash(x, y, 149) * 4) | 0], 1));
+      }
+      /* Pilze am Heckenrand */
+      const side = DIRS.find((d) => solid(x + d[0], y + d[1]));
+      if (side && hash(x, y, 170) < 0.16) for (let i = 0; i < 3; i++) {
+        const k = 1 - i * 0.25, a = x + 0.5 + side[0] * 0.3 + side[1] * (i - 1) * 0.12, b = y + 0.5 + side[1] * 0.3 + side[0] * (i - 1) * 0.12;
+        tmpO.position.set(a, 0.04 * k, b); tmpO.rotation.set(0, 0, 0); tmpO.scale.set(0.03 * k, 0.08 * k, 0.03 * k); bt.add('box', x, y, shade(0xe8dcc8, 1));
+        clump(bt, x, y, a, 0.09 * k, b, 0.06 * k, 0.035 * k, 0.06 * k, 180 + i * 4, shade(0xd04a3c, 1));
+      }
+    }
+
+    function hedge(place, f) {
+      const s = (f.n[0] * 2 + f.n[1] + 3) * 500, r = (i) => hash(f.x, f.y, s + i), roses = r(99) < 0.3 ? BLOOMS[(r(98) * 4) | 0] : 0;
+      for (let j = 0; j < 7; j++) for (let i = 0; i < 5; i++) {
+        const k = j * 5 + i, size = 0.12 + r(k + 140) * 0.07;
+        place(-0.4 + i * 0.2 + (r(k) - 0.5) * 0.16, 0.07 + j * 0.235 + (r(k + 180) - 0.5) * 0.14, size, size * (0.8 + r(k + 220) * 0.4), 0.045 + r(k + 260) * 0.05,
+          shade(GREENS[(r(k + 300) * 4) | 0], 0.66 + j * 0.045 + r(k + 340) * 0.26), 'leaf', r(k + 380) * 6);
+      }
+      if (roses) for (let i = 0; i < 7; i++) {
+        const u = (r(80 + i) - 0.5) * 0.85, v = 0.25 + r(88 + i) * 1.1;
+        place(u, v, 0.045, 0.045, 0.115, shade(roses, 1), 'leaf'); place(u, v, 0.016, 0.016, 0.135, shade(0xffe08a, 1), 'leaf');
+      }
+    }
+
+    /* Bäume wachsen aus der Hecke und stehen dahinter. Sie versperren nie den Weg. */
+    function plantTrees(bt, at, boxes) {
+      for (let y = -2; y <= G.MH + 1; y++) for (let x = -2; x <= G.MW + 1; x++) {
+        const outside = x < 0 || y < 0 || x >= G.MW || y >= G.MH;
+        if (at(x, y) !== '#' || hash(x, y, 400) > (outside ? 0.3 : 0.12)) continue;
+        if (!outside && (!boxes.has(x + ',' + y) || DIRS.some((d) => 'DE'.indexOf(at(x + d[0], y + d[1])) >= 0))) continue;
+        const top = 2.1 + hash(x, y, 401) * 0.5, big = outside ? 1.25 : 1;
+        tmpO.position.set(x + 0.5, top / 2, y + 0.5); tmpO.rotation.set(0, 0, 0); tmpO.scale.set(0.13, top, 0.13);
+        bt.add('box', x, y, shade(0x6a4a34, 0.8));
+        for (let i = 0; i < 6; i++) {
+          const a = i * 1.26, w = i === 5 ? 0 : 0.27 * big, z = (0.32 + hash(x, y, 410 + i) * 0.1) * big;
+          clump(bt, x, y, x + 0.5 + Math.cos(a) * w, top + (i === 5 ? 0.35 : (i % 2) * 0.16) * big, y + 0.5 + Math.sin(a) * w, z, z * 0.85, z, 420 + i * 4);
+        }
+      }
+    }
+
+    function addLampPost(f) {
+      const g = new T.Group(); g.position.set(f.cx, 0, f.cy); g.rotation.y = f.ry; level.add(g);
+      mesh(poleGeo, M.iron, g, 0, 0.55, 0.16); mesh(cupGeo, M.iron, g, 0, 1.09, 0.16, 1.3); mesh(cupGeo, M.iron, g, 0, 0.02, 0.16, 1.4);
+      mesh(glassGeo, M.glass, g, 0, 1.17, 0.16); mesh(roofGeo, M.iron, g, 0, 1.27, 0.16);
+      const h = halo(0xffc468, 1.2, 0.7); h.position.set(0, 1.17, 0.17); g.add(h);
+      const o = { g: g, flames: [], halo: h, bright: 0.6, x: f.cx, y: f.cy, seed: 0.1 + hash(f.x, f.y, 60) * 9 };
+      torches.push(o);
+      lightsrc.push({ x: f.cx + f.n[0] * 0.34, y: f.cy + f.n[1] * 0.34, h: 1.2, color: 0xffbc70, k: 4, seed: o.seed, torch: o });
     }
 
     /* ---------- Keller ---------- */
@@ -632,10 +933,17 @@ var Render3D = (function () {
       const turn = alongX ? Math.PI / 2 : 0;
       tmpO.position.set(x + 0.5, 0, y + 0.5); tmpO.rotation.set(0, turn, 0); tmpO.scale.set(1, 1, 1);
       bt.add('arch', x, y, new T.Color(style.arch));
+      const garden = style === STYLES.schlossgarten;
       for (const s of [-1, 1]) for (let i = 0; i < 9; i++) {
         const a = Math.PI * (i + 0.5) / 9, rr = ARCH_R + 0.055, u = Math.cos(a) * rr;
         tmpO.position.set(x + 0.5 + Math.cos(turn) * u + Math.sin(turn) * s * 0.18, ARCH_Y + Math.sin(a) * rr, y + 0.5 - Math.sin(turn) * u + Math.cos(turn) * s * 0.18);
         tmpO.rotation.set(0, turn, 0); tmpO.rotateZ(a - Math.PI / 2); tmpO.scale.set(0.15, i === 4 ? 0.17 : 0.12, i === 4 ? 0.09 : 0.06);
+        if (garden) {
+          /* Rosenbogen */
+          tmpO.scale.set(0.11, 0.08, 0.09); bt.add('leaf', x, y, shade(style.stone, 0.8 + hash(x * 9 + i, y, 8) * 0.35));
+          if (i % 2 === 0) { tmpO.translateZ(s * 0.08); tmpO.scale.set(0.045, 0.045, 0.035); bt.add('leaf', x, y, shade(BLOOMS[i % 4 ? 1 : 0], 1)); }
+          continue;
+        }
         bt.add('box', x, y, shade(style.stone, 0.85 + hash(x * 9 + i, y, 8) * 0.25));
       }
       if (c === 'D') addDoor(x, y, turn);
@@ -888,6 +1196,9 @@ var Render3D = (function () {
       const k = clamp(G.camBack / 2, 0, 1);
       camera.position.set(G.px - G.dirX * G.camBack, 0.6 + 0.66 * k, G.py - G.dirY * G.camBack);
       camera.lookAt(camera.position.x + G.dirX, camera.position.y - 0.27 * k, camera.position.z + G.dirY);
+      if (skyDome) skyDome.position.copy(camera.position);
+      if (flies.visible) poseFlies(t);
+      pickMirrors();
     }
 
     /* ---------- Bild ---------- */
@@ -922,6 +1233,7 @@ var Render3D = (function () {
       G.refresh();
       resize();
       pose();
+      takeProbe();
       if (quality === 'hoch') composer.render(); else renderer.render(scene, camera);
     }
 
@@ -935,7 +1247,7 @@ var Render3D = (function () {
     setQuality(quality);
     return {
       load: load, tick: tick, render: render, warm: warm, setQuality: setQuality,
-      info: function () { return { torches: torches.length, doors: doors.length, ghosts: ghostObjs.length, geometries: renderer.info.memory.geometries, calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }; }
+      info: function () { return { torches: torches.length, doors: doors.length, ghosts: ghostObjs.length, mirrors: mirrors.length, reflecting: reflectors.filter((r) => r.visible).length, geometries: renderer.info.memory.geometries, calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }; }
     };
   }
 

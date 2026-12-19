@@ -2,10 +2,6 @@
 
 Offene Punkte nach aktuellem Stand. Erledigtes steht in der Git-Historie und nicht mehr hier.
 
-## Hohe Priorität
-
-- **Spiegelsaal in 3D:** echte Spiegelungen (`Reflector` liegt schon in `vendor/three.js`, sonst CubeCamera) und Kronleuchter. Danach `spiegelsaal` in `Render3D.THEMES` eintragen.
-
 ## Mittlere Priorität
 
 - **Geister-Designer:** Kinder gestalten eigene Geister und setzen sie in ihre Levels. Anforderung: `docs/geister-designer.md`.

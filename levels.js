@@ -1,7 +1,7 @@
 'use strict';
 
 var LevelTools = (function () {
-  var THEMES = ['keller', 'bibliothek', 'spiegelsaal'];
+  var THEMES = ['keller', 'bibliothek', 'spiegelsaal', 'schlossgarten'];
   var DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
   var ALLOWED = '#.SEKDO*123B';
   var ITEM_NAMES = {
@@ -67,6 +67,26 @@ var LevelTools = (function () {
         '#.....#########.###......#',
         '#.........O..............#',
         '##########################'
+      ].join('\n')
+    },
+    {
+      id: 'schlossgarten',
+      title: 'Level 4: Der Schlossgarten',
+      text: [
+        'Name: Der Schlossgarten',
+        'Thema: schlossgarten',
+        '########################',
+        '#S...#.......#....*#..E#',
+        '#....#..##...#..#..#...#',
+        '#.K..D..##...D..#..##D##',
+        '#....#.......#..#......#',
+        '##.###..1....#..####...#',
+        '#..#.......###.......2.#',
+        '#..####.##..........#..#',
+        '#.O..##.##..##.##...#..#',
+        '#....#...K..##.##.K.#3.#',
+        '#.*..#.................#',
+        '########################'
       ].join('\n')
     }
   ];

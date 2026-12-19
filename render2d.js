@@ -19,7 +19,8 @@ var Render2D = (function () {
   const THEME_DEFS = {
     keller: { style: 'keller', fog: [12, 16, 40], wall: [118, 128, 160], floor: [96, 100, 128], ceil: [46, 48, 74], amb: [0.42, 0.48, 0.9], ambient: 0.27 },
     bibliothek: { style: 'bibliothek', fog: [34, 16, 10], wall: [150, 116, 86], floor: [128, 90, 62], ceil: [64, 44, 34], amb: [0.9, 0.62, 0.48], ambient: 0.27 },
-    spiegelsaal: { style: 'spiegelsaal', fog: [16, 26, 56], wall: [140, 172, 204], floor: [150, 166, 196], ceil: [52, 62, 90], amb: [0.5, 0.78, 1.0], ambient: 0.3 }
+    spiegelsaal: { style: 'spiegelsaal', fog: [16, 26, 56], wall: [140, 172, 204], floor: [150, 166, 196], ceil: [52, 62, 90], amb: [0.5, 0.78, 1.0], ambient: 0.3 },
+    schlossgarten: { style: 'schlossgarten', fog: [14, 24, 50], wall: [66, 122, 66], floor: [74, 116, 66], ceil: [20, 30, 70], amb: [0.6, 0.78, 1.0], ambient: 0.36, sky: true }
   };
   const EMIT = [255, 200, 90];
   const LAMP_COL = [1.2, 0.95, 0.65];
@@ -307,10 +308,50 @@ var Render2D = (function () {
     });
   }
 
+  /* Schlossgarten */
+  function gartenWalls(base) {
+    const hedge = tile(function (x, y) {
+      const leaf = hsh((x + (y >> 1)) >> 1, y >> 1, 21), n = (hsh(x, y, 22) - 0.5) * 22;
+      const k = (leaf < 0.2 ? 0.5 : 0.75 + leaf * 0.45) * (y < 3 ? 1.25 : 1.05 - y / TS * 0.3);
+      return [base[0] * k + n * 0.6, base[1] * k + n, base[2] * k + n * 0.6];
+    });
+    const roses = edit(hedge, function (x, y, c) {
+      for (const p of [[6, 8], [20, 5], [13, 16], [26, 19], [4, 23], [18, 26]]) {
+        const d = Math.hypot(x - p[0], y - p[1]);
+        if (d < 1) return [255, 214, 120];
+        if (d < 2.6) return p[0] % 4 ? [226, 112, 150] : [236, 226, 240];
+      }
+      return c;
+    });
+    return [{ t: hedge, w: 68 }, { t: roses, w: 100 }];
+  }
+  function gartenFloor(base) {
+    return tile(function (x, y) {
+      const k = 0.75 + hsh(x, y >> 1, 24) * 0.4, f = hsh(x, y, 25);
+      if (f > 0.992) return [236, 226, 190];
+      return [base[0] * k, base[1] * k, base[2] * k];
+    });
+  }
+  /* Nachthimmel als Rundbild: Spalte = Blickrichtung, Zeile = Höhe im Bild */
+  const SKY_W = 1600, SKY_H = H / 2;
+  let sky = null;
+  function makeSky() {
+    const t = new Uint32Array(SKY_W * SKY_H);
+    for (let y = 0; y < SKY_H; y++) for (let x = 0; x < SKY_W; x++) {
+      const k = y / SKY_H, star = hsh(x, y, 26), d = Math.hypot(x - 130, y - 26);
+      let c = [12 + 26 * k, 18 + 38 * k, 48 + 56 * k];
+      if (star > 0.9965) c = star > 0.999 ? [255, 250, 220] : [150, 164, 210];
+      if (d < 20) c = d < 11 ? [255, 246, 208] : mixc([120, 130, 160], c, (d - 11) / 9);
+      t[y * SKY_W + x] = pack(c[0], c[1], c[2]);
+    }
+    return t;
+  }
+
   function buildTextures(th) {
     let walls, floor, ceil;
     if (th.style === 'bibliothek') { walls = bibWalls(th.wall); floor = bibFloor(th.floor); ceil = bibCeil(th.ceil); }
     else if (th.style === 'spiegelsaal') { walls = spiegelWalls(th.wall); floor = spiegelFloor(); ceil = spiegelCeil(th.ceil); }
+    else if (th.style === 'schlossgarten') { walls = gartenWalls(th.wall); floor = gartenFloor(th.floor); ceil = floor; sky = sky || makeSky(); }
     else { walls = kellerWalls(th.wall); floor = kellerFloor(th.floor); ceil = kellerCeil(th.ceil); }
     tex = { walls: walls, '#': walls[0].t, B: makeShelf(5), secret: makeSecret(walls[0].t), D: makeDoor(), E: makeExit(walls[0].t), floor: floor, ceil: ceil };
     ambK = th.ambient;
@@ -598,9 +639,14 @@ var Render2D = (function () {
         const u = ((fx - ix) * TS) & (TS - 1), v = ((fy - iy) * TS) & (TS - 1);
         const L = lightAt(fx, fy);
         buf[y * W + x] = shadePx(floorT[v * TS + u], L, rowDist, 0);
-        buf[yc * W + x] = shadePx(ceilT[v * TS + u], L * 0.6, rowDist, 0);
+        if (!theme.sky) buf[yc * W + x] = shadePx(ceilT[v * TS + u], L * 0.6, rowDist, 0);
         fx += stx; fy += sty;
       }
+    }
+    if (theme.sky) for (let x = 0; x < W; x++) {
+      const a = (ang + Math.atan((2 * x / W - 1) * 0.66)) / (2 * Math.PI);
+      const u = Math.floor((a - Math.floor(a)) * SKY_W) % SKY_W;
+      for (let y = 0; y < SKY_H; y++) buf[y * W + x] = sky[y * SKY_W + u];
     }
     for (let x = 0; x < W; x++) {
       const cam = 2 * x / W - 1, rdx = dirX + planeX * cam, rdy = dirY + planeY * cam;

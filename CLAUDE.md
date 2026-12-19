@@ -15,20 +15,21 @@ Statische Seite ohne Build und Framework. `index.html` muss per Doppelklick lauf
 | `sentences.js` | `SentenceLang`: übersetzt deutsche Sätze ins Zeichen-Format (`compile`, `describe`). |
 | `logic.js` | `GameLogic.create(emit)`: Zustand und Ablauf ohne DOM, läuft in Node. Meldet Text, Ton und Sieg als Ereignisse. |
 | `render2d.js` | `Render2D.create(canvas, G)`: Raycaster 320x180, Rückfall und Stufe «Niedrig». |
-| `render3d.js` | `Render3D.create(canvas, G, quality)`: Three.js. `THEMES` nennt die fertigen Themen, alle anderen laufen in 2D. |
+| `render3d.js` | `Render3D.create(canvas, G, quality)`: Three.js. `STYLES` beschreibt die Themen, `THEMES` nennt die in 3D fertigen. |
 | `game.js` | Oberfläche: Menü, Editor, Eingabe, Ton, HUD, Grafikstufen, Test-API `window.__lf`. |
 | `vendor/` | Three.js 0.187.0 als globale Variable `THREE`. Neubau: `vendor/README.md`. |
 
 ## Architektur
 
 - Spielregeln gehören in `logic.js`. Renderer lesen den Zustand `G` nur und liefern `load`, `tick`, `render`.
+- Spiegelsaal: echte Spiegel (`Reflector`) nur auf «Hoch», höchstens zwei zugleich, sonst `M.mirror` mit einem Rundbild des Saals.
 - Grafikstufen (Taste G, `lf_quality`): Hoch (Bloom, feine Schatten), Mittel, Niedrig (2D). Ohne WebGL automatisch 2D. Ruckelt es, schaltet das Spiel herunter, ausser die Stufe wurde selbst gewählt.
 - 3D: Die Anzahl Lichter bleibt fest, sonst übersetzt die Grafikkarte alle Shader neu. Wandlichter rechnen ihre Schatten nur bei Änderungen neu (`shadow.needsUpdate`).
 - Shader: keine ungültigen Zahlen (zum Beispiel `pow` mit negativer Basis). Bloom macht daraus ein schwarzes Bild, und nur auf echten Grafikkarten.
 
 ## Level-Format
 
-`#` Wand, `B` Bücherregal (Wand), `.` Boden, `S` Start, `E` Ausgang, `K` Schlüssel, `D` Tür, `O` Öl, `*` Stern, `1` Flüsterer, `2` Hüpfer, `3` Schüchterner. Optional `Name:` und `Thema:` (keller, bibliothek, spiegelsaal). Höchstens 40x40 Felder. Jede Tür verbraucht einen Schlüssel, der Solver prüft, ob der Ausgang erreichbar ist.
+`#` Wand, `B` Bücherregal (Wand), `.` Boden, `S` Start, `E` Ausgang, `K` Schlüssel, `D` Tür, `O` Öl, `*` Stern, `1` Flüsterer, `2` Hüpfer, `3` Schüchterner. Optional `Name:` und `Thema:` (keller, bibliothek, spiegelsaal, schlossgarten). Höchstens 40x40 Felder. Jede Tür verbraucht einen Schlüssel, der Solver prüft, ob der Ausgang erreichbar ist.
 
 Satz-Sprache, wird ins Zeichen-Format übersetzt:
 
