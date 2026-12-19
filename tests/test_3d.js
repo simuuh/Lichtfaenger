@@ -81,7 +81,7 @@ async function brightness() {
   for (let n = 0; n < 240; n++) {
     if (n % 60 === 0) lf.start(n / 60);
     const at = [[8.5, 6.5], [8.5, 6.5], [10.5, 5.5], [10.5, 6.5]][(n / 60) | 0];
-    lf.set({ px: at[0], py: at[1], ang: n * 0.21 - 0.9, light: n % 3 });
+    lf.set({ px: at[0], py: at[1], ang: n * 0.21 - 0.9, light: n % 2 });
     lf.step(1 / 30);
     g.drawImage(document.getElementById('screen3d'), 0, 0, 32, 18);
     const d = g.getImageData(0, 0, 32, 18).data;

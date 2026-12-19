@@ -57,13 +57,38 @@ test('Sackgasse: Geheimstein erscheint und öffnet beim Anleuchten die Tür', ()
 test('Geheimstein geht auch mit leerer Laterne', () => {
   const g = start(...TRAP);
   g.G.items.forEach((it) => { if (it.x < 5) it.taken = true; });
-  g.G.lightLvl = 2;
+  g.G.setLight(1);
   put(g.G, 4, 2); g.run(45);
   assert.equal(g.G.oil, 0);
   put(g.G, 5, 1); g.run(0.1);
   assert.ok(g.G.secret);
   lightSecret(g);
   assert.equal(g.G.map[1][6], '.');
+});
+
+test('normales Licht kostet kein Öl, helles schon, und leer geht es normal weiter', () => {
+  const g = start('#######', '#S....#', '#....E#', '#######'), G = g.G;
+  g.run(60);
+  assert.deepEqual([G.lightLvl, G.oil], [0, G.OIL_MAX]);
+  const normal = G.lamp.r;
+  G.setLight(1); g.run(1);
+  assert.ok(G.oil < G.OIL_MAX && G.lamp.r > normal);
+  g.run(60);
+  assert.deepEqual([G.lightLvl, G.oil, G.lamp.r], [0, 0, normal]);
+  g.events.length = 0;
+  G.setLight(1);
+  assert.equal(G.lightLvl, 0);
+  assert.ok(g.has('say'), 'Funki erklärt, warum es nicht heller wird');
+});
+
+test('eine Öl-Flasche macht das helle Licht wieder möglich', () => {
+  const g = start('#######', '#S..O.#', '#....E#', '#######'), G = g.G;
+  G.setLight(1); g.run(45);
+  assert.equal(G.oil, 0);
+  put(G, 4, 1); g.run(0.1);
+  assert.equal(G.oil, 50);
+  G.setLight(1);
+  assert.equal(G.lightLvl, 1);
 });
 
 test('wegschauen öffnet nichts', () => {

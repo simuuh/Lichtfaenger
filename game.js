@@ -100,8 +100,9 @@
   }
 
   function loadLevel(parsed) {
-    /* Beispiele werden von Level zu Level kniffliger, eigene Levels sind mittel. */
-    G.load(parsed, source === 'example' ? sourceIndex : 1);
+    /* Beispiele werden von Level zu Level kniffliger, ausser sie nennen ihre Stufe selbst. Eigene Levels sind mittel. */
+    const ex = source === 'example' ? LevelTools.EXAMPLES[sourceIndex] : null;
+    G.load(parsed, !ex ? 1 : ex.level === undefined ? sourceIndex : ex.level);
     current = parsed;
     showView();
     $('win').hidden = true;
@@ -127,11 +128,10 @@
 
   function updateHud() {
     $('oilFill').style.width = (G.oil / G.OIL_MAX * 100).toFixed(0) + '%';
-    $('oilFill').style.background = G.oil <= 0 ? '#e24b4a' : G.oil < 20 ? '#ef9f27' : '#ffcf6b';
     $('hudKeys').textContent = String(G.keyCount);
     $('hudFriends').textContent = G.friends + '/' + G.ghosts.length;
     $('hudStars').textContent = G.stars + '/' + G.starTotal;
-    for (let i = 0; i < 3; i++) $('lamp' + (i + 1)).setAttribute('aria-pressed', String(G.lightLvl === i));
+    for (let i = 0; i < 2; i++) $('lamp' + (i + 1)).setAttribute('aria-pressed', String(G.lightLvl === i));
     $('camBtn').textContent = G.third ? 'Schulterblick' : 'Ego-Sicht';
     $('speedBtn').textContent = 'Tempo: ' + G.speedName;
     if (G.showExit) {
@@ -186,7 +186,6 @@
     if (k) { keys[k] = true; e.preventDefault(); return; }
     if (e.key === '1') G.setLight(0);
     else if (e.key === '2') G.setLight(1);
-    else if (e.key === '3') G.setLight(2);
     else if (e.key === 'v' || e.key === 'V') toggleCam();
     else if (e.key === 't' || e.key === 'T') cycleSpeed();
     else if (e.key === 'g' || e.key === 'G') cycleQuality();
@@ -248,6 +247,7 @@
 
   function show(view) {
     $('menu').hidden = view !== 'menu';
+    if (view === 'menu') renderMine();
     $('editor').hidden = view !== 'editor';
     $('game').hidden = view !== 'game';
   }
@@ -372,7 +372,34 @@
   }
 
   function saved() {
-    try { return JSON.parse(localStorage.getItem('lf_levels') || '[]'); } catch (e) { return []; }
+    try {
+      const l = JSON.parse(localStorage.getItem('lf_levels') || '[]');
+      return Array.isArray(l) ? l.filter((it) => it && typeof it.text === 'string') : [];
+    } catch (e) { return []; }
+  }
+  function openSaved(it) {
+    const m = it.mode === 'saetze' ? 'saetze' : 'zeichen';
+    (m === 'saetze' ? st : ta).value = it.text;
+    setMode(m);
+  }
+  /* Gespeicherte Levels im Menü. Hat eines noch Fehler, geht es im Editor auf, wo die Hinweise stehen. */
+  function playSaved(it) {
+    const r = it.mode === 'saetze' ? SentenceLang.compile(it.text) : LevelTools.parse(it.text);
+    const parsed = it.mode === 'saetze' ? r.parsed : r;
+    if (r.ok && parsed) { startParsed(parsed, 'mine', 0); return; }
+    $('toEditor').click();
+    openSaved(it);
+  }
+  function renderMine() {
+    const box = $('mineBtns'), list = saved();
+    box.textContent = '';
+    $('mineBox').hidden = !list.length;
+    list.forEach(function (it) {
+      const b = document.createElement('button');
+      b.className = 'big'; b.textContent = it.name || 'Level';
+      b.addEventListener('click', function () { playSaved(it); });
+      box.appendChild(b);
+    });
   }
   function renderSaved() {
     const box = $('savedList');
@@ -383,11 +410,7 @@
       const row = document.createElement('div'); row.className = 'saved-row';
       const b = document.createElement('button');
       b.textContent = it.name + (it.mode === 'saetze' ? ' (Sätze)' : ' (Zeichen)');
-      b.addEventListener('click', function () {
-        const m = it.mode === 'saetze' ? 'saetze' : 'zeichen';
-        (m === 'saetze' ? st : ta).value = it.text;
-        setMode(m);
-      });
+      b.addEventListener('click', function () { openSaved(it); });
       const x = document.createElement('button'); x.textContent = 'Löschen'; x.className = 'ghost';
       x.addEventListener('click', function () {
         const l = saved(); l.splice(i, 1);
@@ -474,9 +497,10 @@
     $('gfxBtn').addEventListener('click', cycleQuality);
     $('gfxBtn').textContent = 'Grafik: ' + QUALITY[quality];
     $('muteBtn').addEventListener('click', function () { muted = !muted; $('muteBtn').textContent = muted ? 'Ton aus' : 'Ton an'; });
-    for (let i = 0; i < 3; i++) $('lamp' + (i + 1)).addEventListener('click', function () { G.setLight(i); });
+    for (let i = 0; i < 2; i++) $('lamp' + (i + 1)).addEventListener('click', function () { G.setLight(i); });
     $('winAgain').addEventListener('click', function () {
       if (source === 'custom') { if (customParsed) startParsed(customParsed, 'custom', 0); }
+      else if (source === 'mine') startParsed(current, 'mine', 0);
       else startExample(sourceIndex);
     });
     $('winNext').addEventListener('click', function () { startExample(sourceIndex + 1); });

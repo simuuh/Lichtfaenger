@@ -58,6 +58,30 @@ async function scenario() {
   out.winTitle = $('winTitle').textContent;
   $('winEdit').click();
   out.backInEditor = !$('editor').hidden;
+
+  /* Gespeicherte Levels stehen im Menü, starten direkt und führen dorthin zurück. */
+  localStorage.setItem('lf_levels', JSON.stringify([
+    { name: 'Satzlevel', text: text, mode: 'saetze' },
+    { name: 'Zeichenlevel', text: LevelTools.TEMPLATE, mode: 'zeichen' },
+    { name: 'Kaputt', text: '####', mode: 'zeichen' }, null
+  ]));
+  $('edBack').click();
+  const mine = () => [...$('mineBtns').children];
+  out.mine = mine().map((b) => b.textContent);
+  out.mineShown = !$('mineBox').hidden;
+  out.mineRuns = [0, 1].map((i) => {
+    mine()[i].click();
+    const ok = lf.state().playing && !$('game').hidden;
+    $('winAgain').click();
+    const again = lf.state().playing;
+    $('menuBtn').click();
+    return ok && again && !$('menu').hidden;
+  });
+  mine()[2].click();
+  out.brokenInEditor = !$('editor').hidden && $('lvltext').value === '####';
+  localStorage.removeItem('lf_levels');
+  $('edBack').click();
+  out.mineGone = $('mineBox').hidden;
   return out;
 }
 
@@ -65,8 +89,9 @@ test('Menü → Editor → Testen → Gewinnen, ohne WebGL in 2D', { skip }, asy
   const { errors, result: out } = await play(scenario, ['--disable-gpu', '--disable-3d-apis']);
   /* Three.js meldet das fehlende WebGL selbst. Alles andere ist ein Fehler. */
   assert.deepEqual(errors.filter((e) => !/WebGL/.test(e)), []);
-  assert.equal(out.examples.length, 4);
+  assert.equal(out.examples.length, 5);
   for (const e of out.examples) { assert.equal(e.playing, true); assert.equal(e.is3d, false); assert.ok(e.colors > 50, 'Bild fast leer: ' + e.colors); }
   for (const k of ['menu', 'editor', 'game', 'won', 'backInEditor']) assert.equal(out[k], true, k + ' ' + JSON.stringify(out));
   assert.equal(out.winTitle, 'Geschafft!');
+  assert.deepEqual([out.mine, out.mineShown, out.mineRuns, out.brokenInEditor, out.mineGone], [['Satzlevel', 'Zeichenlevel', 'Kaputt'], true, [true, true], true, true]);
 });

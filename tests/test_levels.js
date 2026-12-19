@@ -7,12 +7,12 @@ const lvl = (...rows) => L.parse(rows.join('\n'));
 const hasError = (r, re) => { assert.equal(r.ok, false); assert.ok(r.errors.some((e) => re.test(e)), r.errors.join(' | ')); };
 
 test('alle Beispiele und die Vorlage sind lösbar und ohne Warnung', () => {
-  assert.equal(L.EXAMPLES.length, 4);
+  assert.equal(L.EXAMPLES.length, 5);
   for (const text of [...L.EXAMPLES.map((e) => e.text), L.TEMPLATE]) {
     const r = L.parse(text);
     assert.deepEqual([r.ok, r.errors, r.warnings], [true, [], []], r.name);
   }
-  assert.deepEqual(L.EXAMPLES.map((e) => L.parse(e.text).theme), L.THEMES);
+  assert.deepEqual([...new Set(L.EXAMPLES.map((e) => L.parse(e.text).theme))], L.THEMES);
 });
 
 test('Kopfzeilen, Kommentare, Windows-Zeilenenden, Kleinbuchstaben', () => {

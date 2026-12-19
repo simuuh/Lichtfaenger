@@ -6,10 +6,11 @@
 var GameLogic = (function () {
   function create(emit) {
   const OIL_MAX = 100;
+  const NO_OIL = 'Für das helle Licht brauchst du Öl. Such eine Flasche oder finde neue Freunde.';
+  /* Normal kostet nichts. Hell braucht Öl, reicht weiter und macht Geister doppelt so schnell zu Freunden. */
   const LAMP = [
-    { r: 3.6, half: 24, use: 0.35, chg: 0.6 },
-    { r: 5.6, half: 32, use: 1.0, chg: 1.0 },
-    { r: 8.2, half: 42, use: 2.6, chg: 1.5 }
+    { r: 5.6, half: 32, use: 0, chg: 1.0 },
+    { r: 8.2, half: 42, use: 2.5, chg: 2.0 }
   ];
   const NAMES = { 1: ['Wisper', 'Flüsti', 'Raschel'], 2: ['Hopsi', 'Boing', 'Hüpfi'], 3: ['Mimo', 'Schüchti', 'Pünktli'] };
   const STORY = {
@@ -36,7 +37,7 @@ var GameLogic = (function () {
   let tricky = TRICKY[1], helpAt = 0, helpT = 0, helpThink = 0, helpGoal = null;
   let px = 1.5, py = 1.5, ang = 0, dirX = 1, dirY = 0;
   let third = true, camBack = 2;
-  let oil = OIL_MAX, lightLvl = 1, keyCount = 0, stars = 0, starTotal = 0;
+  let oil = OIL_MAX, lightLvl = 0, keyCount = 0, stars = 0, starTotal = 0;
   let items = [], ghosts = [], friends = 0, showExit = false;
   let exitPos = [0, 0];
   let time = 0, walkPhase = 0, moving = false;
@@ -158,7 +159,7 @@ var GameLogic = (function () {
     });
     ang = Math.atan2(dirs[best][1], dirs[best][0]);
     setDir();
-    oil = OIL_MAX; lightLvl = 1; keyCount = 0; stars = 0; friends = 0; showExit = false;
+    oil = OIL_MAX; lightLvl = 0; keyCount = 0; stars = 0; friends = 0; showExit = false;
     time = 0; lastProgress = 0; hintIdx = 0; pushCd = 0; velF = 0; velS = 0; angVel = 0;
     camBack = cameraRoom();
     funkiSide = -1;
@@ -179,10 +180,10 @@ var GameLogic = (function () {
   /* ---------- Laterne ---------- */
 
   function updateLamp() {
-    if (oil <= 0) lamp = { r: 2.4, half: 36, use: 0, chg: 0.5, emergency: true };
-    else lamp = LAMP[lightLvl];
+    if (oil <= 0) lightLvl = 0;
+    lamp = LAMP[lightLvl];
     const dip = Math.pow(Math.max(0, Math.sin(time * 1.3) * Math.sin(time * 3.1 + 1)), 6) * 0.14;
-    const fl = lamp.emergency ? 0.6 : 1 + 0.035 * Math.sin(time * 9) + 0.025 * Math.sin(time * 23.3) + 0.02 * Math.sin(time * 4.1 + 2) - dip;
+    const fl = 1 + 0.035 * Math.sin(time * 9) + 0.025 * Math.sin(time * 23.3) + 0.02 * Math.sin(time * 4.1 + 2) - dip;
     lampI = fl;
     lampR = lamp.r;
     cosHalf = Math.cos(lamp.half * Math.PI / 180);
@@ -239,12 +240,11 @@ var GameLogic = (function () {
       walkPhase += dt * speedNow * 3.6;
     }
 
-    if (oil > 0) {
+    if (lightLvl && oil > 0) {
       oil = Math.max(0, oil - lamp.use * dt);
-      if (oil <= 0) sayOnce('oil0', 'Funki', 'Das Öl ist leer! Such eine Öl-Flasche, dann leuchtet die Laterne wieder richtig.', 6000);
+      if (oil <= 0) say('Funki', NO_OIL, 5000);
     }
     updateLamp();
-    if (oil > 0 && oil < 20) sayOnce('oillow', 'Funki', 'Das Öl wird knapp. Leuchte schwächer (Taste 1) oder such Öl.', 5000);
 
     camBack += (cameraRoom() - camBack) * Math.min(1, dt * 10);
 
@@ -299,7 +299,7 @@ var GameLogic = (function () {
       if (Math.hypot(it.x - px, it.y - py) < 0.55) {
         it.taken = true; progress(); emit('sound', 'pickup');
         if (it.type === 'K') { keyCount++; say('Funki', 'Ein Schlüssel! Damit kannst du eine Tür öffnen.', 4000); }
-        else if (it.type === 'O') { oil = Math.min(OIL_MAX, oil + 35); say('Funki', 'Öl aufgefüllt!', 2500); }
+        else if (it.type === 'O') { oil = Math.min(OIL_MAX, oil + 50); say('Funki', 'Öl! Mit Taste 2 leuchtet die Laterne ganz hell.', 3500); }
         else { stars++; say('Funki', 'Ein Stern! ' + stars + ' von ' + starTotal + '.', 2500); }
       }
     }
@@ -321,7 +321,7 @@ var GameLogic = (function () {
 
     if (time - lastProgress > 40) {
       const hints = [
-        'Tipp: Mit Taste 3 leuchtet die Laterne heller, kostet aber mehr Öl.',
+        'Tipp: Mit Taste 2 leuchtet die Laterne ganz hell. Das braucht Öl.',
         'Tipp: Geister werden bunt, wenn du sie lange genug anleuchtest.',
         'Tipp: Mit V wechselst du zwischen Schulterblick und Ego-Sicht.',
         'Tipp: Goldene Schlüssel öffnen die leuchtenden Türen.'
@@ -645,7 +645,10 @@ var GameLogic = (function () {
     load: loadLevel, update: update, say: say, isSolid: isSolid,
     refresh: function () { setDir(); updateLamp(); },
     releaseKeys: function () { for (const k in keys) keys[k] = false; },
-    setLight: function (i) { lightLvl = i; progress(); },
+    setLight: function (i) {
+      if (i && oil <= 0) { say('Funki', NO_OIL, 5000); return; }
+      lightLvl = i; progress();
+    },
     cycleSpeed: function () { speedIdx = (speedIdx + 1) % SPEEDS.length; }
   };
   }

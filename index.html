@@ -29,6 +29,7 @@ button:hover{border-color:var(--gold)}button:focus-visible,textarea:focus-visibl
 <style>
 #menu .box{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin-bottom:14px}
 #menu .big{display:block;width:100%;text-align:left;font-size:18px;padding:14px 16px;margin:0 0 10px;border-color:#3a3a66}
+#menu h3{margin:14px 0 8px;font-size:18px}
 #menu ul{margin:6px 0 0;padding-left:20px;color:var(--muted)}
 #menu li{margin:2px 0}
 #menu kbd{background:#23233f;border:1px solid var(--line);border-radius:4px;padding:0 6px;font:13px ui-monospace,monospace;color:var(--text)}
@@ -37,13 +38,17 @@ button:hover{border-color:var(--gold)}button:focus-visible,textarea:focus-visibl
 <div class="box">
 <h2>Spielen</h2>
 <div id="exampleBtns"></div>
+<div id="mineBox" hidden>
+<h3>Deine Levels</h3>
+<div id="mineBtns"></div>
+</div>
 <button id="toEditor" class="big accent" style="margin-bottom:0">Eigenes Level bauen</button>
 </div>
 <div class="box">
 <h2>Steuerung</h2>
 <ul>
 <li><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> oder Pfeiltasten: laufen und drehen, <kbd>Q</kbd> <kbd>E</kbd>: seitlich gehen</li>
-<li><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd>: Laterne schwach, normal, hell (hell braucht mehr Öl)</li>
+<li><kbd>1</kbd> <kbd>2</kbd>: Laterne normal oder hell (hell braucht Öl)</li>
 <li><kbd>V</kbd>: zwischen Schulterblick und Ego-Sicht wechseln, <kbd>T</kbd>: Tempo (langsam, normal, schnell), <kbd>M</kbd>: Ton, <kbd>Esc</kbd>: Menü</li>
 <li>Maus: ins Bild klicken, dann drehst du mit der Maus ohne Taste. Mit Esc gibst du die Maus wieder frei.</li>
 <li>Auf dem Handy: Tasten unter dem Bild, mit dem Finger über das Bild wischen dreht dich</li>
@@ -54,7 +59,7 @@ button:hover{border-color:var(--gold)}button:focus-visible,textarea:focus-visibl
 <ul>
 <li>Leuchte Geister an, bis sie bunt werden. Dann sind sie Freunde und erzählen etwas.</li>
 <li>Scheue Geister verstecken sich. Achte auf Augen, Kichern und wackelnde Bücher.</li>
-<li>Goldene Schlüssel öffnen die leuchtenden Türen. Öl füllt die Laterne wieder auf.</li>
+<li>Goldene Schlüssel öffnen die leuchtenden Türen. Mit Öl kann die Laterne ganz hell leuchten.</li>
 <li>Das Tor mit dem hellen Licht ist der Ausgang. Es gibt kein Game Over.</li>
 </ul>
 </div>
@@ -168,7 +173,7 @@ button:hover{border-color:var(--gold)}button:focus-visible,textarea:focus-visibl
 <div class="hud">
 <span class="chip" id="hudTitle" style="color:var(--gold)">Level</span>
 <span class="chip">Öl<span class="oil"><i id="oilFill"></i></span></span>
-<span class="lamps" role="group" aria-label="Lichtstärke"><button id="lamp1" aria-pressed="false">Schwach</button><button id="lamp2" aria-pressed="true">Normal</button><button id="lamp3" aria-pressed="false">Hell</button></span>
+<span class="lamps" role="group" aria-label="Lichtstärke"><button id="lamp1" aria-pressed="true">Normal</button><button id="lamp2" aria-pressed="false">Hell</button></span>
 <span class="chip">Schlüssel <b id="hudKeys">0</b></span>
 <span class="chip">Freunde <b id="hudFriends">0/0</b></span>
 <span class="chip">Sterne <b id="hudStars">0/0</b></span>

@@ -1106,11 +1106,11 @@ var Render3D = (function () {
       const ox = G.px - dy * 0.1, oz = G.py + dx * 0.1;
       lantern.position.set(ox, 0.5, oz); lantern.target.position.set(ox + dx * 3, 0.42, oz + dy * 3);
       lantern.angle = Math.min(1.2, L.half * 1.2 * Math.PI / 180); lantern.distance = L.r * 1.5;
-      lantern.intensity = (L.emergency ? 2.4 : 3.6 + L.r * 0.8) * I;
-      near.position.set(G.px - dx * 0.1, 0.75, G.py - dy * 0.1); near.intensity = (L.emergency ? 0.35 : 0.5 + L.r * 0.05) * I;
+      lantern.intensity = (3.6 + L.r * 0.8) * I;
+      near.position.set(G.px - dx * 0.1, 0.75, G.py - dy * 0.1); near.intensity = (0.5 + L.r * 0.05) * I;
       beam.visible = third; beam.position.set(lx, lh, lz); beam.rotation.y = -G.ang;
       const len = L.r * 0.62, rad = Math.tan(L.half * Math.PI / 180) * len;
-      beam.scale.set(len, rad * 0.7, rad); beam.material.uniforms.k.value = (L.emergency ? 0.05 : 0.1) * I;
+      beam.scale.set(len, rad * 0.7, rad); beam.material.uniforms.k.value = 0.1 * I;
 
       funki.g.position.set(G.funki.x, 0.72 + 0.04 * Math.sin(t * 5), G.funki.y); funki.g.rotation.y = -G.ang;
       funkiLight.position.copy(funki.g.position);

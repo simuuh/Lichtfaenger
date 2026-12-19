@@ -88,6 +88,25 @@ var LevelTools = (function () {
         '#.*..#.................#',
         '########################'
       ].join('\n')
+    },
+    {
+      id: 'blumenwiese',
+      title: 'Ausflug: Die Blumenwiese (einfach)',
+      level: 0, /* so leicht wie Level 1 */
+      text: [
+        'Name: Die Blumenwiese',
+        'Thema: schlossgarten',
+        '################',
+        '#S...........###',
+        '#......*.....#E#',
+        '#...##....1....#',
+        '#...##.........#',
+        '#........##....#',
+        '#.2......##..O.#',
+        '#..............#',
+        '#......3....*..#',
+        '################'
+      ].join('\n')
     }
   ];
 

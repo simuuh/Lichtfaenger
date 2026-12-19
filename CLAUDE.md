@@ -43,9 +43,9 @@ Start in Eingang. Ausgang in Turm. In Eingang: Schlüssel, ein Flüsterer.
 
 ## Spielregeln
 
-- Laterne: 3 Stufen (Reichweite, Winkel, Ölverbrauch). Ohne Öl bleibt ein schwaches Notlicht.
+- Laterne: Normal kostet nichts. Hell braucht Öl, reicht weiter und befreundet schneller. Ohne Öl geht sie auf Normal zurück.
 - Geister: Licht im Kegel mit freier Sicht füllt den Fortschritt, bei 100 % Freund mit Geschichte. Hüpfer nur am Boden anleuchtbar. Schüchterner zeigt zuerst nur Augen und verrät als Freund den Ausgang.
-- Verhalten (`state`): versteckt → neugierig → erschrocken (huscht ins nächste Versteck) → zutraulich → freund (läuft kurz mit). Charakter pro Typ in `TEMPER`, Schwierigkeit in `TRICKY` (Beispiele: Levelnummer, eigene Levels: mittel). Level 1 ohne Flucht, sonst höchstens zweimal.
+- Verhalten (`state`): versteckt → neugierig → erschrocken (huscht ins nächste Versteck) → zutraulich → freund (läuft kurz mit). Charakter pro Typ in `TEMPER`, Schwierigkeit in `TRICKY` (Beispiele: Levelnummer oder `level`, eigene Levels: mittel). Level 1 ohne Flucht, sonst höchstens zweimal.
 - Geister laufen nur über freien Boden (`flood`), so bleibt jeder erreichbar. Hinweise: Augen, Kichern, wackelnde Bücher, nach 25 Sekunden ohne Fortschritt hilft Funki.
 - Niemand bleibt stecken: Ist an einer Tür kein Schlüssel mehr erreichbar, erscheint ein Geheimstein, der sie beim Anleuchten öffnet.
 

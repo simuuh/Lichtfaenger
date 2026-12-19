@@ -564,7 +564,7 @@ var Render2D = (function () {
   let map = [], MW = 0, MH = 0;
   let px = 0, py = 0, ang = 0, dirX = 1, dirY = 0, planeX = 0, planeY = 0.66, camBack = 0;
   let keyCount = 0, items = [], ghosts = [], showExit = false, time = 0, walkPhase = 0, moving = false;
-  let funki = { x: 0, y: 0 }, lamp = null, lampR = 0, lampR2 = 0, cosHalf = 0, lampI = 1, lightLvl = 1, secret = null;
+  let funki = { x: 0, y: 0 }, lamp = null, lampR = 0, lampR2 = 0, cosHalf = 0, lampI = 1, lightLvl = 0, secret = null;
   let dust = [];
   const isSolid = G.isSolid;
 
@@ -831,7 +831,7 @@ var Render2D = (function () {
       list.push({
         x: px - dirY * 0.2 + dirX * 0.05, y: py + dirX * 0.2 + dirY * 0.05, spr: SPR.lamp, scale: 0.16,
         lift: 0.26 + (moving ? Math.abs(Math.sin(walkPhase)) * 0.015 : 0), emit: 1.2,
-        glow: [255, 205, 110], glowR: 3.4 * (0.8 + lightLvl * 0.25), glowI: 0.8 * lampI
+        glow: [255, 205, 110], glowR: 3.4 * (1.05 + lightLvl * 0.25), glowI: 0.8 * lampI
       });
     }
     drawSprites(cx, cy, list);
