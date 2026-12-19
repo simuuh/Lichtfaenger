@@ -1,0 +1,325 @@
+'use strict';
+
+/* Spiellogik ohne DOM und Canvas. Läuft auch in Node.
+   create(emit) liefert den Spielzustand G. Ereignisse: emit('say', {who, text}), 'sayEnd',
+   'sound' (pickup, door, boing, friend), 'exitKnown', 'win'. */
+var GameLogic = (function () {
+  function create(emit) {
+  const OIL_MAX = 100;
+  const LAMP = [
+    { r: 3.6, half: 24, use: 0.35, chg: 0.6 },
+    { r: 5.6, half: 32, use: 1.0, chg: 1.0 },
+    { r: 8.2, half: 42, use: 2.6, chg: 1.5 }
+  ];
+  const NAMES = { 1: ['Wisper', 'Flüsti', 'Raschel'], 2: ['Hopsi', 'Boing', 'Hüpfi'], 3: ['Mimo', 'Schüchti', 'Pünktli'] };
+  const STORY = {
+    1: ['Danke! Ich flüstere seit 100 Jahren, aber niemand hat zugehört.', 'Endlich Licht! Im Dunkeln habe ich ständig Selbstgespräche geführt.'],
+    2: ['Juhu! Ich hüpfe so gern, aber im Dunkeln stosse ich überall an.', 'Boing! Mit Licht sehe ich endlich, wo ich lande.'],
+    3: ['Ich habe mich versteckt, weil ich so schüchtern bin. Der Ausgang ist dort!', 'Du bist nett! Komm, ich zeige dir den Weg nach draussen.']
+  };
+
+  let map = [], MW = 0, MH = 0;
+  let px = 1.5, py = 1.5, ang = 0, dirX = 1, dirY = 0;
+  let third = true, camBack = 2;
+  let oil = OIL_MAX, lightLvl = 1, keyCount = 0, stars = 0, starTotal = 0;
+  let items = [], ghosts = [], friends = 0, showExit = false;
+  let exitPos = [0, 0];
+  let time = 0, walkPhase = 0, moving = false;
+  let funki = { x: 0, y: 0 };
+  let lastProgress = 0, hintIdx = 0;
+  let lamp = LAMP[1], lampR = 5.6, cosHalf = 0.85, lampI = 1;
+  let bubbleTimer = 0;
+  let pushCd = 0;
+  const said = {};
+  const keys = {};
+  const SPEEDS = [
+    { name: 'Langsam', move: 1.1, turn: 0.85 },
+    { name: 'Normal', move: 1.6, turn: 1.25 },
+    { name: 'Schnell', move: 2.4, turn: 2.0 }
+  ];
+  let speedIdx = 1, velF = 0, velS = 0, angVel = 0;
+
+  function isSolid(cx, cy) {
+    if (cx < 0 || cy < 0 || cx >= MW || cy >= MH) return true;
+    const c = map[cy][cx];
+    return c === '#' || c === 'B' || c === 'D' || c === 'E';
+  }
+  function isSolidR(x, y, r) {
+    return isSolid(Math.floor(x - r), Math.floor(y - r)) || isSolid(Math.floor(x + r), Math.floor(y - r)) ||
+      isSolid(Math.floor(x - r), Math.floor(y + r)) || isSolid(Math.floor(x + r), Math.floor(y + r));
+  }
+  function los(x0, y0, x1, y1) {
+    const d = Math.hypot(x1 - x0, y1 - y0), n = Math.ceil(d / 0.15);
+    for (let i = 1; i < n; i++) {
+      const t = i / n;
+      if (isSolid(Math.floor(x0 + (x1 - x0) * t), Math.floor(y0 + (y1 - y0) * t))) return false;
+    }
+    return true;
+  }
+
+  function setDir() { dirX = Math.cos(ang); dirY = Math.sin(ang); }
+
+  function say(who, text, ms) {
+    bubbleTimer = ms || 5200;
+    emit('say', { who: who, text: text });
+  }
+  function sayOnce(id, who, text, ms) {
+    if (said[id] && time - said[id] < 25) return;
+    said[id] = time;
+    say(who, text, ms);
+  }
+
+  /* ---------- Level laden ---------- */
+
+  function loadLevel(parsed) {
+    map = parsed.rows.map((r) => r.split(''));
+    MH = map.length; MW = map[0].length;
+    items = []; ghosts = []; starTotal = 0;
+    let sx = 1.5, sy = 1.5;
+    const names = { 1: 0, 2: 0, 3: 0 };
+    for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
+      const c = map[y][x];
+      if (c === 'S') { sx = x + 0.5; sy = y + 0.5; map[y][x] = '.'; }
+      else if (c === 'K' || c === 'O' || c === '*') {
+        items.push({ type: c, x: x + 0.5, y: y + 0.5, taken: false, seed: Math.random() * 6 });
+        if (c === '*') starTotal++;
+        map[y][x] = '.';
+      } else if (c === '1' || c === '2' || c === '3') {
+        const type = +c;
+        const g = {
+          type: type, x: x + 0.5, y: y + 0.5, vx: 0, vy: 0, prog: 0, friend: false, seed: Math.random() * 6,
+          hopH: 0, grounded: true, hidden: type === 3, name: NAMES[type][names[type] % 3],
+          story: STORY[type][names[type] % 2], rate: type === 1 ? 0.8 : type === 2 ? 1.4 : 0.7
+        };
+        names[type]++;
+        if (type === 1) {
+          const horiz = !isSolid(x - 1, y) && !isSolid(x + 1, y);
+          g.vx = horiz ? 0.7 : 0; g.vy = horiz ? 0 : 0.7;
+        }
+        ghosts.push(g);
+        map[y][x] = '.';
+      } else if (c === 'E') { exitPos = [x + 0.5, y + 0.5]; }
+    }
+    px = sx; py = sy;
+    const dirs = [[1, 0], [0, 1], [-1, 0], [0, -1]];
+    let best = 0, bestLen = -1;
+    dirs.forEach(function (d, i) {
+      let n = 0;
+      while (!isSolid(Math.floor(sx + d[0] * (n + 1)), Math.floor(sy + d[1] * (n + 1))) && n < 30) n++;
+      if (n > bestLen) { bestLen = n; best = i; }
+    });
+    ang = Math.atan2(dirs[best][1], dirs[best][0]);
+    setDir();
+    oil = OIL_MAX; lightLvl = 1; keyCount = 0; stars = 0; friends = 0; showExit = false;
+    time = 0; lastProgress = 0; hintIdx = 0; pushCd = 0; velF = 0; velS = 0; angVel = 0;
+    camBack = third ? 2 : 0;
+    funki.x = px - 0.4; funki.y = py;
+    for (const k in said) delete said[k];
+    bubbleTimer = 0;
+    updateLamp();
+  }
+
+  /* ---------- Laterne ---------- */
+
+  function updateLamp() {
+    if (oil <= 0) lamp = { r: 2.4, half: 36, use: 0, chg: 0.5, emergency: true };
+    else lamp = LAMP[lightLvl];
+    const dip = Math.pow(Math.max(0, Math.sin(time * 1.3) * Math.sin(time * 3.1 + 1)), 6) * 0.14;
+    const fl = lamp.emergency ? 0.6 : 1 + 0.035 * Math.sin(time * 9) + 0.025 * Math.sin(time * 23.3) + 0.02 * Math.sin(time * 4.1 + 2) - dip;
+    lampI = fl;
+    lampR = lamp.r;
+    cosHalf = Math.cos(lamp.half * Math.PI / 180);
+  }
+
+  /* ---------- Spielablauf ---------- */
+
+  function blockedByGhost(x, y) {
+    for (const g of ghosts) {
+      if (g.friend || g.type === 3) continue;
+      const nd = Math.hypot(x - g.x, y - g.y);
+      if (nd < 0.5 && nd < Math.hypot(px - g.x, py - g.y)) return true;
+    }
+    return false;
+  }
+
+  function tryMove(nx, ny) {
+    const r = 0.22;
+    if (!isSolidR(nx, py, r) && !blockedByGhost(nx, py)) px = nx;
+    if (!isSolidR(px, ny, r) && !blockedByGhost(px, ny)) py = ny;
+  }
+
+  function progress() { lastProgress = time; }
+
+  function befriend(g) {
+    g.friend = true; g.prog = 1; g.hidden = false;
+    friends++;
+    progress();
+    emit('sound', 'friend');
+    say(g.name, g.story, 7000);
+    if (g.type === 3) { showExit = true; emit('exitKnown'); }
+    if (g.type === 2) g.hopAmp = 0.12;
+    oil = Math.min(OIL_MAX, oil + 8);
+  }
+
+  function update(dt) {
+    time += dt;
+    const sp = SPEEDS[speedIdx];
+    const turn = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+    angVel += (turn * sp.turn - angVel) * Math.min(1, dt * 9);
+    ang += angVel * dt;
+    setDir();
+    let fwd = (keys.up ? 1 : 0) - (keys.down ? 0.7 : 0);
+    let str = ((keys.sr ? 1 : 0) - (keys.sl ? 1 : 0)) * 0.8;
+    const tl = Math.hypot(fwd, str);
+    if (tl > 1) { fwd /= tl; str /= tl; }
+    velF += (fwd * sp.move - velF) * Math.min(1, dt * 8);
+    velS += (str * sp.move - velS) * Math.min(1, dt * 8);
+    const speedNow = Math.hypot(velF, velS);
+    moving = speedNow > 0.12;
+    if (moving) {
+      tryMove(px + (dirX * velF - dirY * velS) * dt, py + (dirY * velF + dirX * velS) * dt);
+      walkPhase += dt * speedNow * 3.6;
+    }
+
+    if (oil > 0) {
+      oil = Math.max(0, oil - lamp.use * dt);
+      if (oil <= 0) sayOnce('oil0', 'Funki', 'Das Öl ist leer! Such eine Öl-Flasche, dann leuchtet die Laterne wieder richtig.', 6000);
+    }
+    updateLamp();
+    if (oil > 0 && oil < 20) sayOnce('oillow', 'Funki', 'Das Öl wird knapp. Leuchte schwächer (Taste 1) oder such Öl.', 5000);
+
+    let target = third ? 2.0 : 0;
+    if (third) {
+      let t = 0.1;
+      for (; t <= 2.0; t += 0.05) { if (isSolidR(px - dirX * t, py - dirY * t, 0.14)) break; }
+      target = Math.max(0, t - 0.1);
+    }
+    camBack += (target - camBack) * Math.min(1, dt * 10);
+
+    const tx = px - (-dirY) * 0.55 + dirX * 0.1, ty = py - dirX * 0.55 + dirY * 0.1;
+    funki.x += (tx - funki.x) * Math.min(1, dt * 4);
+    funki.y += (ty - funki.y) * Math.min(1, dt * 4);
+
+    if (pushCd > 0) pushCd -= dt;
+
+    for (const g of ghosts) {
+      const dx = g.x - px, dy = g.y - py, d = Math.hypot(dx, dy);
+      if (g.friend) {
+        g.hopH = (g.type === 2 ? 0.14 * Math.abs(Math.sin(time * 4 + g.seed)) : 0.05 + 0.04 * Math.sin(time * 3 + g.seed));
+        continue;
+      }
+      if (g.type === 1 && d > 0.9) {
+        const nx = g.x + g.vx * dt, ny = g.y + g.vy * dt;
+        const ax = g.x + Math.sign(g.vx) * 0.35 + g.vx * dt, ay = g.y + Math.sign(g.vy) * 0.35 + g.vy * dt;
+        if (isSolid(Math.floor(ax), Math.floor(ay))) { g.vx = -g.vx; g.vy = -g.vy; }
+        else { g.x = nx; g.y = ny; }
+      }
+      if (g.type === 2) {
+        const ph = (time + g.seed) % 1.8;
+        g.grounded = ph < 0.7;
+        g.hopH = g.grounded ? 0 : Math.sin(Math.PI * (ph - 0.7) / 1.1) * 0.42;
+        if (d < 0.8 && pushCd <= 0) {
+          const nxp = px - dx / (d || 1) * 0.9, nyp = py - dy / (d || 1) * 0.9;
+          if (!isSolidR(nxp, nyp, 0.22)) { px = nxp; py = nyp; }
+          pushCd = 1.4;
+          emit('sound', 'boing');
+          sayOnce('hop', 'Funki', 'Hopsi schubst dich! Leuchte ihn an, wenn er gerade gelandet ist.', 5500);
+        }
+      }
+      let lit = false;
+      if (d < Math.min(lampR * 0.9, 7) && d > 0.05) {
+        const c = (dx * dirX + dy * dirY) / d;
+        if (c > cosHalf && los(px, py, g.x, g.y)) lit = true;
+      }
+      if (g.type === 2 && !g.grounded) lit = false;
+      if (lit) {
+        const prox = 1.25 - 0.6 * (d / lampR);
+        g.prog += dt * lamp.chg * prox * g.rate;
+        if (g.hidden && g.prog > 0.05) g.hidden = false;
+        if (g.type === 1) sayOnce('lit1', 'Funki', 'Gut! Halte das Licht auf ihn, bis er bunt wird.', 4500);
+      } else g.prog = Math.max(0, g.prog - 0.3 * dt);
+      if (g.prog >= 1) befriend(g);
+    }
+
+    for (const it of items) {
+      if (it.taken) continue;
+      if (Math.hypot(it.x - px, it.y - py) < 0.55) {
+        it.taken = true; progress(); emit('sound', 'pickup');
+        if (it.type === 'K') { keyCount++; say('Funki', 'Ein Schlüssel! Damit kannst du eine Tür öffnen.', 4000); }
+        else if (it.type === 'O') { oil = Math.min(OIL_MAX, oil + 35); say('Funki', 'Öl aufgefüllt!', 2500); }
+        else { stars++; say('Funki', 'Ein Stern! ' + stars + ' von ' + starTotal + '.', 2500); }
+      }
+    }
+
+    const cxm = Math.floor(px), cym = Math.floor(py);
+    for (let yy = cym - 1; yy <= cym + 1; yy++) for (let xx = cxm - 1; xx <= cxm + 1; xx++) {
+      if (xx < 0 || yy < 0 || xx >= MW || yy >= MH) continue;
+      const c = map[yy][xx];
+      if (c !== 'D' && c !== 'E') continue;
+      const dd = Math.hypot(xx + 0.5 - px, yy + 0.5 - py);
+      if (c === 'D' && dd < 1.05) {
+        if (keyCount > 0) {
+          keyCount--; map[yy][xx] = '.'; progress(); emit('sound', 'door');
+          say('Funki', 'Die Tür ist offen!', 3000);
+        } else sayOnce('nokey', 'Funki', 'Die Tür ist zu. Du brauchst einen Schlüssel. Such etwas Goldenes, das leuchtet.', 5000);
+      } else if (c === 'E' && dd < 1.05) { emit('win'); return; }
+    }
+
+    if (time - lastProgress > 40) {
+      const hints = [
+        'Tipp: Mit Taste 3 leuchtet die Laterne heller, kostet aber mehr Öl.',
+        'Tipp: Geister werden bunt, wenn du sie lange genug anleuchtest.',
+        'Tipp: Mit V wechselst du zwischen Schulterblick und Ego-Sicht.',
+        'Tipp: Goldene Schlüssel öffnen die leuchtenden Türen.'
+      ];
+      say('Funki', hints[hintIdx++ % hints.length], 6000);
+      lastProgress = time;
+    }
+
+    if (bubbleTimer > 0) { bubbleTimer -= dt * 1000; if (bubbleTimer <= 0) emit('sayEnd'); }
+  }
+
+  /* ---------- Schnittstelle ---------- */
+
+  return {
+    get map() { return map; },
+    get MW() { return MW; },
+    get MH() { return MH; },
+    get dirX() { return dirX; },
+    get dirY() { return dirY; },
+    get oil() { return oil; },
+    get keyCount() { return keyCount; },
+    get stars() { return stars; },
+    get starTotal() { return starTotal; },
+    get items() { return items; },
+    get ghosts() { return ghosts; },
+    get friends() { return friends; },
+    get showExit() { return showExit; },
+    get exitPos() { return exitPos; },
+    get time() { return time; },
+    get walkPhase() { return walkPhase; },
+    get moving() { return moving; },
+    get funki() { return funki; },
+    get lamp() { return lamp; },
+    get cosHalf() { return cosHalf; },
+    get lampI() { return lampI; },
+    get camBack() { return camBack; },
+    get px() { return px; }, set px(v) { px = v; },
+    get py() { return py; }, set py(v) { py = v; },
+    get ang() { return ang; }, set ang(v) { ang = v; },
+    get third() { return third; }, set third(v) { third = v; },
+    get lightLvl() { return lightLvl; }, set lightLvl(v) { lightLvl = v; },
+    get speedName() { return SPEEDS[speedIdx].name; },
+    OIL_MAX: OIL_MAX, keys: keys,
+    load: loadLevel, update: update, say: say, isSolid: isSolid,
+    refresh: function () { setDir(); updateLamp(); },
+    releaseKeys: function () { for (const k in keys) keys[k] = false; },
+    setLight: function (i) { lightLvl = i; progress(); },
+    cycleSpeed: function () { speedIdx = (speedIdx + 1) % SPEEDS.length; }
+  };
+  }
+
+  return { create: create };
+})();
+
+if (typeof module !== 'undefined') module.exports = GameLogic;

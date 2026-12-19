@@ -6,10 +6,12 @@ Gewaltfreies Doom-artiges Browserspiel für Kinder ab 8. Hauptfigur Laternenkind
 
 | Datei | Inhalt |
 |---|---|
-| `index.html` | Seite mit Menü, Editor, Spiel. Lädt `levels.js`, `sentences.js`, `game.js`. |
+| `index.html` | Seite mit Menü, Editor, Spiel. Lädt `levels.js`, `sentences.js`, `logic.js`, `render2d.js`, `game.js`. |
 | `levels.js` | `LevelTools`: `parse(text)`, `EXAMPLES` (3 Levels), `TEMPLATE`, `THEMES`. Zeichen-Format, Validierung, Lösbarkeits-Solver. |
 | `sentences.js` | `SentenceLang`: `compile`, `describe` (Promise), `EXAMPLES`, `TEMPLATE`, `llm` (Hook, derzeit `null`). Übersetzt deutsche Sätze in das Zeichen-Format. |
-| `game.js` | Raycaster, Sprites, Texturen, Gameplay, Editor-UI, Tests-API `window.__lf`. |
+| `logic.js` | `GameLogic.create(emit)`: Spielzustand und Ablauf ohne DOM und Canvas, läuft in Node. Meldet Text, Ton und Sieg als Ereignisse. |
+| `render2d.js` | `Render2D.create(canvas, G)`: Raycaster, Texturen, Sprites, Staub. Liest nur den Zustand `G`. Jeder Renderer liefert `load`, `tick`, `render`. |
+| `game.js` | Oberfläche: Menü, Editor, Eingabe, Ton, HUD, Tests-API `window.__lf`. |
 
 Tests: `node --test tests/test_levels.js tests/test_sentences.js tests/test_browser.js`. Der Browsertest spielt headless in Chrome oder Edge: alle Beispiele starten, dann Menü → Editor → Testen → Gewinnen. Anderer Browser: Umgebungsvariable `BROWSER` setzen.
 
@@ -46,7 +48,7 @@ Der Compiler baut daraus das Zeichen-Format und läuft durch `LevelTools.parse`.
 Der Raycaster hat Grenzen (gleich hohe Wände, keine echten Schatten, keine Spiegelungen). Ziel ist ein stilisierter 3D-Look (Toon-Shading, wenige Polygone) mit Three.js. Three.js wird lokal mitgeliefert (kein CDN zur Laufzeit).
 
 Vorgehen:
-1. Spiellogik von Rendering trennen (`game.js` aufteilen: `logic.js` ohne DOM und Canvas, `render2d.js` = bisheriger Raycaster, `render3d.js` neu). Level-Format, Satz-Sprache, Solver und Editor bleiben unverändert.
+1. ~~Spiellogik von Rendering trennen~~ erledigt: `logic.js`, `render2d.js`, `game.js`. `render3d.js` folgt.
 2. `render3d.js`: Level-Builder (ASCII-Raster → Wände, Boden, Decke, Türen, Regale), Laterne als PointLight mit Schatten plus Lichtkegel und Staub, Funki als kleines Licht, Geister als durchscheinende Körper (Lathe-Geometrie), die beim Anleuchten ihre Farbe annehmen und den Raum einfärben.
 3. Keller (Fackeln, Steinbögen), danach Bibliothek, dann Spiegelsaal mit echten Spiegelungen (CubeCamera oder Reflector) und Kronleuchtern.
 4. Qualitätsstufen: Hoch (Schatten, Bloom), Mittel (nur Laternenschatten), Niedrig (Raycaster als Fallback für schwache Geräte).
@@ -87,7 +89,7 @@ Ziel: Kinder gestalten eigene Geister und setzen sie in ihre Levels.
 ```
 
 **Technik:**
-- `ghostSprite(type, k, blink)` in `game.js` auf Parameter umbauen: `ghostSprite(spec, k, blink)`. Die drei Standard-Geister werden zu vordefinierten Specs (Typ 1, 2, 3 bleiben abwärtskompatibel).
+- `ghostSprite(type, k, blink)` in `render2d.js` auf Parameter umbauen: `ghostSprite(spec, k, blink)`. Die drei Standard-Geister werden zu vordefinierten Specs (Typ 1, 2, 3 bleiben abwärtskompatibel).
 - `GHOST_COL` und die Geschichten pro Typ kommen aus der Spec.
 - Level-Format: neue Zeichen `a`–`z` oder Satz «Nebelchen in Turm» referenzieren eigene Geister per Name. Im Zeichen-Format als Kleinbuchstaben a bis z, im Editor mit Legende. Beim Teilen eines Levels werden die benutzten Geister-Specs als Kopfzeile `Geist a: {json}` mitgespeichert.
 - Satz-Sprache: «Geist Nebelchen in Turm.» und im Hilfetext aufführen.
