@@ -8,7 +8,7 @@ Gebaut. Hier stehen die Grundsätze, damit spätere Änderungen dazu passen. Zie
 2. **Bilder vor Text.** Jedes Level zeigt ein Bild aus dem echten Level. Text nur als kurzer Name.
 3. **Fortschritt sichtbar, ohne Druck.** Gezeigt wird, was gefunden ist und was noch wartet. Keine Punkte, keine Zeiten.
 4. **Alles bleibt offen.** Kein Level ist gesperrt. Das nächste ist nur hervorgehoben.
-5. **Grosse Ziele** mit Abstand. Alles geht auch mit Tasten, Esc führt zurück.
+5. **Grosse Ziele** mit Abstand. Alles geht auch mit Tasten, Esc führt zurück. Mitten im Level hält Esc zuerst an und fragt.
 6. **Einstellungen vor dem Start** erreichbar, höchstens eine Ebene tief.
 
 ## Wem was gehört

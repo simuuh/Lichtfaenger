@@ -53,6 +53,9 @@ button:hover{border-color:var(--gold)}button:focus-visible,textarea:focus-visibl
 #menu .lvl .sign{display:inline-block;width:1.4em}
 #menu .lvl.next{border-color:var(--gold)}#menu .lvl.next .state{color:var(--gold)}
 #menu .lvl[data-state="alles"] .state{color:#ffe27a}#menu .lvl[data-state="geschafft"] .state{color:var(--ok)}
+#menu #feastBtn{display:flex;align-items:center;gap:14px;width:100%;margin:-4px 0 20px;padding:10px 14px;text-align:left;border:2px solid var(--gold);border-radius:12px;background:var(--panel)}
+#menu #feastBtn[hidden]{display:none}
+#menu #feastBtn img{border-radius:6px;object-fit:cover}
 #menu .doors{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
 #menu .doors button{font-size:18px;padding:14px 16px}
 @media (max-width:640px){#menu .stageBox{grid-template-columns:minmax(0,1fr)}}
@@ -78,6 +81,8 @@ main:has(#menu:not([hidden])){padding-top:10px}main:has(#menu:not([hidden]))>hea
 </div>
 <h2>Dein Weg durchs Schloss</h2>
 <ul id="path"></ul>
+<p id="feastHint" style="margin:-6px 0 20px;color:var(--muted)"></p>
+<button id="feastBtn" hidden><img src="bilder/spiegelsaal.jpg" alt="" width="96" height="54"><span><b>Das Schlossfest</b><br>Feiere mit allen Geistern, die du kennst</span></button>
 <div class="doors">
 <button id="toCollection">Deine Sammlung</button>
 <button id="toMine">Eigene Levels</button>
@@ -158,7 +163,7 @@ body.touch #help .steps .forTouch{display:block}
 <li><kbd>1</kbd> <kbd>2</kbd>: Laterne normal oder hell (hell braucht Öl), <kbd>L</kbd>: Laternenfarbe wechseln</li>
 <li><kbd>H</kbd>: mit dem Geist vor dir reden, <kbd>R</kbd>: letzten Text nochmals zeigen</li>
 <li><kbd>V</kbd>: Schulterblick oder Ego-Sicht, <kbd>T</kbd>: Tempo, <kbd>M</kbd>: Musik und Ton, <kbd>G</kbd>: Grafik</li>
-<li><kbd>F</kbd>: Vollbild, <kbd>Esc</kbd>: Menü</li>
+<li><kbd>F</kbd>: Vollbild, <kbd>Esc</kbd>: Pause</li>
 <li>Maus: Klick ins Bild, dann drehst du dich mit der Maus. Mit Esc gibst du sie wieder frei.</li>
 </ul></details>
 <details class="forTouch"><summary>Alles mit dem Finger</summary>
@@ -172,6 +177,9 @@ body.touch #help .steps .forTouch{display:block}
 <li>Scheue Geister verstecken sich. Achte auf Augen, Kichern und wackelnde Regale.</li>
 <li>Manche Wände schimmern an den Kanten. Lauf dagegen, dahinter ist ein Geheimraum mit einer Schatztruhe. Jede Truhe im Schloss hat eine neue Farbe für deine Laterne.</li>
 <li>Sammle Fundstücke: Magiekristalle hebst du auf, Leuchtblumen blühen im Licht auf, Leuchtfalter fliegen zu deiner Laterne. Hast du alle von einer Sorte, bekommst du etwas für den Kopf.</li>
+<li>Drehspiegel drehst du, indem du dagegenläufst oder sie antippst. Der goldene Pfeil zeigt, wohin der Strahl geht. Klangkristalle leuchtest du vom kleinsten zum grössten an.</li>
+<li>Hörst du mitten im Level auf, geht es beim nächsten Mal dort weiter. Das gilt für die Levels im Schloss.</li>
+<li>Tiere kannst du antippen.</li>
 <li>Fehlt am Ausgang noch etwas, fragt das Spiel, ob du schon gehen willst. Es gibt kein Game Over.</li>
 </ul></details>
 </section>
@@ -278,6 +286,7 @@ body.touch #help .steps .forTouch{display:block}
 <h2>Zeichen</h2>
 <ul id="legend" class="leg"></ul>
 <p style="margin:10px 0 0;color:var(--muted)">Zeilen mit <code>Name:</code> und <code>Thema:</code> (keller, bibliothek, spiegelsaal, schlossgarten, küche, kristallhöhle) sind optional. Der Rand sollte aus <code>#</code> bestehen. Eine Geheimwand <code>%</code> braucht auf beiden Seiten Boden.</p>
+<p style="margin:10px 0 0;color:var(--muted)">Lichträtsel: Ein Lichttor <code>X</code> geht auf, wenn das Rätsel gelöst ist. Entweder drei Klangkristalle <code>4</code> <code>5</code> <code>6</code>, oder eine Mondlampe <code>Q</code>, deren Strahl über Drehspiegel <code>R</code> den Lichtkristall <code>Z</code> trifft. Spiegel müssen in gerader Linie stehen.</p>
 </div>
 <div class="panel">
 <h2>Gespeicherte Levels</h2>
@@ -317,8 +326,8 @@ body.touch #help .steps .forTouch{display:block}
 #game #compassArrow{display:block;font-size:26px;line-height:42px;color:var(--gold)}
 #game #loading{position:absolute;inset:0;z-index:1;background:#0e0e1c;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:var(--gold);font-size:22px;text-align:center}
 #game #loading span{font-size:56px;line-height:1}
-#game #win,#game #ask{position:absolute;inset:0;z-index:2;background:rgba(10,10,22,.86);border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:16px}
-#game #win h2,#game #ask h2{font-size:30px;color:var(--gold);margin:0}
+#game #win,#game #ask,#game #pause{position:absolute;inset:0;z-index:2;background:rgba(10,10,22,.86);border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:16px}
+#game #win h2,#game #ask h2,#game #pause h2{font-size:30px;color:var(--gold);margin:0}
 #game .pad{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;touch-action:none}
 #game .pad button{min-width:48px;min-height:44px;font-size:18px;touch-action:none}
 #game .gap{flex:1 1 20px}
@@ -371,6 +380,15 @@ body:has(#game.full){overflow:hidden}
 <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center">
 <button id="askStay" style="background:var(--gold);color:#241a00;border-color:var(--gold);font-weight:600">Weiter suchen</button>
 <button id="askLeave">Level beenden</button>
+</div>
+</div>
+<div id="pause" role="dialog" aria-labelledby="pauseTitle" aria-describedby="pauseText" hidden>
+<h2 id="pauseTitle">Kurze Pause</h2>
+<p id="pauseText" style="margin:0"></p>
+<div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center">
+<button id="pauseGo" style="background:var(--gold);color:#241a00;border-color:var(--gold);font-weight:600">Weiterspielen</button>
+<button id="pauseAgain">Level von vorn</button>
+<button id="pauseMenu">Menü</button>
 </div>
 </div>
 <div id="win" hidden>

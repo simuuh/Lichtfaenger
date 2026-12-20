@@ -22,6 +22,7 @@ Statische Seite ohne Build und Framework. `index.html` muss per Doppelklick lauf
 | `lobby.js` | `Lobby.create(app)`: Startseite, Umkleide, Einstellungen, Spielstände. Speichert nichts selbst. |
 | `game.js` | Oberfläche: Speicher (`store`), Editor, Eingabe, Ton, HUD, Grafikstufen, Test-API `window.__lf`. |
 | `bilder/`, `tools/` | Level-Bilder für die Lobby und das Skript, das sie aufnimmt. |
+| `tools/review/` | Messskripte für den Agenten `spiel-review`: Bot, Leistung, Abläufe mit Bildern. Nur auf der Grafikkarte. Berichte: `docs/review-*.md`. |
 | `icons/` | Icon für Tab und Startbildschirm. Quelle ist `icon.svg`, die PNGs macht `node tools/icons.js`. |
 | `vendor/` | Three.js 0.187.0 als globale Variable `THREE`. Neubau: `vendor/README.md`. |
 
@@ -29,7 +30,7 @@ Statische Seite ohne Build und Framework. `index.html` muss per Doppelklick lauf
 
 - Spielregeln gehören in `logic.js`. Renderer lesen den Zustand `G` nur und liefern `load`, `tick`, `render` und `project` (Kartenpunkt → Stelle im Bild, für das Antippen).
 - Lobby: Die Figur ist ein zweites, stilles Spiel, live in 3D. Lobby und Spiel teilen sich einen 3D-Renderer (`actor`, `drawLobby`), bei «Niedrig» oder ohne WebGL zeichnet `Render2D`. Die Level-Bilder in `bilder/` sind fertige Aufnahmen: nach neuen Levels oder Grafikänderungen `node tools/bilder.js` (`photo` in `EXAMPLES` ist der Kamerastandort).
-- Speicher: Drei Spielstände (`lf_player`). `lf_friends`, `lf_tints`, `lf_finds`, `lf_progress` gehören dem Spielstand, ab dem zweiten mit `_2` und `_3`, und laufen nur über `store`. `lf_levels`, `lf_sound`, `lf_quality`, `lf_speed`, `lf_cam` gelten für das ganze Gerät.
+- Speicher: Drei Spielstände (`lf_player`). `lf_friends`, `lf_tints`, `lf_finds`, `lf_progress`, `lf_stand` gehören dem Spielstand, ab dem zweiten mit `_2` und `_3`, und laufen nur über `store`. `lf_levels`, `lf_sound`, `lf_quality`, `lf_speed`, `lf_cam` gelten für das ganze Gerät.
 - Spiegelsaal: echte Spiegel (`Reflector`) nur auf «Hoch», höchstens zwei zugleich, sonst `M.mirror` mit einem Rundbild des Saals.
 - Grafikstufen (Taste G, `lf_quality`): Hoch (Bloom, feine Schatten), Mittel, Niedrig (2D). Ohne WebGL oder bei einem Fehler in 3D automatisch 2D (`drop3d`). Ruckelt es, schaltet das Spiel herunter, ausser die Stufe wurde selbst gewählt.
 - 3D: Die Anzahl Lichter bleibt fest, sonst übersetzt die Grafikkarte alle Shader neu. Wandlichter rechnen ihre Schatten nur bei Änderungen neu (`shadow.needsUpdate`).
@@ -38,7 +39,7 @@ Statische Seite ohne Build und Framework. `index.html` muss per Doppelklick lauf
 
 ## Level-Format
 
-`#` Wand, `B` Bücherregal (Wand), `.` Boden, `S` Start, `E` Ausgang, `K` Schlüssel, `D` Tür, `O` Öl, `*` Stern, `T` Truhe, `M` Magiekristall, `L` Leuchtblume, `F` Leuchtfalter, `1` Flüsterer, `2` Hüpfer, `3` Schüchterner, `%` Geheimwand. Optional `Name:` und `Thema:` (keller, bibliothek, spiegelsaal, schlossgarten, küche, kristallhöhle, intern `kueche` und `kristallhoehle`). In der Küche sieht `B` wie ein Vorratsregal aus. Höchstens 40x40 Felder. Jede Tür verbraucht einen Schlüssel, der Solver prüft, ob der Ausgang erreichbar ist.
+`#` Wand, `B` Bücherregal (Wand), `.` Boden, `S` Start, `E` Ausgang, `K` Schlüssel, `D` Tür, `O` Öl, `*` Stern, `T` Truhe, `M` Magiekristall, `L` Leuchtblume, `F` Leuchtfalter, `1` Flüsterer, `2` Hüpfer, `3` Schüchterner, `%` Geheimwand. Lichträtsel: `X` Lichttor, `4` `5` `6` Klangkristalle (klein, mittel, gross), `Q` Mondlampe, `R` Drehspiegel, `Z` Lichtkristall. Optional `Name:` und `Thema:` (keller, bibliothek, spiegelsaal, schlossgarten, küche, kristallhöhle, intern `kueche` und `kristallhoehle`). In der Küche sieht `B` wie ein Vorratsregal aus. Höchstens 40x40 Felder. Jede Tür verbraucht einen Schlüssel, der Solver prüft, ob der Ausgang erreichbar ist.
 
 Satz-Sprache, wird ins Zeichen-Format übersetzt:
 
@@ -60,6 +61,10 @@ Verbindungen: `Gang` (offen), `Tür` (Schlüssel), `Geheimgang` (Geheimwand).
 - Geister laufen nur über freien Boden (`flood`), so bleibt jeder erreichbar. Hinweise: Augen, Kichern, wackelnde Bücher, nach 25 Sekunden ohne Fortschritt hilft Funki.
 - Geheimwand (`%`, `G.slabs`): sieht aus wie Wand oder Regal daneben, Kanten schimmern. Dagegenlaufen öffnet sie. Der Solver zählt sie als Durchgang und warnt, wenn der Ausgang nur so erreichbar ist.
 - Ausgang: Fehlen noch Geister, Sterne, Truhen oder Fundstücke, hält das Spiel an und fragt (`leave`, sonst `win`). Wer bleibt, wird erst nach dem Weggehen wieder gefragt. Geheimwände verrät die Frage nicht.
+- Lichträtsel (`G.light`): Ein Lichttor geht auf, wenn Klangkristalle vom kleinsten zum grössten angeleuchtet sind oder der Strahl der Mondlampe über Drehspiegel den Lichtkristall trifft. Spiegel dreht man durch Dagegenlaufen oder Antippen. `lightPlan` in `levels.js` prüft die Lösung. Nach 30 Sekunden gibt Funki einen Tipp, nach 60 hilft er selbst.
+- Pause (Esc) hält an und fragt. Wer ein Beispiel verlässt, macht später genau dort weiter (`G.save`, `G.restore`, `lf_stand`). «Nochmal» und «Level von vorn» löschen den Stand.
+- Fortschritt merkt sich jeden Fund einzeln (`G.got`, `got` in `lf_progress`). Die Karte sagt, was noch fehlt, und der Ausgang fragt nur danach.
+- Schlossfest (`LevelTools.FEAST`, `G.startFeast`, `G.feast`): Finale, wenn alle Beispiele geschafft sind. Nur bekannte Geister feiern, Funki zündet in der Mitte den Leuchter an. Gesehen steht in `lf_progress.fest`.
 - Niemand bleibt stecken: Ist an einer Tür kein Schlüssel mehr erreichbar, erscheint ein Geheimstein, der sie beim Anleuchten öffnet.
 
 - Texte: `say` merkt sich den Text, Knopf «Nochmal» und Taste R holen ihn zurück. `note` ist für kurze Meldungen ohne Merken. Erzählt ein Geist, unterbrechen ihn Tipps nicht.
@@ -71,7 +76,7 @@ Verbindungen: `Gang` (offen), `Tür` (Schlüssel), `Geheimgang` (Geheimwand).
 - Fundstücke (`GameLogic.FINDS`, `lf_finds`): Kristalle hebt man auf, Blumen blühen im Licht auf, Falter fliegen zum Licht. Jedes Beispiel hat von jeder Sorte genau eines, eigene Levels zählen nicht für die Sammlung. Eine volle Sorte gibt Kopfschmuck (`GameLogic.HATS`, `G.hat`), nur fürs Aussehen. Verdienter Kopfschmuck bleibt (`hats` in `lf_finds`), auch wenn neue Fundstücke dazukommen.
 - Neues Beispiel: immer hinten an `EXAMPLES` anhängen, mit `photo` und Bild, dazu je ein Kristall, eine Blume und ein Falter in `FINDS` und eine Farbe in `TINTS`, gleiche Reihenfolge.
 - Neuer Freund: `g.joy` läuft von 0 bis 1, solange feiert er an Ort und Stelle (Drehung, Lichtring, Sterne). Danach läuft er mit.
-- Tiere haben keinen Einfluss auf das Spiel: Niemand stösst an sie.
+- Tiere haben keinen Einfluss auf das Spiel: Niemand stösst an sie. Tippt man sie an, geben sie einen Laut und laufen weg oder bleiben (`Critters.poke`).
 - Funki (`G.funki.mood`): jagt Schmetterlinge, erschrickt vor Tieren, sitzt bei Stillstand auf dem Kopf (Ego-Sicht: auf der Laterne) und schläft ein. Seine Suchhilfe geht immer vor.
 
 ## Konventionen
@@ -89,6 +94,7 @@ Nach jeder Änderung: `node --check` für geänderte JS-Dateien und `node --test
 - `test_levels.js`, `test_sentences.js`, `test_logic.js`: reine Logik in Node.
 - `test_music.js`: Takte gehen auf, Töne passen zur Tonlage.
 - `test_ghosts.js`: Verhalten der Geister. Ein Bot befreundet in jedem Beispiel auf jeder Stufe alle.
+- `test_light.js`: Lichträtsel, Schubs, Spielstand mitten im Level, Schlossfest.
 - `test_critters.js`: Tiere bleiben auf freiem Boden, drinnen andere als draussen.
 - `test_progress.js`, `test_lobby.js`: Fortschritt, Seiten der Lobby, getrennte Spielstände.
 - `test_browser.js`: Menü → Editor → Testen → Gewinnen, ohne WebGL in 2D.

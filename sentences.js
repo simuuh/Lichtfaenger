@@ -118,7 +118,7 @@ var SentenceLang = (function () {
   }
 
   function friendly(msg, mode) {
-    var m = msg.replace(/ \((?:S|E|K|D|O|T|M|L|F|\*|1|2|3|%)\)/g, '');
+    var m = msg.replace(/ \((?:S|E|K|D|O|T|M|L|F|\*|1|2|3|%|Q|R|Z|X)\)/g, '');
     if (/^Der Ausgang .*eingemauert/.test(m)) m = 'Der Ausgang ist nicht erreichbar. Verbinde die Räume mit einem Gang oder einer Tür, zum Beispiel: Gang von Eingang nach Turm.';
     if (/^Es fehlt ein Start/.test(m)) m += ' Schreib zum Beispiel: Start in Eingang.';
     if (/^Es fehlt ein Ausgang/.test(m)) m += ' Schreib zum Beispiel: Ausgang in Turm.';

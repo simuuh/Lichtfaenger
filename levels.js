@@ -5,7 +5,9 @@ var LevelTools = (function () {
   /* So stehen die Themen in Texten für Kinder. Umlaute sind beim Schreiben erlaubt. */
   var THEME_LIST = 'keller, bibliothek, spiegelsaal, schlossgarten, küche, kristallhöhle';
   var DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-  var ALLOWED = '#.SEKDO*123B%TMLF';
+  var ALLOWED = '#.SEKDO*123B%TMLFQRZ456X';
+  /* Stehen fest auf ihrem Feld: Mondlampe, Drehspiegel, Lichtkristall, Klangkristalle (klein, mittel, gross) */
+  var POSTS = 'QRZ456';
   var ITEM_NAMES = {
     K: 'Schlüssel (K)', O: 'Öl (O)', '*': 'Stern (*)', T: 'Truhe (T)',
     M: 'Magiekristall (M)', L: 'Leuchtblume (L)', F: 'Leuchtfalter (F)',
@@ -22,11 +24,11 @@ var LevelTools = (function () {
         'Name: Der Keller',
         'Thema: keller',
         '####################',
-        '#S...#....M#......F#',
+        '#....#....M#......F#',
         '#....#.....#...2...#',
         '#.......1..D.......#',
-        '#....#..#..#...#...#',
-        '#.K..#..O..#...*..E#',
+        '#.S..#..#..#...#...#',
+        '#..K.#..O..#...*..E#',
         '#..#.#.....#...#...#',
         '#L...#.....#...3...#',
         '########%###########',
@@ -42,9 +44,9 @@ var LevelTools = (function () {
         'Name: Die Bibliothek',
         'Thema: bibliothek',
         '######################',
-        '#S...#....*%.T*####E##',
+        '#....#....*%.T*####E##',
         '#....#.BBB.########D##',
-        '#....#.....#........F#',
+        '#S...#.....#........F#',
         '#.K..#.BBB.#....1....#',
         '#..........#.........#',
         '#....#.BBB.#M.BBBB...#',
@@ -64,15 +66,15 @@ var LevelTools = (function () {
         'Name: Der Spiegelsaal',
         'Thema: spiegelsaal',
         '##########################',
-        '#S....#..........M#.....E#',
-        '#.....#..#.....#..#......#',
-        '#..K..D.....2......D.....#',
+        '#.....#.Z....R...M#.....E#',
+        '#..S..#..#.....#..#......#',
+        '#...K.D.....2.....X......#',
         '#.....#..#.....#..#......#',
         '#######...........########',
         '#.*...#..#.....#..#......#',
         '#...........1......#..*..#',
-        '#..K..#..#.....#..#..3...#',
-        '#L....#...........#......#',
+        '#.....#..#.....#..#..3...#',
+        '#L....#Q.....R....#......#',
         '#.....#########.###......#',
         '#.........O.............F#',
         '#####%####################',
@@ -88,10 +90,10 @@ var LevelTools = (function () {
         'Name: Der Schlossgarten',
         'Thema: schlossgarten',
         '########################',
-        '#S...#......F#....*#..E#',
+        '#....#......F#....*#..E#',
         '#....#..##...#..#..#...#',
-        '#.K..D..##...D..#..##D##',
-        '#....#.......#..#.....M#',
+        '#.S..D..##...D..#..##D##',
+        '#..K.#.......#..#.....M#',
         '##.###..1....#..####...#',
         '#L.#.......###.......2.#',
         '#..####.##..........#..#',
@@ -112,7 +114,7 @@ var LevelTools = (function () {
         'Name: Die Blumenwiese',
         'Thema: schlossgarten',
         '################',
-        '#S...........###',
+        '#..S.........###',
         '#......*.....#E#',
         '#...##....1....#',
         '#...##........F#',
@@ -133,11 +135,11 @@ var LevelTools = (function () {
         'Name: Die Schlossküche',
         'Thema: kueche',
         '########################',
-        '#S....#....2...#......F#',
+        '#.....#....2...#......F#',
         '#.....#.BB..BB.#.BBBB..#',
-        '#..K..#........#....1..#',
+        '#..S..#........#....1..#',
         '#.....#.BB..BB...BBBB..#',
-        '#.....#........#.......#',
+        '#...K.#........#.......#',
         '###.###...*....####D####',
         '#.....#.BB..BB.#.......#',
         '#.L...#........#.BB.BB.#',
@@ -157,19 +159,19 @@ var LevelTools = (function () {
         'Name: Die Kristallhöhle',
         'Thema: kristallhoehle',
         '##########################',
-        '##S..####...*####....#####',
-        '#.....##..#...##...2...###',
+        '##...####...*####....#####',
+        '#..S..##..#...##...2...###',
         '#..##.....##......##....##',
         '##.###..####..##.####...##',
         '##..##.####..####.###.K.##',
         '#....#..##..##...1..######',
         '#.L..##....##..##.......##',
         '##...####.###.####..##...#',
-        '###D####...#...##..####..#',
-        '##...##..#....###.##.....#',
+        '###D####...#...##..####.6#',
+        '##...##..#....###.##5....#',
         '#..3..#.###.F.##..#...O..#',
-        '#.K...#.####.###.###..*.##',
-        '###%###..M##...D....######',
+        '#.K...#.####.###.###..*4##',
+        '###%###..M##...D.X..######',
         '##.T*####.####.###....E###',
         '##########################'
       ].join('\n')
@@ -183,7 +185,7 @@ var LevelTools = (function () {
         'Name: Die Backstube',
         'Thema: kueche',
         '################',
-        '#S.....#.......#',
+        '#..S...#.......#',
         '#......#.BB.2..#',
         '#..BB......BB..#',
         '#..BB..1.*.....#',
@@ -197,6 +199,28 @@ var LevelTools = (function () {
       ].join('\n')
     }
   ];
+
+  /* Das Schlossfest: kommt, wenn alle Beispiele geschafft sind. Die Mitte ist der Platz unter dem Leuchter. */
+  var FEAST = {
+    middle: [8.5, 5.5],
+    text: [
+      'Name: Das Schlossfest',
+      'Thema: spiegelsaal',
+      '#################',
+      '#...............#',
+      '#..#....1....#..#',
+      '#.....2...3.....#',
+      '#...............#',
+      '#....1.....2....E',
+      '#...............#',
+      '#.....3...1.....#',
+      '#..#..2...3..#..#',
+      '#.......S.......#',
+      '#...............#',
+      '#...............#',
+      '#################'
+    ].join('\n')
+  };
 
   var TEMPLATE = [
     'Name: Mein Level',
@@ -262,7 +286,7 @@ var LevelTools = (function () {
     grid = grid.map(function (r) { while (r.length < w) r += '#'; return r; });
     res.rows = grid; res.w = w; res.h = h;
 
-    var counts = { S: 0, E: 0, K: 0, D: 0, O: 0, '*': 0, T: 0, M: 0, L: 0, F: 0, '1': 0, '2': 0, '3': 0, '%': 0 };
+    var counts = { S: 0, E: 0, K: 0, D: 0, O: 0, '*': 0, T: 0, M: 0, L: 0, F: 0, '1': 0, '2': 0, '3': 0, '%': 0, Q: 0, R: 0, Z: 0, '4': 0, '5': 0, '6': 0, X: 0 };
     var x, y;
     for (y = 0; y < h; y++) {
       for (x = 0; x < w; x++) {
@@ -277,11 +301,46 @@ var LevelTools = (function () {
     if (counts.S > 1) res.errors.push('Du hast mehrere Starts (S). Es darf nur einen geben.');
     if (counts.E === 0) res.errors.push('Es fehlt ein Ausgang (E).');
     if (counts.E > 1) res.errors.push('Es darf nur einen Ausgang (E) geben.');
+    res.light = lightPlan(res);
     if (res.errors.length) return res;
 
     analyze(res);
     res.ok = res.errors.length === 0;
     return res;
+  }
+
+  /* Lichträtsel. Die Mondlampe (Q) schickt einen Strahl, Drehspiegel (R) geben ihn weiter, er muss den Lichtkristall (Z) treffen.
+     Klangkristalle (4, 5, 6) leuchtet man vom kleinsten zum grössten an. Ist alles gelöst, öffnen sich die Lichttore (X).
+     Liefert { dir: Richtung der Lampe, turns: { 'x,y': richtige Richtung } } oder null. Richtungen wie TURN. */
+  var TURN = [[1, 0], [0, 1], [-1, 0], [0, -1]];
+  function lightPlan(res) {
+    var c = res.counts, beam = c.Q || c.R || c.Z, chime = c['4'] + c['5'] + c['6'], plan = null;
+    if (c.X && !beam && !chime) res.errors.push('Das Lichttor (X) geht nie auf. Setz dazu Klangkristalle (4, 5, 6) oder eine Mondlampe (Q) mit Lichtkristall (Z).');
+    if (chime && (c['4'] !== 1 || c['5'] !== 1 || c['6'] !== 1)) res.errors.push('Klangkristalle gehören zu dritt: je ein kleiner (4), ein mittlerer (5) und ein grosser (6).');
+    if (!beam) return null;
+    if (c.Q !== 1 || c.Z !== 1) { res.errors.push('Für den Lichtstrahl braucht es genau eine Mondlampe (Q) und einen Lichtkristall (Z).'); return null; }
+    var from = null;
+    res.rows.forEach(function (r, y) { if (r.indexOf('Q') >= 0) from = [r.indexOf('Q'), y]; });
+    /* Was trifft der Strahl ab x, y in Richtung d zuerst? */
+    function hit(x, y, d) {
+      for (;;) {
+        x += TURN[d][0]; y += TURN[d][1];
+        var ch = (res.rows[y] || '').charAt(x) || '#';
+        if ('#BDE%X'.indexOf(ch) >= 0 || POSTS.indexOf(ch) >= 0) return [x, y, ch];
+      }
+    }
+    /* Breitensuche: der Weg mit den wenigsten Spiegeln */
+    var queue = [{ x: from[0], y: from[1], way: [] }], seen = {};
+    while (queue.length && !plan) {
+      var n = queue.shift();
+      for (var d = 0; d < 4 && !plan; d++) {
+        var h = hit(n.x, n.y, d), way = n.way.concat([[n.x, n.y, d]]), key = h[0] + ',' + h[1];
+        if (h[2] === 'Z') { plan = { dir: way[0][2], turns: {} }; way.slice(1).forEach(function (o) { plan.turns[o[0] + ',' + o[1]] = o[2]; }); }
+        else if (h[2] === 'R' && !seen[key]) { seen[key] = 1; queue.push({ x: h[0], y: h[1], way: way }); }
+      }
+    }
+    if (!plan) res.errors.push('Der Strahl der Mondlampe (Q) kann den Lichtkristall (Z) nicht treffen. Stell Drehspiegel (R) in gerader Linie dazwischen.');
+    return plan;
   }
 
   function analyze(res) {
@@ -297,7 +356,19 @@ var LevelTools = (function () {
     var closed = false;
     var solid = function (c) { return c === '#' || c === 'B' || (closed && c === '%'); };
 
+    /* Was man für die Lichttore braucht. Man muss jedes Teil von einem Feld daneben erreichen. */
+    var needs = [];
+    for (y = 0; y < h; y++) for (x = 0; x < w; x++) if ('Q456'.indexOf(g[y][x]) >= 0 || (res.light && res.light.turns[x + ',' + y] !== undefined)) needs.push([x, y]);
+
     function flood(mask) {
+      var f = spread(mask, false);
+      var near = function (p) { return DIRS.some(function (d) { var nx = p[0] + d[0], ny = p[1] + d[1]; return nx >= 0 && ny >= 0 && nx < w && ny < h && f.seen[ny * w + nx]; }); };
+      f.light = needs.every(near);
+      if (!res.counts.X || !f.light) return f;
+      f = spread(mask, true); f.light = true;
+      return f;
+    }
+    function spread(mask, gates) {
       var seen = new Uint8Array(w * h);
       var start = res.start[1] * w + res.start[0];
       var q = [start];
@@ -314,7 +385,7 @@ var LevelTools = (function () {
           var nx = cx + DIRS[d][0], ny = cy + DIRS[d][1];
           if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
           var nc = g[ny][nx];
-          if (solid(nc)) continue;
+          if (solid(nc) || POSTS.indexOf(nc) >= 0 || (nc === 'X' && !gates)) continue;
           var ni = ny * w + nx;
           if (seen[ni]) continue;
           if (nc === 'D') {
@@ -344,6 +415,10 @@ var LevelTools = (function () {
       if (sides < 2) res.warnings.push('Die Geheimwand (%) in Reihe ' + (y + 1) + ', Spalte ' + (x + 1) + ' führt nirgendwohin. Lass auf beiden Seiten Boden frei.');
     }
 
+    if (!full.light) {
+      res.errors.push('Nicht alle Teile vom Lichträtsel sind erreichbar. Lass neben Mondlampe, Spiegeln und Klangkristallen Boden frei, und zwar vor dem Lichttor (X).');
+      return;
+    }
     if (!full.exit) {
       res.errors.push('Der Ausgang (E) ist eingemauert. Es gibt keinen Weg vom Start dorthin.');
       return;
@@ -376,7 +451,7 @@ var LevelTools = (function () {
     if (!dfs(0)) res.warnings.push('Zum Ausgang geht es nur durch eine Geheimwand (%). Das ist knifflig, aber Funki hilft beim Suchen.');
   }
 
-  return { parse: parse, EXAMPLES: EXAMPLES, TEMPLATE: TEMPLATE, THEMES: THEMES, THEME_LIST: THEME_LIST };
+  return { parse: parse, EXAMPLES: EXAMPLES, FEAST: FEAST, TURN: TURN, POSTS: POSTS, TEMPLATE: TEMPLATE, THEMES: THEMES, THEME_LIST: THEME_LIST };
 })();
 
 if (typeof module !== 'undefined') module.exports = LevelTools;

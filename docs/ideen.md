@@ -26,7 +26,8 @@ Schon gebaut: Geister verstecken sich, erschrecken, werden zutraulich und feiern
 
 - **Patrouillen:** Bisher schwebt nur der Flüsterer in einfachen Levels hin und her. Auch in schwierigeren Levels und für andere Geister.
 - **Geister als Begleiter:** Freunde laufen länger als ein kurzes Stück mit, machen kleine Animationen und geben gelegentlich Hinweise.
-- **Tierinteraktionen:** Tiere füttern und ihnen bei kleinen Problemen helfen. Bisher kann man sie nur beobachten.
+- **Tierinteraktionen:** Tiere füttern und ihnen bei kleinen Problemen helfen. Bisher kann man sie beobachten und antippen.
+- **Geister mit einem Wunsch:** Fassgeist im Keller, Topfgeist in der Küche, Mehlgeist in der Backstube. Sie werden Freunde, wenn man ihnen hilft. Einem Geist beim Suchen helfen passt auch hierher. Erst nach dem Test mit Kindern.
 - **Nebenaufgaben:** Kleine freiwillige Aufgaben mit Tieren und Geistern (z. B. verlorene Äpfel suchen, einen Geisterhut finden oder magische Blumen sammeln).
 - **Kosmetik und Belohnungen:** Kleidung, weitere Kopfbedeckungen und kleine Lichteffekte freischalten.
 - **Schneckenrennen:** Kleine optionale Wettrennen im Schlossgarten. Schnecken können Namen bekommen und an verschiedenen Stellen wieder auftauchen.
@@ -49,8 +50,7 @@ Das Spiel kennt nur eine flache Karte. Diese Ideen betreffen Level-Format, Solve
 
 - **Schlossgarten:** Heckenlabyrinth, Springbrunnen und Blumenrätsel.
 - **Keller:** Vorratsräume und Fässer.
-- **Bibliothek:** Bewegliche Bücherregale, verzauberte Bücher und Leitern.
-- **Spiegelsaal:** Lichtstrahlen umlenken, Spiegel drehen und optische Rätsel lösen.
+- **Bibliothek:** Verzauberte Bücher und Leitern.
 - **Uhrenturm:** Zahnräder, bewegliche Plattformen, Pendel und Timing-Rätsel.
 - **Dachboden:** Finale Herausforderung mit mehreren kombinierten Mechaniken und dem Wächter.
 

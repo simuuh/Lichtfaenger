@@ -2,7 +2,7 @@
 
 /* Lobby: Startseite mit Figur und Level-Karten, Umkleide, Einstellungen und Spielstände.
    create(app) liefert { refresh(view), tick(ts), open() }. app kommt aus game.js und kennt Speicher und Spiel:
-   levels() → [{ id, title, parsed, entry, total }], draw3d(world, parsed, take, dt) → Canvas oder null (dann 2D), start(i), home(), portrait(canvas, typ, bunt),
+   levels() → [{ id, title, parsed, entry, total }], draw3d(world, parsed, take, dt) → Canvas oder null (dann 2D), start(i), feast() → { open, seen, left, start() }, home(), portrait(canvas, typ, bunt),
    tints() / hats() → [{ name, have, on, hint, css, use() }], look() → { tint, hat },
    settings() → [{ name, options: [{ text, on, use() }] }], players() → [{ name, type, on, empty, text, use(), clear() }]. */
 var Lobby = (function () {
@@ -79,16 +79,25 @@ var Lobby = (function () {
       li.append(b); $('path').append(li);
       cards.push({ button: b, sign: sign, text: text });
     });
+    /* Was fehlt noch, in Worten */
+    function wanted(l) {
+      const o = Progress.lacking(l.entry, l.total), n = (c, one, many) => (c ? [c === 1 ? one : c + '\u00a0' + many] : []);
+      return [].concat(n(o.friends, '1\u00a0Geist', 'Geister'), n(o.stars, '1\u00a0Stern', 'Sterne'), n(o.chests, '1\u00a0Truhe', 'Truhen'), n(o.finds, '1\u00a0Fundstück', 'Fundstücke')).join(', ');
+    }
     function renderMenu() {
+      const feast = app.feast();
       const levels = app.levels(), next = Progress.next(levels);
       want = next.index; stale = true;
       [$('scene'), $('dressScene')].forEach((c) => { c.style.backgroundImage = 'url(' + picture(levels[want]) + ')'; });
-      $('playWord').textContent = GO[next.why]; $('playName').textContent = shortName(levels[next.index]);
+      const party = feast.open && !feast.seen;
+      $('playWord').textContent = party ? 'Zum Schlossfest' : GO[next.why]; $('playName').textContent = party ? 'Alle warten auf dich' : shortName(levels[next.index]);
+      $('feastBtn').hidden = !feast.open; $('feastHint').hidden = feast.open;
+      $('feastHint').textContent = 'Noch ' + (feast.left === 1 ? 'ein Level' : feast.left + ' Levels') + ', dann feiert das Schloss ein Fest.';
       levels.forEach(function (l, i) {
-        const s = Progress.state(l.entry, l.total), c = cards[i], on = i === next.index;
+        const s = Progress.state(l.entry, l.total), c = cards[i], on = i === next.index && !party;
         c.button.classList.toggle('next', on); c.button.dataset.state = s.id;
         c.sign.textContent = SIGN[s.id];
-        c.text.textContent = s.id === 'alles' ? 'Alles gefunden' : s.id === 'geschafft' ? 'Geschafft, ' + s.missing + (s.missing === 1 ? ' fehlt' : ' fehlen') :
+        c.text.textContent = s.id === 'alles' ? 'Alles gefunden' : s.id === 'geschafft' ? 'Geschafft. Noch zu finden: ' + wanted(l) :
           s.id === 'angefangen' ? 'Angefangen' : on ? 'Hier geht es los' : 'Neu';
       });
       const p = app.players().find((o) => o.on);
@@ -144,7 +153,8 @@ var Lobby = (function () {
       });
     }
 
-    $('playBtn').addEventListener('click', () => app.start(want));
+    $('playBtn').addEventListener('click', function () { const f = app.feast(); if (f.open && !f.seen) f.start(); else app.start(want); });
+    $('feastBtn').addEventListener('click', () => app.feast().start());
     const pages = { menu: renderMenu, dress: renderDress, settings: renderSettings, players: () => renderPlayers() };
     return { refresh: function (view) { if (pages[view]) pages[view](); }, tick: tick, open: open };
   }

@@ -11,6 +11,8 @@ async function scenario() {
   await new Promise((r) => setTimeout(r, 50));
   const states = () => [...$('path').querySelectorAll('.lvl')].map((b) => b.dataset.state);
   const esc = () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
+  /* Mitten im Level öffnet Esc die Pause, von dort geht es ins Menü. */
+  const leave = () => { esc(); $('pauseMenu').click(); };
   const colors = (cv) => { const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data, s = new Set(); for (let i = 0; i < d.length; i += 4) s.add((d[i] << 16) | (d[i + 1] << 8) | d[i + 2]); return s.size; };
 
   /* Ohne WebGL kommt die Figur aus dem 2D-Renderer. Jedes Level hat eine Bilddatei. */
@@ -22,8 +24,15 @@ async function scenario() {
   out.fresh = [text('playWord'), text('playName'), states().every((s) => s === 'neu'), localStorage.length];
   $('playBtn').click(); out.started = lf.state().playing && text('hudTitle') === 'Der Keller';
   const star = lf.game.items.find((o) => o.type === '*'); lf.set({ px: star.x, py: star.y }); lf.step(1 / 60);
-  esc(); out.left = [$('menu').hidden, states()[0], text('playWord')];
-  $('playBtn').click(); $('askLeave').click(); $('winMenu').click();
+  esc(); out.pause = [!$('pause').hidden, lf.state().playing, document.activeElement.id]; esc(); out.pause.push($('pause').hidden, lf.state().playing);
+  for (let n = 0; n < 130; n++) lf.step(1 / 60);
+  const was = lf.state(); leave(); out.left = [$('menu').hidden, states()[0], text('playWord')];
+  /* «Weiterspielen» macht genau dort weiter, auch mit dem Stern. Nach dem Gewinnen ist der Stand weg. */
+  $('playBtn').click(); const now = lf.state(); out.resumed = [Math.abs(now.px - was.px) + Math.abs(now.py - was.py) < 0.01, now.stars];
+  $('askLeave').click(); out.resumed.push(localStorage.getItem('lf_stand')); $('winMenu').click();
+  /* Ein anderer Stern beim nächsten Besuch zählt dazu. */
+  const starNo = (i) => { lf.start(0); const s = lf.game.items.filter((o) => o.type === '*')[i]; lf.set({ px: s.x, py: s.y }); lf.step(1 / 60); leave(); return JSON.parse(localStorage.getItem('lf_progress')).keller.stars; };
+  const two = [starNo(0), starNo(1)]; out.two = two; localStorage.setItem('lf_progress', JSON.stringify({ keller: { done: true, stars: 1 } })); $('toHelp').click(); esc();
   out.won = [text('playWord'), text('playName'), states()[0], JSON.parse(localStorage.getItem('lf_progress')).keller.stars];
 
   /* Jede Seite geht auf und mit Esc wieder zu, der Fokus kommt zurück. */
@@ -33,7 +42,7 @@ async function scenario() {
   });
 
   /* Umkleide: Versteckte Farben lassen sich nicht wählen, gefundene schon. */
-  lf.start(0); const c = lf.game.items.find((o) => o.type === 'T'); lf.set({ px: c.x - 0.6, py: c.y }); lf.step(1 / 60); esc();
+  lf.start(0); const c = lf.game.items.find((o) => o.type === 'T'); lf.set({ px: c.x - 0.6, py: c.y }); lf.step(1 / 60); leave();
   $('toDress').click();
   out.dress = [$('dressTints').querySelectorAll('button').length, $('dressTints').querySelectorAll('.unknown').length, $('dressTints').querySelector('.unknown small').textContent, lf.game.tint.id];
   $('dressTints').querySelector('button').click(); out.dress.push(lf.game.tint.id, document.activeElement.getAttribute('aria-pressed')); esc();
@@ -64,9 +73,18 @@ async function scenario() {
   esc();
 
   /* Alles geschafft: erst suchen, was fehlt. */
-  const all = {}; LevelTools.EXAMPLES.forEach((e) => { all[e.id] = { done: true, friends: 3, stars: 9, chests: 1, finds: 3 }; }); all.kueche.friends = 2;
+  const all = {}; LevelTools.EXAMPLES.forEach((e) => { all[e.id] = { done: true, friends: 3, stars: 9, chests: 1, finds: 3 }; }); all.kueche.friends = 2; all.fest = { done: true };
   localStorage.setItem('lf_progress', JSON.stringify(all)); $('toHelp').click(); esc();
   out.search = [text('playWord'), text('playName'), $('path').querySelectorAll('.state')[5].textContent];
+  /* Alle Levels geschafft: Das Schlossfest geht auf, die bekannten Freunde sind da, der Leuchter brennt in der Mitte. */
+  out.feast = [$('feastBtn').hidden]; delete all.fest; localStorage.setItem('lf_progress', JSON.stringify(all)); localStorage.setItem('lf_friends', JSON.stringify({ Wisper: 1, Hopsi: 2 }));
+  $('toHelp').click(); esc(); out.feast.push(text('playWord')); $('playBtn').click();
+  out.feast.push(lf.game.ghosts.map((g) => g.name).sort().join());
+  for (let n = 0; n < 600; n++) lf.step(1 / 60);
+  lf.set({ px: lf.game.feast.x, py: lf.game.feast.y }); for (let n = 0; n < 300; n++) lf.step(1 / 60);
+  out.feast.push(lf.game.feast.light, colors($('screen')) > 50);
+  lf.set({ px: lf.game.exitPos[0] - 1, py: lf.game.exitPos[1] }); lf.step(1 / 60);
+  out.feast.push(text('winTitle'), $('winNext').hidden, JSON.parse(localStorage.getItem('lf_progress')).fest.done);
   return out;
 }
 
@@ -78,6 +96,10 @@ test('Lobby: Weiterspielen, Seiten, Umkleide, Einstellungen, Spielstände', { sk
   assert.deepEqual(r.fresh, ['Spielen', 'Der Keller', true, 0]);
   assert.equal(r.started, true);
   assert.deepEqual(r.left, [false, 'angefangen', 'Weiterspielen']);
+  assert.deepEqual(r.pause, [true, false, 'pauseGo', true, true]);
+  assert.deepEqual(r.resumed, [true, 1, '{}']);
+  assert.deepEqual(r.two, [1, 2], 'verschiedene Sterne zählen zusammen');
+  assert.deepEqual(r.feast, [false, 'Zum Schlossfest', 'Hopsi,Wisper', 1, true, 'Danke, Laternenkind!', true, true]);
   assert.deepEqual(r.won, ['Weiterspielen', 'Die Bibliothek', 'geschafft', 1]);
   assert.deepEqual(r.pages, [true, true, true, true, true, true]);
   assert.deepEqual(r.dress, [2, 7, 'Truhe in «Die Bibliothek»', 'rosa', 'warm', 'true']);
@@ -86,7 +108,7 @@ test('Lobby: Weiterspielen, Seiten, Umkleide, Einstellungen, Spielstände', { sk
   assert.deepEqual(r.apart, ['geschafft', ['bibliothek'], true]);
   assert.deepEqual(r.back, ['geschafft', 'neu', false]);
   assert.deepEqual(r.clear, [true, null, 1, true, true]);
-  assert.deepEqual(r.search, ['Weiter suchen', 'Die Schlossküche', '✓Geschafft, 1 fehlt']);
+  assert.deepEqual(r.search, ['Weiter suchen', 'Die Schlossküche', '✓Geschafft. Noch zu finden: 1\u00a0Geist']);
 });
 
 /* Die Figur in 3D teilt sich den Renderer mit dem Spiel. */

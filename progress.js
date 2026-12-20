@@ -1,7 +1,8 @@
 'use strict';
 
 /* Fortschritt im Schloss, ohne DOM und Speicher. Läuft auch in Node.
-   Ein Eintrag pro Level: { done, friends, stars, chests, finds }, jeweils der beste Wert. */
+   Ein Eintrag pro Level: { done, friends, stars, chests, finds }, jeweils der beste Wert.
+   got nennt gefundene Geister und Sterne einzeln ('g:Wisper', 's:0'), so zählen Funde aus mehreren Besuchen zusammen. */
 var Progress = (function () {
   const PARTS = ['friends', 'stars', 'chests', 'finds'];
 
@@ -14,13 +15,25 @@ var Progress = (function () {
   function merge(a, b) {
     const x = a || {}, y = b || {}, out = { done: x.done === true || y.done === true };
     PARTS.forEach((k) => { out[k] = Math.max(num(x[k]), num(y[k])); });
+    const list = (o) => (Array.isArray(o.got) ? o.got.filter((s) => /^[gs]:/.test(s)) : []), got = [...new Set(list(x).concat(list(y)))].sort();
+    if (!got.length) return out;
+    out.friends = Math.max(out.friends, got.filter((s) => s[0] === 'g').length);
+    out.stars = Math.max(out.stars, got.filter((s) => s[0] === 's').length);
+    out.got = got;
     return out;
   }
   const found = (e) => PARTS.reduce((n, k) => n + num((e || {})[k]), 0);
 
+  /* Was noch wartet, einzeln: { friends, stars, chests, finds } */
+  function lacking(entry, total) {
+    const e = merge(entry), out = {};
+    PARTS.forEach((k) => { out[k] = Math.max(0, total[k] - e[k]); });
+    return out;
+  }
+
   /* id: neu, angefangen, geschafft oder alles. missing: so viel wartet noch. */
   function state(entry, total) {
-    const e = merge(entry), missing = PARTS.reduce((n, k) => n + Math.max(0, total[k] - e[k]), 0);
+    const e = merge(entry), open = lacking(entry, total), missing = PARTS.reduce((n, k) => n + open[k], 0);
     return { id: !e.done ? (found(e) ? 'angefangen' : 'neu') : missing ? 'geschafft' : 'alles', missing: missing };
   }
 
@@ -34,7 +47,7 @@ var Progress = (function () {
     return rest >= 0 ? { index: rest, why: 'suchen' } : { index: 0, why: 'fertig' };
   }
 
-  return { totals: totals, merge: merge, found: found, state: state, next: next };
+  return { totals: totals, merge: merge, found: found, lacking: lacking, state: state, next: next };
 })();
 
 if (typeof module !== 'undefined') module.exports = Progress;

@@ -58,8 +58,25 @@
     chest: () => { beep(180, 0.2, 'square', 0.025, 260); [784, 988, 1175, 1568].forEach((f, i) => setTimeout(() => beep(f, 0.18, 'triangle', 0.05), 180 + i * 90)); },
     friend: () => { beep(523, 0.14, 'triangle', 0.06); setTimeout(() => beep(659, 0.14, 'triangle', 0.06), 120); setTimeout(() => beep(784, 0.25, 'triangle', 0.06), 240); [1047, 1319, 1568, 2093].forEach((f, i) => setTimeout(() => beep(f, 0.22, 'sine', 0.025), 480 + i * 130)); },
     find: () => { [1047, 1319, 1760].forEach((f, i) => setTimeout(() => beep(f, 0.3, 'sine', 0.045), i * 90)); },
+    turn: () => { beep(330, 0.12, 'triangle', 0.05, 440); setTimeout(() => beep(495, 0.12, 'triangle', 0.04), 90); },
+    light: () => { [659, 988, 1319].forEach((f, i) => setTimeout(() => beep(f, 0.35, 'sine', 0.05), i * 110)); },
+    gate: () => { [392, 523, 659, 784, 1047].forEach((f, i) => setTimeout(() => beep(f, 0.4, 'triangle', 0.05), i * 120)); },
+    wrong: () => setTimeout(() => beep(220, 0.35, 'sine', 0.05, 165), 250),
+    note1: () => beep(1047, 0.7, 'sine', 0.06), note2: () => beep(784, 0.8, 'sine', 0.06), note3: () => beep(523, 0.9, 'sine', 0.07),
     win: () => { [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => beep(f, 0.25, 'triangle', 0.06), i * 150)); }
   };
+
+  /* Tierlaute: Töne nacheinander, je [Start, Ende, Dauer, Klang] */
+  const VOICE = {
+    ente: [[420, 260, 0.13, 'sawtooth'], [400, 240, 0.15, 'sawtooth']], gans: [[300, 420, 0.2, 'sawtooth'], [320, 220, 0.2, 'sawtooth']], katze: [[58, 64, 0.5, 'sawtooth'], [62, 56, 0.6, 'sawtooth']],
+    maus: [[1900, 2400, 0.07, 'sine'], [2100, 1700, 0.08, 'sine']], hamster: [[900, 1200, 0.06, 'triangle'], [900, 1200, 0.06, 'triangle'], [900, 1200, 0.06, 'triangle']],
+    vogel: [[2000, 2700, 0.08, 'sine'], [2300, 1800, 0.1, 'sine'], [2100, 2900, 0.1, 'sine']], taube: [[420, 500, 0.2, 'sine'], [500, 380, 0.3, 'sine']], eichhoernchen: [[1200, 800, 0.06, 'triangle'], [1300, 850, 0.06, 'triangle']],
+    igel: [[260, 200, 0.06, 'sawtooth'], [280, 200, 0.06, 'sawtooth']], fledermaus: [[2600, 3200, 0.05, 'sine'], [3000, 2500, 0.05, 'sine']], spinne: [[700, 900, 0.05, 'triangle'], [900, 1100, 0.05, 'triangle']], schmetterling: [[1300, 1600, 0.15, 'sine']]
+  };
+  function animalSound(kind) {
+    let at = 0;
+    (VOICE[kind] || []).forEach(function (v) { setTimeout(() => beep(v[0], v[2], v[3], v[3] === 'sawtooth' ? 0.03 : 0.045, v[1]), at); at += v[2] * 1000 + 40; });
+  }
 
   /* ---------- Ereignisse aus der Logik ---------- */
 
@@ -67,7 +84,8 @@
   const on = {
     say: function (d) { bubble.hidden = false; $('bubbleWho').textContent = d.who; $('bubbleText').textContent = d.text; },
     sayEnd: function () { bubble.hidden = true; },
-    sound: function (name) { sfx[name](); },
+    sound: function (name) { if (name.indexOf('tier:') === 0) animalSound(name.slice(5)); else sfx[name](); },
+    feast: function () { if (sound === 'alles') music.play('kueche'); },
     exitKnown: function () { $('compass').hidden = false; },
     friend: function (g) { if (meet(g.name)) newFriends.push(g.name); },
     chest: openChest,
@@ -87,7 +105,7 @@
      ohne Zusatz, so bleibt alles erhalten, was vorher schon gespeichert war.
      Eigene Levels (lf_levels) und Einstellungen gehören dem ganzen Gerät. */
   const PLAYERS = [{ name: 'Blauer Geist', type: 1 }, { name: 'Rosa Geist', type: 2 }, { name: 'Grüner Geist', type: 3 }];
-  const OWN = ['lf_friends', 'lf_tints', 'lf_finds', 'lf_progress'];
+  const OWN = ['lf_friends', 'lf_tints', 'lf_finds', 'lf_progress', 'lf_stand'];
   let player = 0;
   try { const p = Number(localStorage.getItem('lf_player')) - 1; if (PLAYERS[p]) player = p; } catch (e) { /* egal */ }
   /* mem: Ohne Speicher im Browser gilt alles bis zum Schliessen der Seite. */
@@ -267,10 +285,25 @@
       chests: colors.indexOf(TINTS[i + 1].id) >= 0 ? 1 : 0
     }));
   }
+  const nowOf = (done) => ({ done: done, friends: G.friends, stars: G.stars, chests: G.chests, finds: G.finds, got: G.got });
+  /* Wo das Kind in jedem Level steht ({ Level: G.save() }). Nach dem Gewinnen beginnt es wieder von vorn. */
+  let over = false;
+  function keepStand(done) {
+    const all = store.get('lf_stand') || {}, id = LEVELS[sourceIndex].id;
+    if (done) { if (!all[id]) return; delete all[id]; } else if (over || G.time < 2) return; else all[id] = G.save();
+    store.set('lf_stand', all);
+  }
+  /* Das Schlossfest beginnt, wenn alle Levels geschafft sind. */
+  function feastState() {
+    const left = entriesOf().filter((e) => !e || !e.done).length;
+    return { open: !left, seen: ((store.get('lf_progress') || {}).fest || {}).done === true, left: left, start: startFeast };
+  }
+
   /* Beim Gewinnen, beim Verlassen und beim Schliessen der Seite. Eigene Levels zählen nicht. */
   function keepProgress(done) {
     if (source !== 'example' || !current) return;
-    const now = { done: done, friends: G.friends, stars: G.stars, chests: G.chests, finds: G.finds };
+    const now = nowOf(done);
+    keepStand(done);
     if (!done && !Progress.found(now)) return;
     const all = store.get('lf_progress') || {}, id = LEVELS[sourceIndex].id;
     all[id] = Progress.merge(all[id], now);
@@ -362,30 +395,43 @@
     slow = 0; frames = 0;
   }
 
-  let titleTimer = 0;
-  function loadLevel(parsed) {
+  let titleTimer = 0, toFeast = false;
+  /* stand: Hier hat das Kind letztes Mal aufgehört. */
+  function loadLevel(parsed, stand) {
     /* Beispiele werden von Level zu Level kniffliger, ausser sie nennen ihre Stufe selbst. Eigene Levels sind mittel. */
     const ex = source === 'example' ? LevelTools.EXAMPLES[sourceIndex] : null;
     G.load(parsed, !ex ? 1 : ex.level === undefined ? sourceIndex : ex.level, ex ? sourceIndex : 0);
+    const back = !!stand && G.restore(stand), feast = source === 'fest', friends = met();
+    if (feast) G.startFeast(GameLogic.FRIENDS.map((f) => f.name).filter((n) => friends[n] > 0), LevelTools.FEAST.middle);
     newFriends = []; newFinds = [];
     current = parsed;
     showView();
     $('win').hidden = true;
-    $('ask').hidden = true;
+    $('ask').hidden = true; $('pause').hidden = true;
     bubble.hidden = true;
-    $('compass').hidden = true;
+    $('compass').hidden = !G.showExit;
     $('hudTitle').textContent = parsed.name;
     $('hudTitle').hidden = false;
     clearTimeout(titleTimer);
     titleTimer = setTimeout(function () { $('hudTitle').hidden = true; }, 4000);
     setTimeout(function () {
-      if (playing) G.say('Funki', 'Hallo! ' + (TOUCH ? 'Schieb den goldenen Kreis, dann läufst du. Wisch im Bild, um dich zu drehen.' : 'Mit W A S D oder den Pfeilen läufst du.') + ' Leuchte die Geister an, dann werden sie deine Freunde.', 7500);
+      if (!playing) return;
+      if (feast) G.say('Funki', G.ghosts.length ? 'Alle deine Freunde sind da! Nur der grosse Leuchter ist noch dunkel. Komm mit mir in die Mitte!' : 'Willkommen beim Schlossfest! Der grosse Leuchter ist noch dunkel. Komm mit mir in die Mitte! Geister, die du im Schloss findest, feiern beim nächsten Mal mit.', 7500);
+      else if (back) G.say('Funki', 'Da bist du ja wieder! Wir machen dort weiter, wo du aufgehört hast.', 4500);
+      else G.say('Funki', 'Hallo! ' + (TOUCH ? 'Schieb den goldenen Kreis, dann läufst du. Wisch im Bild, um dich zu drehen.' : 'Mit W A S D oder den Pfeilen läufst du.') + ' Leuchte die Geister an, dann werden sie deine Freunde.', 7500);
     }, 400);
   }
 
   /* Am Ausgang fehlt noch etwas: Das Spiel hält an und fragt, ob das Kind schon gehen will. */
-  function askLeave(open) {
+  function askLeave(here) {
     playing = false;
+    /* Was das Kind bei einem früheren Besuch gefunden hat, fehlt nicht mehr. */
+    let open = here;
+    if (source === 'example') {
+      const o = Progress.lacking(Progress.merge(entriesOf()[sourceIndex], nowOf(false)), LEVELS[sourceIndex].total);
+      open = { ghosts: o.friends, stars: o.stars, chests: o.chests, finds: o.finds };
+      if (!open.ghosts && !open.stars && !open.chests && !open.finds) { finishLevel(); return; }
+    }
     exitLock();
     G.releaseKeys();
     const n = (count, one, many) => (count ? [count === 1 ? one : count + ' ' + many] : []);
@@ -403,9 +449,23 @@
     G.note('Gut, wir suchen weiter! Komm einfach wieder zum Tor.', 4000);
   }
 
+  /* Esc hält an und fragt, damit ein falscher Tastendruck nichts verliert. */
+  function pause() {
+    playing = false;
+    exitLock();
+    G.releaseKeys();
+    $('pauseText').textContent = source === 'example' ? 'Gehst du ins Menü, geht es später genau hier weiter.' : 'Gehst du ins Menü, beginnt es beim nächsten Mal von vorn.';
+    $('hudTitle').hidden = true;
+    $('pause').hidden = false;
+    $('pauseGo').focus();
+  }
+  function unpause() { $('pause').hidden = true; G.releaseKeys(); playing = true; }
+
   function finishLevel() {
     playing = false;
     keepProgress(true);
+    over = true;
+    if (source === 'fest') { const all = store.get('lf_progress') || {}; all.fest = { done: true }; store.set('lf_progress', all); }
     $('ask').hidden = true;
     exitLock();
     music.quiet();
@@ -419,7 +479,14 @@
     $('winNew').hidden = !fresh.length;
     $('winNew').textContent = 'Neu in deiner Sammlung: ' + fresh.join(', ');
     const nextBtn = $('winNext');
-    nextBtn.hidden = !(source === 'example' && sourceIndex < LevelTools.EXAMPLES.length - 1);
+    const party = feastState();
+    toFeast = source === 'example' && party.open && !party.seen;
+    nextBtn.textContent = toFeast ? 'Zum Schlossfest' : 'Nächstes Level';
+    nextBtn.hidden = !toFeast && !(source === 'example' && sourceIndex < LevelTools.EXAMPLES.length - 1);
+    if (source === 'fest') {
+      $('winTitle').textContent = 'Danke, Laternenkind!';
+      $('winText').textContent = 'Das Schloss ist wieder hell. ' + (G.ghosts.length === GameLogic.FRIENDS.length ? 'Alle Geister haben mit dir gefeiert.' : 'Es feierten ' + G.ghosts.length + ' von ' + GameLogic.FRIENDS.length + ' Geistern. Findest du die anderen auch noch?');
+    }
     $('winEdit').hidden = source !== 'custom';
     $('win').hidden = false;
   }
@@ -495,6 +562,7 @@
 
   window.addEventListener('keydown', function (e) {
     if (e.key === 'Escape' && !$('game').hidden && !$('ask').hidden) { stay(); e.preventDefault(); return; }
+    if (e.key === 'Escape' && !$('game').hidden && !$('pause').hidden) { unpause(); e.preventDefault(); return; }
     if (!playing) return;
     const tag = (document.activeElement && document.activeElement.tagName) || '';
     if (tag === 'TEXTAREA' || tag === 'INPUT') return;
@@ -510,24 +578,26 @@
     else if (e.key === 'r' || e.key === 'R') G.repeat();
     else if (e.key === 'f' || e.key === 'F') toggleFull();
     else if (e.key === 'm' || e.key === 'M') cycleSound();
-    else if (e.key === 'Escape') backToMenu();
+    else if (e.key === 'Escape') pause();
     else return;
     e.preventDefault();
   });
   window.addEventListener('keyup', function (e) { const k = KEYMAP[e.key]; if (k) keys[k] = false; });
   window.addEventListener('blur', function () { G.releaseKeys(); });
 
-  /* Wer steht an dieser Stelle im Bild? nx, ny von 0 bis 1. Liefert einen Geist, 'funki' oder null. */
+  /* Wer steht an dieser Stelle im Bild? nx, ny von 0 bis 1. Liefert einen Geist, { mirror }, { animal }, 'funki' oder null. */
   function pick(nx, ny) {
     let best = null, bestD = 1;
-    const test = function (who, x, y, h, r) {
+    const test = function (who, x, y, h, r, seen) {
       const p = view.project(x, y, h);
-      if (!p || !G.sees(x, y)) return;
+      if (!p || !(seen || G.sees(x, y))) return;
       /* Auch weit entfernte Geister sollen sich mit einem Kinderfinger treffen lassen. */
       const d = Math.hypot((nx - p.x) * 16 / 9, ny - p.y) / Math.max(0.07, p.size * r);
       if (d < bestD) { bestD = d; best = who; }
     };
     G.ghosts.forEach((g) => test(g, g.x, g.y, 0.35 + g.hopH, 0.42));
+    if (!best && G.light && !G.light.solved) G.light.mirrors.forEach((m) => test({ mirror: m }, m.x + 0.5, m.y + 0.5, 0.5, 0.35, G.seesPost(m)));
+    if (!best) G.animals.forEach((a) => test({ animal: a }, a.x, a.y, a.h + 0.1, 0.2));
     if (!best) test('funki', G.funki.x, G.funki.y, G.funki.h, 0.2);
     return best;
   }
@@ -536,10 +606,17 @@
     const b = bubble.getBoundingClientRect(), r = canvas.getBoundingClientRect();
     if (!bubble.hidden && e.clientX > b.left && e.clientX < b.right && e.clientY > b.top && e.clientY < b.bottom) { G.hush(); return true; }
     const who = pick((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height);
-    if (who === 'funki') G.repeat(); else if (who) G.talk(who);
+    if (who === 'funki') G.repeat(); else if (who && who.mirror) G.tapMirror(who.mirror); else if (who && who.animal) G.pet(who.animal); else if (who) G.talk(who);
     return !!who;
   }
-  function greet() { const g = G.facing(); if (g) G.talk(g); else G.note('Hier ist gerade kein Geist vor dir.'); }
+  /* Taste H: der Geist vor dem Kind, sonst ein Tier in der Nähe */
+  function greet() {
+    const g = G.facing();
+    if (g) { G.talk(g); return; }
+    const ahead = (a) => { const dx = a.x - G.px, dy = a.y - G.py, d = Math.hypot(dx, dy); return d < 3 && (dx * G.dirX + dy * G.dirY) / (d || 1) > 0.75 && G.sees(a.x, a.y) ? d : 99; };
+    const a = G.animals.slice().sort((p, q) => ahead(p) - ahead(q))[0];
+    if (a && ahead(a) < 3) G.pet(a); else G.note('Hier ist gerade niemand vor dir.');
+  }
 
   let drag = null, dragId = null, moved = 0, locked = false;
   function exitLock() { try { if (document.pointerLockElement) document.exitPointerLock(); } catch (x) { /* egal */ } }
@@ -675,13 +752,13 @@
     if (view !== 'game') { setFull(false); music.stop(); }
   }
 
-  function startParsed(parsed, src, idx) {
-    source = src; sourceIndex = idx || 0;
+  function startParsed(parsed, src, idx, stand) {
+    source = src; sourceIndex = idx || 0; over = false;
     show('game');
     if (wantFull) setFull(true);
     playing = true;
     G.releaseKeys();
-    loadLevel(parsed);
+    loadLevel(parsed, stand);
     playMusic();
     updateHud();
     active.scrollIntoView({ block: 'nearest' });
@@ -696,9 +773,18 @@
     if (source === 'custom') refreshEditor();
   }
 
-  function startExample(i) {
-    const parsed = LevelTools.parse(LevelTools.EXAMPLES[i].text);
-    startParsed(parsed, 'example', i);
+  /* resume: dort weiter, wo das Kind aufgehört hat. Sonst von vorn, der alte Stand ist dann weg. */
+  function startExample(i, resume) {
+    const parsed = LevelTools.parse(LevelTools.EXAMPLES[i].text), all = store.get('lf_stand') || {}, id = LEVELS[i].id, stand = resume ? all[id] : null;
+    if (!stand && all[id]) { delete all[id]; store.set('lf_stand', all); }
+    startParsed(parsed, 'example', i, stand);
+  }
+  function startFeast() { startParsed(LevelTools.parse(LevelTools.FEAST.text), 'fest', 0); }
+  function again() {
+    if (source === 'custom') { if (customParsed) startParsed(customParsed, 'custom', 0); }
+    else if (source === 'mine') startParsed(current, 'mine', 0);
+    else if (source === 'fest') startFeast();
+    else startExample(sourceIndex);
   }
 
   function summary(who) {
@@ -706,7 +792,7 @@
     return done || n ? done + ' von ' + LEVELS.length + ' Levels geschafft, ' + n + ' in der Sammlung' : 'Noch ganz neu';
   }
   const lobby = Lobby.create({
-    start: startExample,
+    start: (i) => startExample(i, true), feast: feastState,
     home: function () { show('menu'); $('playerBtn').focus(); },
     portrait: view2d.portrait, draw3d: drawLobby,
     levels: function () { const e = entriesOf(); return LEVELS.map((l, i) => Object.assign({ entry: e[i] }, l)); },
@@ -741,7 +827,7 @@
   let genToken = 0;
   const PREV_COL = {
     '#': '#4a4f78', B: '#8a5a30', '.': '#1a1a30', S: '#46c28a', E: '#ffd36b', K: '#f5c542', D: '#a0642d',
-    O: '#e08a1e', '*': '#ffe27a', '1': '#6fa8ff', '2': '#ff7ab8', '3': '#6fe0a0', T: '#b06a2c', M: '#7a5ad0', L: '#b04a80', F: '#2f7f8a', '%': '#7a6fb0'
+    O: '#e08a1e', '*': '#ffe27a', '1': '#6fa8ff', '2': '#ff7ab8', '3': '#6fe0a0', T: '#b06a2c', M: '#7a5ad0', L: '#b04a80', F: '#2f7f8a', '%': '#7a6fb0', Q: '#8fa8e0', R: '#5f9fc0', Z: '#c9a640', '4': '#4aa8c8', '5': '#8a60c8', '6': '#c85a9a', X: '#3f78b8'
   };
 
   function activeText() { return edMode === 'saetze' ? st.value : ta.value; }
@@ -881,7 +967,8 @@
     const box = $('legend');
     const rows = [
       ['#', 'Wand'], ['B', 'Regal'], ['%', 'Geheimwand'], ['.', 'Boden'], ['S', 'Start'], ['E', 'Ausgang'], ['K', 'Schlüssel'],
-      ['D', 'Tür'], ['O', 'Öl'], ['*', 'Stern'], ['T', 'Truhe'], ['M', 'Magiekristall'], ['L', 'Leuchtblume'], ['F', 'Leuchtfalter'], ['1', 'Flüsterer'], ['2', 'Hüpfer'], ['3', 'Schüchterner']
+      ['D', 'Tür'], ['O', 'Öl'], ['*', 'Stern'], ['T', 'Truhe'], ['M', 'Magiekristall'], ['L', 'Leuchtblume'], ['F', 'Leuchtfalter'], ['1', 'Flüsterer'], ['2', 'Hüpfer'], ['3', 'Schüchterner'],
+      ['X', 'Lichttor'], ['4', 'Klangkristall klein'], ['5', 'Klangkristall mittel'], ['6', 'Klangkristall gross'], ['Q', 'Mondlampe'], ['R', 'Drehspiegel'], ['Z', 'Lichtkristall']
     ];
     rows.forEach(function (r) {
       const li = document.createElement('li');
@@ -973,12 +1060,11 @@
     $('lampBtn').addEventListener('click', function () { G.setLight(G.lightLvl ? 0 : 1); updateHud(); });
     $('askStay').addEventListener('click', stay);
     $('askLeave').addEventListener('click', finishLevel);
-    $('winAgain').addEventListener('click', function () {
-      if (source === 'custom') { if (customParsed) startParsed(customParsed, 'custom', 0); }
-      else if (source === 'mine') startParsed(current, 'mine', 0);
-      else startExample(sourceIndex);
-    });
-    $('winNext').addEventListener('click', function () { startExample(sourceIndex + 1); });
+    $('winAgain').addEventListener('click', again);
+    $('pauseGo').addEventListener('click', unpause);
+    $('pauseAgain').addEventListener('click', again);
+    $('pauseMenu').addEventListener('click', backToMenu);
+    $('winNext').addEventListener('click', function () { if (toFeast) startFeast(); else startExample(sourceIndex + 1, true); });
     $('winEdit').addEventListener('click', function () { backToMenu(); });
     $('winMenu').addEventListener('click', function () { show(source === 'mine' ? 'mine' : 'menu'); });
     legend();
@@ -991,7 +1077,7 @@
   /* Für Tests */
   window.__lf = {
     state: function () { return { px: G.px, py: G.py, ang: G.ang, oil: G.oil, keys: G.keyCount, friends: G.friends, stars: G.stars, playing: playing, third: G.third, camBack: G.camBack }; },
-    start: startExample,
+    start: (i) => startExample(i), feast: startFeast,
     is3d: function () { return view !== view2d; },
     quality: function (q) { chosen = true; setQuality(q); },
     view: function () { return view; },

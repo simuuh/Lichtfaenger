@@ -2,9 +2,10 @@
 
 /* Spiellogik ohne DOM und Canvas. Läuft auch in Node.
    create(emit) liefert den Spielzustand G. Ereignisse: emit('say', {who, text}), 'sayEnd',
-   'sound' (pickup, door, boing, friend, giggle, startle, huch, chest, find), 'exitKnown', 'friend' (Geist), 'chest' (Truhe), 'find' (Fundstück),
-   'leave' (am Ausgang, aber es fehlt noch etwas: {ghosts, stars, chests, finds}), 'win'. */
+   'sound' (pickup, door, boing, friend, giggle, startle, huch, chest, find, turn, light, gate, wrong, note1 bis note3, tier:<Art>), 'exitKnown', 'friend' (Geist), 'chest' (Truhe), 'find' (Fundstück),
+   'leave' (am Ausgang, aber es fehlt noch etwas: {ghosts, stars, chests, finds}), 'feast' (der Leuchter brennt), 'win'. */
 var GameLogic = (function () {
+  const Levels = typeof LevelTools !== 'undefined' ? LevelTools : require('./levels.js'), TURN = Levels.TURN;
   const Fauna = typeof Critters !== 'undefined' ? Critters : require('./critters.js');
   const NAMES = { 1: ['Wisper', 'Flüsti', 'Raschel'], 2: ['Hopsi', 'Boing', 'Hüpfi'], 3: ['Mimo', 'Schüchti', 'Pünktli'] };
   const STORY = {
@@ -84,7 +85,7 @@ var GameLogic = (function () {
   const JOY = 2.2; /* So viele Sekunden feiert ein neuer Freund. */
   const SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 
-  let map = [], MW = 0, MH = 0;
+  let map = [], start = [], MW = 0, MH = 0;
   let tricky = TRICKY[1], helpAt = 0, helpT = 0, helpThink = 0, helpGoal = null;
   let px = 1.5, py = 1.5, ang = 0, dirX = 1, dirY = 0;
   let third = true, camBack = 2;
@@ -100,7 +101,9 @@ var GameLogic = (function () {
   let lamp = LAMP[1], lampR = 5.6, cosHalf = 0.85, lampI = 1;
   let bubbleTimer = 0, heard = [], heardAt = 0, hold = 0;
   let secret = null, slabs = [];
-  let pushCd = 0, fauna = { list: [] };
+  let pushCd = 0, shove = null, fauna = { list: [] };
+  /* Lichträtsel: siehe lightPlan in levels.js. chimes sind nach Grösse geordnet. */
+  let light = null, feast = null;
   const said = {};
   const keys = {};
   /* Joystick: x dreht (rechts positiv), y läuft (vorwärts positiv), je -1 bis 1 */
@@ -115,7 +118,7 @@ var GameLogic = (function () {
   function isSolid(cx, cy) {
     if (cx < 0 || cy < 0 || cx >= MW || cy >= MH) return true;
     const c = map[cy][cx];
-    return c === '#' || c === 'B' || c === 'D' || c === 'E' || c === '%';
+    return c === '#' || c === 'B' || c === 'D' || c === 'E' || c === '%' || c === 'X' || Levels.POSTS.indexOf(c) >= 0;
   }
   const slabAt = (x, y) => slabs.find((s) => s.x === x && s.y === y);
   function isSolidR(x, y, r) {
@@ -129,6 +132,12 @@ var GameLogic = (function () {
       if (isSolid(Math.floor(x0 + (x1 - x0) * t), Math.floor(y0 + (y1 - y0) * t))) return false;
     }
     return true;
+  }
+
+  /* Freie Sicht auf etwas, das selbst ein festes Feld ist: Geprüft wird nur bis knapp davor. */
+  function losPost(x, y) {
+    const d = Math.hypot(x - px, y - py), k = Math.max(0, d - 0.75) / (d || 1);
+    return los(px, py, px + (x - px) * k, py + (y - py) * k);
   }
 
   function setDir() { dirX = Math.cos(ang); dirY = Math.sin(ang); }
@@ -204,7 +213,7 @@ var GameLogic = (function () {
     lastAng = ang;
     idle = still ? idle + dt : 0;
     chaseCd -= dt; scareCd -= dt; moodT -= dt;
-    if (helpGoal) { funki.mood = 'bei'; return; }
+    if (helpGoal || (feast && feast.lit)) { funki.mood = 'bei'; return; }
     if (funki.mood === 'schreck' && moodT > 0) return;
     if (funki.mood === 'jagt' && moodT > 0 && Math.hypot(prey.x - px, prey.y - py) < 3.2 && los(px, py, prey.x, prey.y)) return;
     if (funki.mood === 'schlaeft' && !still) chirp('wach', 'Huch! Bin ich eingeschlafen?');
@@ -226,6 +235,7 @@ var GameLogic = (function () {
   /* Wohin er fliegt: [x, y, Höhe] */
   function funkiGoal() {
     const m = funki.mood;
+    if (feast && feast.lit) return [feast.x, feast.y, 1.75];
     if (helpGoal) return [helpGoal[0], helpGoal[1], 0.72];
     if (m === 'jagt') return [prey.x + 0.28 * Math.cos(time * 3.5), prey.y + 0.28 * Math.sin(time * 3.5), prey.h + 0.08];
     /* In der Ego-Sicht sieht man den Kopf nicht. Dann sitzt er auf der Laterne. */
@@ -240,7 +250,7 @@ var GameLogic = (function () {
      first: mit welchem Namen es losgeht, damit jedes Level andere Geister hat */
   function loadLevel(parsed, difficulty, first) {
     tricky = TRICKY[difficulty === undefined ? 1 : Math.max(0, Math.min(TRICKY.length - 1, difficulty))];
-    map = parsed.rows.map((r) => r.split(''));
+    start = parsed.rows; map = parsed.rows.map((r) => r.split(''));
     MH = map.length; MW = map[0].length;
     items = []; ghosts = []; slabs = []; starTotal = 0; chests = 0; chestTotal = 0; finds = 0; findTotal = 0; findHint = {};
     let sx = 1.5, sy = 1.5;
@@ -275,6 +285,7 @@ var GameLogic = (function () {
         slabs.push({ x: x, y: y, look: shelf ? 'B' : '#', push: 0, near: 0, moving: false, open: 0 });
       } else if (c === 'E') { exitPos = [x + 0.5, y + 0.5]; }
     }
+    light = makeLight(parsed); feast = null; shove = null;
     px = sx; py = sy;
     const dirs = [[1, 0], [0, 1], [-1, 0], [0, -1]];
     let best = 0, bestLen = -1;
@@ -402,6 +413,7 @@ var GameLogic = (function () {
   /* Am Ausgang: Fehlt noch etwas, fragt das Spiel zuerst. Erst wer weggeht und wiederkommt, wird nochmals gefragt.
      Liefert true, wenn das Spiel anhält. */
   function atExit() {
+    if (feast && feast.light < 1) { sayOnce('feast', 'Funki', 'Noch nicht gehen! Komm mit mir in die Mitte, unter den grossen Leuchter.', 5000); return false; }
     const open = missing();
     if (asked) {
       if (open || hold > 0) return false;
@@ -413,8 +425,21 @@ var GameLogic = (function () {
     return true;
   }
 
+  /* Der Schubs vom Hüpfer gleitet, damit das Bild nicht springt. */
+  const SHOVE = 0.3;
+  function slide(dt) {
+    if (!shove) return;
+    const ease = (t) => t * t * (3 - 2 * t), was = ease(shove.t / SHOVE);
+    shove.t = Math.min(SHOVE, shove.t + dt);
+    const k = ease(shove.t / SHOVE) - was, nx = px + shove.x * k, ny = py + shove.y * k;
+    if (!isSolidR(nx, py, 0.22)) px = nx;
+    if (!isSolidR(px, ny, 0.22)) py = ny;
+    if (shove.t >= SHOVE) shove = null;
+  }
+
   function update(dt) {
     time += dt;
+    slide(dt);
     const sp = SPEEDS[speedIdx];
     const turn = Math.max(-1, Math.min(1, (keys.right ? 1 : 0) - (keys.left ? 1 : 0) + stick.x));
     angVel += (turn * sp.turn - angVel) * Math.min(1, dt * 9);
@@ -453,8 +478,9 @@ var GameLogic = (function () {
     if (pushCd > 0) pushCd -= dt;
     fauna.update(dt, px, py);
 
+    if (feast) updateFeast(dt);
     for (const g of ghosts) {
-      behave(g, dt);
+      if (!feast) behave(g, dt);
       const dx = g.x - px, dy = g.y - py, d = Math.hypot(dx, dy);
       if (g.joy < 1) g.joy = Math.min(1, g.joy + dt / JOY);
       if (g.friend) {
@@ -466,8 +492,7 @@ var GameLogic = (function () {
         g.grounded = ph < 0.7;
         g.hopH = g.grounded ? 0 : Math.sin(Math.PI * (ph - 0.7) / 1.1) * 0.42;
         if (d < 0.8 && pushCd <= 0 && g.state !== 'erschrocken') {
-          const nxp = px - dx / (d || 1) * 0.9, nyp = py - dy / (d || 1) * 0.9;
-          if (!isSolidR(nxp, nyp, 0.22)) { px = nxp; py = nyp; }
+          shove = { x: -dx / (d || 1) * 0.9, y: -dy / (d || 1) * 0.9, t: 0 };
           pushCd = 1.4;
           emit('sound', 'boing');
           sayOnce('hop', 'Funki', g.name + ' schubst dich! Leuchte ihn an, wenn er gerade gelandet ist.', 5500);
@@ -492,6 +517,7 @@ var GameLogic = (function () {
 
     if (secret) updateSecret(dt);
     updateSlabs(dt);
+    if (light) updateLight(dt);
 
     for (const it of items) {
       if (it.taken) continue;
@@ -528,7 +554,7 @@ var GameLogic = (function () {
       } else if (c === 'E' && dd < 1.05 && atExit()) return;
     }
 
-    if (time - lastProgress > 40) {
+    if (time - lastProgress > 40 && !feast) {
       const hints = [
         'Tipp: Tipp auf die Laterne oder drück 2, dann leuchtet sie ganz hell. Das braucht Öl.',
         'Tipp: Geister werden bunt, wenn du sie lange genug anleuchtest.',
@@ -745,6 +771,7 @@ var GameLogic = (function () {
 
   /* Findet das Kind lange nichts, hört Funki etwas und fliegt ein Stück voraus. */
   function updateHelp(dt) {
+    if (feast) return;
     if (helpT > 0) helpT -= dt;
     if (helpT <= 0) helpGoal = null;
     helpThink -= dt;
@@ -848,6 +875,207 @@ var GameLogic = (function () {
     }
   }
 
+  /* ---------- Lichträtsel ---------- */
+
+  function makeLight(parsed) {
+    const l = { lamp: null, crystal: null, mirrors: [], chimes: [], gates: [], beams: [], solved: false, idle: 0, hinted: false, met: false };
+    parsed.rows.forEach((r, y) => [...r].forEach(function (c, x) {
+      const o = { x: x, y: y, lit: false, prog: 0 };
+      if (c === 'Q') l.lamp = Object.assign(o, { dir: parsed.light ? parsed.light.dir : 0, on: false });
+      else if (c === 'Z') l.crystal = Object.assign(o, { on: false });
+      else if (c === 'R') {
+        const goal = parsed.light ? parsed.light.turns[x + ',' + y] : undefined;
+        /* Am Anfang schaut jeder Spiegel falsch herum. */
+        l.mirrors.push(Object.assign(o, { goal: goal, dir: goal === undefined ? 0 : (goal + 1 + (x + y) % 3) % 4, turns: 0, push: 0 }));
+      } else if ('456'.indexOf(c) >= 0) l.chimes[+c - 4] = Object.assign(o, { size: +c - 4, on: false, rest: false });
+      else if (c === 'X') l.gates.push({ x: x, y: y, open: 0 });
+    }));
+    return l.lamp || l.chimes.length ? l : null;
+  }
+
+  function helped() { light.idle = 0; light.hinted = false; progress(); }
+
+  function turnMirror(m) {
+    if (light.crystal.on) return;
+    m.dir = (m.dir + 1) % 4; m.turns++;
+    helped(); emit('sound', 'turn');
+  }
+
+  /* Der Strahl läuft von der Lampe von Spiegel zu Spiegel, bis ihn etwas aufhält. */
+  function traceBeam() {
+    light.beams = []; light.mirrors.forEach((m) => { m.lit = false; });
+    if (light.crystal) light.crystal.lit = false;
+    if (!light.lamp || !light.lamp.on) return;
+    let x = light.lamp.x, y = light.lamp.y, dir = light.lamp.dir;
+    for (;;) {
+      const x0 = x, y0 = y;
+      do { x += TURN[dir][0]; y += TURN[dir][1]; } while (!isSolid(x, y));
+      const m = light.mirrors.find((o) => o.x === x && o.y === y), c = light.crystal && light.crystal.x === x && light.crystal.y === y;
+      const short = m || c ? 0 : 0.5;
+      light.beams.push([x0 + 0.5, y0 + 0.5, x + 0.5 - TURN[dir][0] * short, y + 0.5 - TURN[dir][1] * short]);
+      if (c) light.crystal.lit = true;
+      if (!m || m.lit) return;
+      m.lit = true; dir = m.dir;
+    }
+  }
+
+  const postLit = (o, cos, far) => {
+    const dx = o.x + 0.5 - px, dy = o.y + 0.5 - py, d = Math.hypot(dx, dy);
+    return d < far && (dx * dirX + dy * dirY) / d > cos && losPost(o.x + 0.5, o.y + 0.5) ? (dx * dirX + dy * dirY) / d : 0;
+  };
+
+  function updateLight(dt) {
+    const L = light, parts = [L.lamp, L.crystal].concat(L.mirrors, L.chimes).filter(Boolean);
+    L.gates.forEach((g) => { if (L.solved) g.open = Math.min(1, g.open + dt / 1.5); });
+    if (L.solved) return;
+    const close = parts.some((o) => Math.hypot(o.x + 0.5 - px, o.y + 0.5 - py) < 5 && losPost(o.x + 0.5, o.y + 0.5));
+    if (close && !L.met && bubbleTimer <= 0) {
+      L.met = true;
+      say('Funki', L.lamp ? 'Schau, eine alte Mondlampe und Drehspiegel! Leuchte zuerst die Lampe an.' : 'Das sind Klangkristalle! Leuchte sie nacheinander an, vom kleinsten zum grössten.', 6000);
+    }
+
+    if (L.lamp && !L.lamp.on) {
+      L.lamp.prog = Math.max(0, Math.min(1, L.lamp.prog + (postLit(L.lamp, cosHalf, lampR * 0.9) ? dt * lamp.chg : -dt * 0.3)));
+      if (L.lamp.prog >= 1) {
+        L.lamp.on = true; L.met = true; helped(); emit('sound', 'light');
+        say('Funki', 'Ein Lichtstrahl! Lauf gegen einen Spiegel, dann dreht er sich. Schick den Strahl zum grossen Kristall.', 7000);
+      }
+    }
+    /* Wer dagegenläuft, dreht den Spiegel um eine Vierteldrehung. */
+    const ax = Math.floor(px + dirX * 0.5), ay = Math.floor(py + dirY * 0.5);
+    for (const m of L.mirrors) {
+      if (velF > 0.2 && m.x === ax && m.y === ay) { m.push += dt; if (m.push > 0.25) { m.push = -0.8; turnMirror(m); } } else m.push = 0;
+    }
+    traceBeam();
+    const c = L.crystal;
+    if (c && !c.on) {
+      c.prog = Math.max(0, Math.min(1, c.prog + (c.lit ? dt * 0.9 : -dt)));
+      if (c.prog >= 1) { c.on = true; helped(); emit('sound', 'light'); }
+    }
+
+    /* Es zählt nur der Kristall, auf den das Kind genau zielt, sonst erwischt der breite Kegel mehrere. */
+    let aim = null, best = 0;
+    for (const o of L.chimes) { const k = postLit(o, 0.96, 4.5); if (k > best) { best = k; aim = o; } }
+    for (const o of L.chimes) {
+      if (o !== aim) { o.rest = false; if (!o.on) o.prog = Math.max(0, o.prog - dt); continue; }
+      if (o.on || o.rest) continue;
+      o.prog = Math.min(1, o.prog + dt * 1.3);
+      if (o.prog < 1) continue;
+      const next = L.chimes.find((q) => !q.on);
+      o.rest = true; L.met = true; emit('sound', 'note' + (o.size + 1));
+      if (o === next) { o.on = true; helped(); continue; }
+      const any = L.chimes.some((q) => q.on);
+      L.chimes.forEach((q) => { q.on = false; q.prog = 0; });
+      if (any) emit('sound', 'wrong');
+      say('Funki', any ? 'Fast! Jetzt sind alle wieder dunkel. Fang nochmals beim kleinsten an.' : 'Schön klingt er! Aber zuerst kommt der kleinste Kristall.', 4500);
+    }
+
+    if ((!c || c.on) && L.chimes.every((o) => o.on)) {
+      L.solved = true;
+      L.gates.forEach((g) => { map[g.y][g.x] = '.'; });
+      progress(); emit('sound', 'gate');
+      say('Funki', L.gates.length ? 'Geschafft! Das Lichttor geht auf.' : 'Geschafft! Wie schön das leuchtet.', 5000);
+      return;
+    }
+    if (L.gates.some((g) => Math.hypot(g.x + 0.5 - px, g.y + 0.5 - py) < 1.3)) {
+      sayOnce('gate', 'Funki', L.lamp ? 'Ein Lichttor! Es geht auf, wenn der grosse Kristall leuchtet.' : 'Ein Lichttor! Es geht auf, wenn alle drei Klangkristalle leuchten.', 5500);
+    }
+    /* Kommt das Kind nicht weiter, gibt Funki zuerst einen Tipp und macht dann einen Schritt selbst. */
+    if (!close || !L.met || hold > 0) return;
+    L.idle += dt;
+    if (L.idle > 30 && !L.hinted) {
+      L.hinted = true;
+      say('Funki', L.lamp ? (L.lamp.on ? 'Tipp: Der Strahl geht dorthin, wo der goldene Pfeil am Spiegel zeigt.' : 'Tipp: Leuchte die runde Mondlampe an, bis sie strahlt.') : 'Tipp: Der richtige Kristall funkelt. Ziel genau auf ihn.', 6000);
+    }
+    if (L.idle > 60) {
+      const m = L.lamp && L.lamp.on && L.mirrors.find((o) => o.goal !== undefined && o.dir !== o.goal);
+      if (m) { m.turns += (m.goal - m.dir + 4) % 4; m.dir = m.goal; helped(); emit('sound', 'turn'); say('Funki', 'Ich helfe dir! So herum passt dieser Spiegel.', 4500); }
+      else { L.idle = 0; L.hinted = false; }
+    }
+  }
+
+  /* ---------- Schlossfest ---------- */
+
+  /* Alle Geister, die das Kind kennt, tanzen um die Mitte. Kommt das Kind dorthin, zündet Funki den Leuchter an. */
+  function startFeast(names, middle) {
+    ghosts = ghosts.filter((g) => names.indexOf(g.name) >= 0);
+    ghosts.forEach((g) => { g.friend = true; g.prog = 1; g.hidden = false; g.state = 'freund'; g.joy = 1; g.follow = 0; g.path = []; });
+    friends = ghosts.length;
+    feast = { x: middle[0], y: middle[1], lit: false, light: 0, turn: 0, next: 1, cheer: 0 };
+    updateFeast(0);
+  }
+  function updateFeast(dt) {
+    if (!feast.lit && time > 8 && Math.hypot(feast.x - px, feast.y - py) < 1.3) {
+      feast.lit = true; hush(); emit('sound', 'gate'); emit('feast');
+      say('Funki', 'Früher war ich das kleinste Licht im Schloss. Schau, jetzt leuchte ich für alle! Danke, dass du mein Freund bist.', 9000);
+    }
+    if (feast.lit) feast.light = Math.min(1, feast.light + dt / 4);
+    feast.turn += dt * (0.18 + 0.3 * feast.light);
+    ghosts.forEach(function (g, i) {
+      const a = feast.turn + i * 2 * Math.PI / ghosts.length, r = 2.7 + 0.25 * Math.sin(time * 1.3 + i);
+      g.x = feast.x + r * Math.cos(a); g.y = feast.y + r * Math.sin(a); g.dir = a + Math.PI / 2;
+    });
+    if (feast.light < 1 || !ghosts.length) return;
+    /* Reihum macht ein Geist einen Freudensprung. */
+    feast.next -= dt;
+    if (feast.next <= 0) { feast.next = 2.4; ghosts[feast.cheer++ % ghosts.length].joy = 0; }
+  }
+
+  /* ---------- Spielstand mitten im Level ---------- */
+
+  /* save() liefert ein einfaches Objekt, restore(o) stellt es nach load wieder her. Passt es nicht zum Level, bleibt der Anfang. */
+  function save() {
+    const doors = [];
+    start.forEach((r, y) => [...r].forEach((c, x) => { if (c === 'D' && map[y][x] === '.') doors.push([x, y]); }));
+    return {
+      rows: start.join('/'), at: [px, py, ang], oil: oil, keys: keyCount, time: time, doors: doors,
+      items: items.map((it) => (it.taken ? 1 : 0)), ghosts: ghosts.map((g) => (g.friend ? [g.x, g.y] : 0)), slabs: slabs.map((s) => (s.open >= 1 ? 1 : 0)),
+      light: light && { solved: light.solved, lamp: !!(light.lamp && light.lamp.on), crystal: !!(light.crystal && light.crystal.on), mirrors: light.mirrors.map((m) => m.dir), chimes: light.chimes.map((o) => o.on) }
+    };
+  }
+  function restore(o) {
+    const ok = o && o.rows === start.join('/') && Array.isArray(o.at) && o.at.length === 3 && o.at.concat(o.oil, o.keys, o.time).every(Number.isFinite) &&
+      [[o.items, items], [o.ghosts, ghosts], [o.slabs, slabs]].every((p) => Array.isArray(p[0]) && p[0].length === p[1].length) && Array.isArray(o.doors);
+    if (!ok) return false;
+    const spots = o.ghosts.filter(Boolean);
+    if (spots.some((p) => !Array.isArray(p) || !p.every(Number.isFinite)) || o.doors.some((d) => !Array.isArray(d) || (start[d[1]] || '')[d[0]] !== 'D')) return false;
+    o.doors.forEach((d) => { map[d[1]][d[0]] = '.'; });
+    slabs.forEach((s, i) => { if (o.slabs[i]) { s.open = 1; s.moving = true; map[s.y][s.x] = '.'; } });
+    const l = o.light;
+    if (light && l && Array.isArray(l.mirrors) && Array.isArray(l.chimes)) {
+      light.mirrors.forEach((m, i) => { if (TURN[l.mirrors[i]]) m.dir = m.turns = l.mirrors[i]; });
+      light.chimes.forEach((c, i) => { c.on = l.chimes[i] === true; c.prog = c.on ? 1 : 0; });
+      if (light.lamp) { light.lamp.on = l.lamp === true; light.lamp.prog = light.lamp.on ? 1 : 0; }
+      if (light.crystal) { light.crystal.on = l.crystal === true; light.crystal.prog = light.crystal.on ? 1 : 0; }
+      light.met = light.solved = l.solved === true;
+      if (light.solved) light.gates.forEach((g) => { g.open = 1; map[g.y][g.x] = '.'; });
+      traceBeam();
+    }
+    items.forEach(function (it, i) {
+      if (!o.items[i]) return;
+      it.taken = true; it.opened = -99; it.prog = 1;
+      if (it.type === '*') stars++; else if (it.type === 'T') chests++; else if (it.find) finds++;
+    });
+    ghosts.forEach(function (g, i) {
+      const p = o.ghosts[i];
+      if (!p) return;
+      if (!isSolid(Math.floor(p[0]), Math.floor(p[1]))) { g.x = p[0]; g.y = p[1]; }
+      g.friend = true; g.prog = 1; g.hidden = false; g.state = 'freund'; g.follow = 0; g.path = []; friends++;
+      if (g.type === 3 && !showExit) { showExit = true; emit('exitKnown'); }
+    });
+    if (!isSolidR(o.at[0], o.at[1], 0.22)) { px = o.at[0]; py = o.at[1]; }
+    ang = lastAng = o.at[2]; oil = Math.max(0, Math.min(OIL_MAX, o.oil)); keyCount = Math.max(0, Math.floor(o.keys)); time = lastProgress = helpAt = Math.max(0, o.time);
+    setDir(); updateLamp(); camBack = cameraRoom();
+    const f = funkiSpot(); funki.x = f[0]; funki.y = f[1]; funki.dir = ang;
+    return true;
+  }
+
+  /* Ein Tier antippen */
+  function pet(a) {
+    if (!fauna.poke(a, px, py)) return;
+    emit('sound', 'tier:' + a.kind); if (hold <= 0) note(Fauna.KINDS[a.kind].says, 2600);
+  }
+
   /* ---------- Schnittstelle ---------- */
 
   return {
@@ -887,6 +1115,14 @@ var GameLogic = (function () {
     get camBack() { return camBack; },
     get secret() { return secret; },
     get slabs() { return slabs; },
+    get light() { return light; },
+    get feast() { return feast; },
+    startFeast: startFeast, save: save, restore: restore, pet: pet,
+    /* Drehspiegel antippen geht nur aus der Nähe. */
+    tapMirror: function (m) { if (Math.hypot(m.x + 0.5 - px, m.y + 0.5 - py) < 2.4) turnMirror(m); else note('Geh näher zum Spiegel, dann kannst du ihn drehen.', 2600); },
+    seesPost: (o) => losPost(o.x + 0.5, o.y + 0.5),
+    /* Welche Geister und Sterne sind gefunden? Namen für den Fortschritt, siehe progress.js. */
+    get got() { return ghosts.filter((g) => g.friend).map((g) => 'g:' + g.name).concat(items.filter((it) => it.type === '*').map((it, i) => (it.taken ? 's:' + i : '')).filter(Boolean)); },
     slabAt: slabAt,
     get px() { return px; }, set px(v) { px = v; },
     get py() { return py; }, set py(v) { py = v; },

@@ -610,6 +610,7 @@ var Render3D = (function () {
     /* ---------- Level bauen ---------- */
 
     let level = null, doors = [], torches = [], lightsrc = [], itemObjs = [], ghostObjs = [], secretObj = null, gate = null, slabObjs = [], animalObjs = [], lastT = 0;
+    let lightObjs = []; /* Teile vom Lichträtsel, jedes mit pose(t) */
     let ownMats = [], decor = [], taken = 0, mirrors = [], probeAt = 0;
     const tmpO = new T.Object3D(), tmpC = new T.Color(), tmpC2 = new T.Color();
     const own = (m) => { ownMats.push(m); return m; };
@@ -663,7 +664,7 @@ var Render3D = (function () {
       sky.color.setHex(style.sky); sky.groundColor.setHex(style.ground); sky.intensity = style.hemi;
       decor = []; taken = 0;
       level = new T.Group(); scene.add(level);
-      slabObjs = []; doors = []; torches = []; lightsrc = []; itemObjs = []; ghostObjs = []; secretObj = null; gate = null;
+      slabObjs = []; lightObjs = []; doors = []; torches = []; lightsrc = []; itemObjs = []; ghostObjs = []; secretObj = null; gate = null;
       wallLights.forEach((l) => { l.userData.src = null; l.userData.k = 0; l.intensity = 0; });
       dustV.forEach((d) => { d.life = 0; });
       const map = G.map, MW = G.MW, MH = G.MH;
@@ -724,7 +725,7 @@ var Render3D = (function () {
         if (torches.some((o) => Math.hypot(o.x - f.cx, o.y - f.cy) < 3.6)) return;
         if (library || hall) addSconce(f); else if (garden) addLampPost(f); else if (cave) addCrystals(f); else if (kitchen) { if (hash(f.x, f.y, 62) < 0.6) addOven(f); else addSconce(f); } else addTorch(f);
       });
-      if (library || hall) addChandeliers(solid, hall);
+      if (library || (hall && !G.feast)) addChandeliers(solid, hall);
       if (library) decorate(faces, solid);
       if (kitchen) furnish(faces, solid);
 
@@ -751,6 +752,8 @@ var Render3D = (function () {
         level.add(g);
         slabObjs.push({ g: g, seam: seam, s: s });
       });
+      if (G.feast) addChandelier(G.feast.x, G.feast.y, true);
+      if (G.light) addLightParts(G.light);
       G.items.forEach(addItem);
       G.ghosts.forEach(function (gh) { const o = makeGhost(gh.type); own(o.mat); o.gh = gh; level.add(o.g, o.books); ghostObjs.push(o); });
       animalObjs = G.animals.map(function (a) { const o = makeAnimal(a.kind); o.a = a; o.yaw = -a.dir; level.add(o.g); return o; });
@@ -854,7 +857,7 @@ var Render3D = (function () {
         flames.push(flame(g, u, 0.135, v, 0.65));
       }
       const h = halo(0xffc070, 1.7, 0.6); h.position.y = 0.16; g.add(h);
-      const o = { g: g, flames: flames, halo: h, bright: 0.3, x: x, y: y, seed: 0.1 + hash(x, y, 61) * 9 };
+      const o = { g: g, flames: flames, halo: h, bright: 0.3, x: x, y: y, seed: 0.1 + hash(x, y, 61) * 9, lit: G.feast ? () => G.feast.light : null };
       torches.push(o);
       lightsrc.push({ x: x, y: y, h: H - 0.35, color: 0xffcc98, k: 2.4, seed: o.seed, torch: o });
       if (hall) {
@@ -1257,7 +1260,7 @@ var Render3D = (function () {
       if (sideX && !solid(x, y - 1) && !solid(x, y + 1)) begins = !(tunnelX(y - 1) && tunnelX(y + 1));
       else if (sideY && !solid(x - 1, y) && !solid(x + 1, y)) begins = !(tunnelY(x - 1) && tunnelY(x + 1));
       if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some((d) => at(x + d[0], y + d[1]) === 'B')) begins = false;
-      if (!begins && c !== 'D' && c !== 'E') return;
+      if (!begins && c !== 'D' && c !== 'E' && c !== 'X') return;
       /* turn: 90 Grad, wenn der Durchgang entlang x läuft */
       const alongX = sideX ? false : sideY ? true : !(solid(x, y - 1) || solid(x, y + 1));
       const turn = alongX ? Math.PI / 2 : 0;
@@ -1278,6 +1281,7 @@ var Render3D = (function () {
       }
       if (c === 'D') addDoor(x, y, turn);
       if (c === 'E') addGate(x, y, turn);
+      if (c === 'X') addLightGate(x, y, turn);
     }
 
     /* Schatztruhe: Der Deckel klappt auf, ein Stern steigt heraus und verschwindet. Danach ist sie leer. */
@@ -1464,6 +1468,67 @@ var Render3D = (function () {
       return { g: g, mat: mat, halo: h, s: s };
     }
 
+    /* ---------- Lichträtsel ---------- */
+
+    const postGeo = cyl(0.13, 0.19, 0.34, 8), arrowGeo = new T.ConeGeometry(0.07, 0.17, 8), barGeo = cyl(0.022, 0.022, 1, 8), mirrorRing = new T.TorusGeometry(0.22, 0.026, 8, 24);
+    arrowGeo.rotateZ(-Math.PI / 2); mirrorRing.rotateY(Math.PI / 2);
+    const CHIMES = [{ w: 0.08, h: 0.15, hex: 0x9be8ff }, { w: 0.12, h: 0.27, hex: 0xc79bff }, { w: 0.17, h: 0.43, hex: 0xff9bd0 }], BEAM_H = 0.6;
+    function post(o) {
+      const g = new T.Group(); g.position.set(o.x + 0.5, 0, o.y + 0.5); level.add(g);
+      mesh(postGeo, own(toon(new T.Color(style.stone).multiplyScalar(0.8))), g, 0, 0.17, 0);
+      return g;
+    }
+    const cast = (g) => g.traverse((m) => { if (m.isMesh) m.castShadow = true; });
+    function addLightParts(L) {
+      if (L.lamp) {
+        const g = post(L.lamp), mat = own(toon(0xcfe0ff, { emissive: 0xa8c8ff, emissiveIntensity: 0.1 })), h = halo(0xb8d4ff, 1.1, 0.1); h.position.y = BEAM_H; g.add(h);
+        mesh(ballGeo, mat, g, 0, BEAM_H, 0, 0.16, 0.16, 0.16); mesh(cupGeo, M.gold, g, 0, 0.4, 0, 2.6, 2.4, 2.6); cast(g);
+        lightObjs.push({ pose: function (t) { const k = L.lamp.prog; mat.emissiveIntensity = 0.12 + 0.75 * k + (k ? 0 : 0.08 * Math.sin(t * 2.5)); h.material.opacity = 0.15 + 0.55 * k; } });
+      }
+      const glass = own(toon(0xbfe4ff, { emissive: 0x8fc4ff, emissiveIntensity: 0.25 }));
+      L.mirrors.forEach(function (m) {
+        const g = post(m), turn = new T.Group(), first = m.dir - m.turns; g.add(turn);
+        mesh(mirrorRing, M.gold, turn, 0, BEAM_H, 0); mesh(ballGeo, glass, turn, 0, BEAM_H, 0, 0.018, 0.21, 0.21);
+        /* Der Pfeil obendrauf zeigt, wohin der Strahl weitergeht. So sieht man ihn von allen Seiten. */
+        mesh(arrowGeo, M.gold, turn, 0.24, BEAM_H + 0.3, 0, 1.5, 1, 1.5); mesh(boxGeo, M.gold, turn, -0.02, BEAM_H + 0.3, 0, 0.36, 0.05, 0.07); mesh(boxGeo, M.gold, turn, 0, BEAM_H + 0.25, 0, 0.04, 0.08, 0.04); cast(g);
+        const h = halo(0xb8d4ff, 0.8, 0); h.position.y = BEAM_H; g.add(h);
+        let yaw = -m.dir * Math.PI / 2;
+        lightObjs.push({ pose: function (t, dt) { yaw += (-(first + m.turns) * Math.PI / 2 - yaw) * Math.min(1, dt * 8); turn.rotation.y = yaw; h.material.opacity = m.lit ? 0.6 : 0.08 + 0.05 * Math.sin(t * 2 + m.x); } });
+      });
+      const gem = function (o, w, hgt, hex, glowing) {
+        const g = post(o), mat = own(toon(hex, { emissive: hex, emissiveIntensity: 0.2 })), m = mesh(gemGeo, mat, g, 0, 0.36 + hgt, 0, w, hgt, w), h = halo(hex, 1, 0.2); h.position.y = 0.36 + hgt; g.add(h); cast(g);
+        lightObjs.push({ pose: function (t) { const k = glowing(t); m.rotation.y = t * 0.4 + o.x; mat.emissiveIntensity = 0.18 + 0.6 * k; h.material.opacity = 0.12 + 0.6 * k; h.scale.setScalar(0.5 + w * 4 * (0.7 + 0.5 * k)); } });
+      };
+      if (L.crystal) gem(L.crystal, 0.18, 0.34, 0xffe08a, () => (L.crystal.on ? 1 : L.crystal.prog));
+      L.chimes.forEach(function (o, i) {
+        const c = CHIMES[i];
+        /* Nach dem Tipp funkelt der nächste richtige Kristall. */
+        gem(o, c.w, c.h, c.hex, (t) => (o.on ? 1 : Math.max(o.prog * 0.8, L.hinted && L.chimes.find((q) => !q.on) === o ? 0.45 + 0.35 * Math.sin(t * 6) : 0)));
+      });
+      /* Strahlen: immer gleich viele Teile, ohne eigene Lichter */
+      if (!L.lamp) return;
+      const core = own(glow(0xe8f4ff, { transparent: true, opacity: 0.95, fog: false })), soft = own(glow(0x8fc4ff, { transparent: true, opacity: 0.28, blending: T.AdditiveBlending, depthWrite: false, fog: false }));
+      for (let i = 0; i <= L.mirrors.length; i++) {
+        const a = mesh(boxGeo, core, level), b = mesh(boxGeo, soft, level);
+        lightObjs.push({ pose: function (t) {
+          const r = L.beams[i]; a.visible = b.visible = !!r;
+          if (!r) return;
+          const w = Math.abs(r[2] - r[0]), d = Math.abs(r[3] - r[1]), thick = 0.13 + 0.02 * Math.sin(t * 5);
+          a.position.set((r[0] + r[2]) / 2, BEAM_H, (r[1] + r[3]) / 2); b.position.copy(a.position);
+          a.scale.set(Math.max(w, 0.03), 0.03, Math.max(d, 0.03)); b.scale.set(Math.max(w, thick), thick, Math.max(d, thick));
+        } });
+      }
+    }
+    /* Lichttor: leuchtende Stäbe, die im Boden versinken */
+    function addLightGate(x, y, turn) {
+      const g = new T.Group(), state = G.light && G.light.gates.find((o) => o.x === x && o.y === y); g.position.set(x + 0.5, 0, y + 0.5); g.rotation.y = turn; level.add(g);
+      const mat = own(glow(0xa8dcff, { transparent: true, opacity: 0.9 }));
+      for (let i = -3; i <= 3; i++) { const u = i * 0.115, h = ARCH_Y + Math.sqrt(Math.max(0, ARCH_R * ARCH_R - u * u)) - 0.02; mesh(barGeo, mat, g, u, h / 2, 0, 1, h, 1); }
+      [0.4, 0.85].forEach((h) => mesh(boxGeo, mat, g, 0, h, 0, 0.78, 0.03, 0.03));
+      const h = halo(0x8fd0ff, 1.5, 0.35); h.position.y = 0.7; g.add(h);
+      lightObjs.push({ pose: function (t) { const k = state ? state.open : 0; g.visible = k < 1; g.position.y = -1.45 * k * k * (3 - 2 * k); mat.opacity = 0.8 + 0.15 * Math.sin(t * 3); } });
+    }
+
     /* ---------- Bewegung ---------- */
 
     function clearLine(x0, y0, x1, y1) {
@@ -1563,7 +1628,7 @@ var Render3D = (function () {
       funki.g.rotation.z = sleeps ? -0.22 : 0;
       funkiLight.position.copy(funki.g.position);
       /* Nah an der Kamera wird Funki kleiner, sonst verdeckt er das halbe Bild. */
-      funki.g.scale.setScalar(clamp(Math.hypot(G.funki.x - G.px + dx * G.camBack, G.funki.y - G.py + dy * G.camBack) / 1.1, 0.2, 1));
+      funki.g.scale.setScalar(clamp(Math.hypot(G.funki.x - G.px + dx * G.camBack, G.funki.y - G.py + dy * G.camBack) / 1.1, 0.2, 1) * (G.feast ? 1 + G.feast.light : 1));
       funki.wings.forEach((w) => { w.rotation.x = w.userData.s * (sleeps ? 0.5 : sits ? 0.2 + 0.25 * Math.sin(t * 3) : Math.sin(t * 38) * 0.7); });
       funki.eyes.forEach((e, i) => { const r = i % 2 ? 0.008 : 0.017; e.scale.set(r, r * (sleeps ? 0.15 : scared ? 1.5 : 1), r); });
       const fs = funki.g.scale.x, over = function (o, k, size) {
@@ -1587,17 +1652,20 @@ var Render3D = (function () {
         o.g.position.y = 0.26 + 0.04 * Math.sin(t * 3 + o.it.seed); o.s.rotation.y = t * 1.6 + o.it.seed;
       }
       for (const o of torches) {
+        /* Der Leuchter beim Schlossfest ist dunkel, bis Funki ihn anzündet. */
+        const on = o.lit ? o.lit() : 1;
         const k = o.steady ? 1 + 0.12 * Math.sin(t * 1.5 + o.seed) : 1 + 0.13 * Math.sin(t * 11 + o.seed) + 0.08 * Math.sin(t * 23 + o.seed * 3);
         o.flames.forEach(function (f, i) {
           const q = 1 + (k - 1) * (i % 2 ? -1 : 1);
+          f.a.visible = f.b.visible = on > i / o.flames.length;
           f.a.scale.set(f.s, f.s * q, f.s); f.b.scale.set(f.s * 0.6, f.s * 0.65 * (2 - q), f.s * 0.6); f.a.rotation.z = 0.12 * Math.sin(t * 7 + o.seed + i);
         });
-        o.halo.material.opacity = o.bright * k;
+        o.halo.material.opacity = o.bright * k * on;
       }
       for (const l of wallLights) {
         const s = l.userData.src;
         const flicker = s && s.torch && !s.steady ? 1 + 0.1 * Math.sin(t * 11 + s.seed) + 0.06 * Math.sin(t * 23 + s.seed * 3) : 1;
-        l.intensity = s ? l.userData.k * s.k * flicker : 0;
+        l.intensity = s ? l.userData.k * s.k * flicker * (s.torch && s.torch.lit ? s.torch.lit() : 1) : 0;
       }
       for (const d of doors) {
         d.hinge.rotation.y = d.dir * (1 - Math.pow(1 - d.open, 3)) * 1.75;
@@ -1649,6 +1717,11 @@ var Render3D = (function () {
       const t = G.time, dist = (o) => Math.hypot(o.gh.x - G.px, o.gh.y - G.py);
       poseHero(t);
       poseRoom(t);
+      const dtl = clamp(t - lastT, 0, 0.1), f = G.feast;
+      for (const o of lightObjs) o.pose(t, dtl);
+      /* Schlossfest: zuerst dämmrig, dann macht Funki den ganzen Saal hell. */
+      sky.intensity = style.hemi * (f ? 0.45 + 1.25 * f.light : 1); scene.fog.density = style.density * (f ? 1.1 - 0.7 * f.light : 1);
+      funkiLight.intensity = 0.8 + (f ? 5 * f.light : 0); funkiLight.distance = 1.8 + (f ? 9 * f.light : 0);
       for (const o of ghostObjs) poseGhost(o, t);
       poseParty(t);
       /* Bunte Geister färben den Raum ein. */

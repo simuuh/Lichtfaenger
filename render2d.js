@@ -28,6 +28,7 @@ var Render2D = (function () {
   let LAMP_COL = [1.2, 0.95, 0.65], lampGlow = [255, 205, 110];
 
   let theme = THEME_DEFS.keller;
+  let feastK = 1;
   let fogC = [12, 16, 40];
   let tex = {};
   let ambK = 0.2;
@@ -96,6 +97,16 @@ var Render2D = (function () {
     }
     for (let y = 13; y < 20; y++) for (let x = 12; x < 20; x++) t[y * TS + x] = pack(235, 195, 80);
     [[15, 15], [16, 15], [15, 16], [16, 16], [15, 17], [16, 17]].forEach(function (p) { t[p[1] * TS + p[0]] = pack(40, 28, 10); });
+    return t;
+  }
+
+  /* Lichttor: helle Stäbe in einem Steinbogen */
+  function makeLightGate(stone) {
+    const t = Uint32Array.from(stone);
+    for (let y = 3; y < TS; y++) for (let x = 4; x < 28; x++) {
+      if (y < 10 && (x - 15.5) * (x - 15.5) + (y - 10) * (y - 10) > 144) continue;
+      t[y * TS + x] = x % 4 < 2 || y === 13 || y === 22 ? pack(190, 230, 255) : pack(34, 48, 96);
+    }
     return t;
   }
 
@@ -455,7 +466,7 @@ var Render2D = (function () {
     else if (th.style === 'kueche') { walls = kuechenWalls(th.wall); floor = kuechenFloor(th.floor); ceil = bibCeil(th.ceil); }
     else if (th.style === 'kristallhoehle') { walls = hoehlenWalls(th.wall); floor = hoehlenFloor(th.floor); ceil = hoehlenFloor(th.ceil); }
     else { walls = kellerWalls(th.wall); floor = kellerFloor(th.floor); ceil = kellerCeil(th.ceil); }
-    tex = { walls: walls, '#': walls[0].t, B: th.style === 'kueche' ? makePantry(5) : makeShelf(5), secret: makeSecret(walls[0].t), D: makeDoor(), E: makeExit(walls[0].t), floor: floor, ceil: ceil };
+    tex = { walls: walls, '#': walls[0].t, B: th.style === 'kueche' ? makePantry(5) : makeShelf(5), secret: makeSecret(walls[0].t), D: makeDoor(), X: makeLightGate(walls[0].t), E: makeExit(walls[0].t), floor: floor, ceil: ceil };
     ambK = th.ambient;
     ambC = th.amb;
     fogC = th.fog || [12, 16, 40];
@@ -677,6 +688,13 @@ var Render2D = (function () {
     SPR.ghostB = { 1: [], 2: [], 3: [] };
     for (let t = 1; t <= 3; t++) for (let k = 0; k <= 5; k++) { SPR.ghost[t].push(ghostSprite(t, k, false)); SPR.ghostB[t].push(ghostSprite(t, k, true)); }
     SPR.animals = animalSprites();
+    /* Lichträtsel: alles steht auf einem Sockel. */
+    const base = (g, w, y) => { rect(g, '#6a6f90', (w >> 1) - 4, y, 8, 3); rect(g, '#50557a', (w >> 1) - 5, y + 3, 10, 5); };
+    SPR.mirror = mkSprite(14, 24, function (g) { base(g, 14, 16); g.fillStyle = '#f5c542'; g.beginPath(); g.ellipse(7, 8, 6.5, 8, 0, 0, 7); g.fill(); g.fillStyle = '#bfe4ff'; g.beginPath(); g.ellipse(7, 8, 4.5, 6, 0, 0, 7); g.fill(); rect(g, '#ffffff', 5, 5, 1, 4); });
+    SPR.moon = mkSprite(14, 22, function (g) { base(g, 14, 14); rect(g, '#f5c542', 4, 12, 6, 2); blob(g, '#dbe8ff', 7, 6, 5); rect(g, '#ffffff', 5, 3, 2, 2); });
+    const gem = (a, b, h) => mkSprite(14, 8 + h, function (g) { base(g, 14, h); const half = h / 2, w = Math.min(5, 1 + h / 4); for (let y = 0; y < h; y++) { const r = Math.max(1, Math.round(w * (1 - Math.abs(y - half) / half))); rect(g, a, 7 - r, y, 2 * r, 1); rect(g, b, 7 - r, y, r, 1); } });
+    SPR.crystal = gem('#ffe08a', '#fff4c8', 18); SPR.chimes = [gem('#6fc8e8', '#b8f0ff', 7), gem('#a070e0', '#d8b8ff', 12), gem('#e070b0', '#ffc0e0', 18)];
+    SPR.dot = mkSprite(3, 3, (g) => rect(g, '#f4fbff', 0, 0, 3, 3)); SPR.gold = mkSprite(3, 3, (g) => rect(g, '#ffcf4a', 0, 0, 3, 3));
     SPR.finds = {};
     GameLogic.FINDS.forEach((f) => { SPR.finds[f.name] = findSprites(f); });
     SPR.eyes = eyesSprite();
@@ -752,6 +770,7 @@ var Render2D = (function () {
     planeX = -dirY * 0.66; planeY = dirX * 0.66;
     keyCount = G.keyCount; items = G.items; ghosts = G.ghosts; showExit = G.showExit;
     time = G.time; walkPhase = G.walkPhase; moving = G.moving; funki = G.funki;
+    feastK = G.feast ? 0.6 + 2 * G.feast.light : 1;
     const tint = G.tint, warm = tint.id === 'warm';
     LAMP_COL = warm ? [1.2, 0.95, 0.65] : tint.rgb.map((v) => v / 215);
     lampGlow = warm ? [255, 205, 110] : tint.rgb;
@@ -777,7 +796,7 @@ var Render2D = (function () {
   }
 
   function shadePx(c, L, dist, eK) {
-    const a = ambK / (1 + dist * dist * 0.025);
+    const a = ambK * feastK / (1 + dist * dist * 0.025);
     const kr = a * ambC[0] + L * LAMP_COL[0], kg = a * ambC[1] + L * LAMP_COL[1], kb = a * ambC[2] + L * LAMP_COL[2];
     let r = (c & 255) * kr, g = ((c >> 8) & 255) * kg, b = ((c >> 16) & 255) * kb;
     if (eK) { r += eK * EMIT[0]; g += eK * EMIT[1]; b += eK * EMIT[2]; }
@@ -841,7 +860,7 @@ var Render2D = (function () {
         if (mx < 0 || my < 0 || mx >= MW || my >= MH) { hit = true; ch = '#'; }
         else {
           const c = map[my][mx];
-          if (c === '#' || c === 'B' || c === 'D' || c === 'E') { hit = true; ch = c; }
+          if (c === '#' || c === 'B' || c === 'D' || c === 'E' || c === 'X') { hit = true; ch = c; }
           else if (c === '%') {
             /* Geheimwand: schiebt sich zur Seite, durch den offenen Teil sieht man hindurch. */
             const p = side === 0 ? sdx - ddx : sdy - ddy, w = side === 0 ? cy + p * rdy : cx + p * rdx;
@@ -873,6 +892,7 @@ var Render2D = (function () {
       if (wv && wv.shim) eK = 0.1 + 0.09 * Math.sin(time * 1.7 + wx * 5 + mx * 1.3 + my);
       else if (ch === 'D') eK = (keyCount > 0 ? 0.5 : 0.22) * (0.75 + 0.25 * Math.sin(time * 3));
       else if (ch === 'E') eK = (showExit ? 1.1 : 0.7) * (0.8 + 0.2 * Math.sin(time * 2.4));
+      else if (ch === 'X') eK = 0.12 + 0.06 * Math.sin(time * 3);
       if (slab && (tx === 0 || tx === TS - 1)) eK = 0.22 + 0.14 * Math.sin(time * 2.5);
       const stepT = TS / lineH;
       let tp = (ds - H / 2 + lineH / 2) * stepT;
@@ -1013,6 +1033,26 @@ var Render2D = (function () {
         glowI: 0.55 + 0.2 * Math.sin(time * 4 + it.seed), shadow: 0.7, seed: it.seed
       });
     });
+    if (G.light) {
+      const L = G.light, put = (o, spr, scale, k, col) => list.push({ x: o.x + 0.5, y: o.y + 0.5, spr: spr, scale: scale, emit: 0.25 + 0.6 * k, glow: col, glowR: 1.1, glowI: 0.1 + 0.5 * k, shadow: 0.7 });
+      const dot = (x, y, spr, size, lift) => list.push({ x: x, y: y, spr: spr, scale: size, lift: lift, emit: 1.2, minTy: 1.5 });
+      if (L.lamp) put(L.lamp, SPR.moon, 0.62, L.lamp.prog, [170, 200, 255]);
+      if (L.crystal) put(L.crystal, SPR.crystal, 0.8, L.crystal.prog, [255, 224, 138]);
+      L.chimes.forEach(function (o, i) {
+        const tip = L.hinted && !o.on && L.chimes.find((q) => !q.on) === o ? 0.45 + 0.35 * Math.sin(time * 6) : 0;
+        put(o, SPR.chimes[i], [0.42, 0.56, 0.74][i], o.on ? 1 : Math.max(o.prog * 0.8, tip), [[140, 225, 255], [190, 140, 255], [255, 140, 205]][i]);
+      });
+      L.mirrors.forEach(function (m) {
+        const d = LevelTools.TURN[m.dir];
+        list.push({ x: m.x + 0.5, y: m.y + 0.5, spr: SPR.mirror, scale: 0.75, wide: Math.max(0.25, Math.abs(d[0] * dirX + d[1] * dirY)), emit: 0.3, glow: [170, 200, 255], glowR: 1, glowI: m.lit ? 0.6 : 0.1, shadow: 0.6 });
+        /* Goldene Punkte zeigen, wohin der Strahl weitergeht. */
+        for (let i = 0; i < 4; i++) dot(m.x + 0.5 + d[0] * (0.2 + i * 0.1), m.y + 0.5 + d[1] * (0.2 + i * 0.1), SPR.gold, 0.075 - i * 0.012, 0.78);
+      });
+      L.beams.forEach(function (b) {
+        const n = Math.ceil(Math.hypot(b[2] - b[0], b[3] - b[1]) / 0.12);
+        for (let i = 1; i < n; i++) dot(b[0] + (b[2] - b[0]) * i / n, b[1] + (b[3] - b[1]) * i / n, SPR.dot, 0.05, 0.48);
+      });
+    }
     ghosts.forEach(function (g) {
       let sprite, stage = Math.min(5, Math.floor(g.prog * 5.99));
       if (g.friend) stage = 5;

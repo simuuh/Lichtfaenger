@@ -1,7 +1,7 @@
 'use strict';
 
 /* Tiere als Dekoration, ohne DOM. Sie ändern keine Spielregel: Niemand stösst an sie, sie tragen nichts.
-   create(world, theme) liefert { list, update(dt, px, py) }. world kommt aus logic.js.
+   create(world, theme) liefert { list, update(dt, px, py), poke(tier, px, py) }. world kommt aus logic.js.
    Ein Tier: kind, x, y, h (Höhe über dem Boden), dir, moving, phase (Schritte), curl (Igel, 0 bis 1). */
 var Critters = (function () {
   const OUTSIDE = ['schlossgarten'];
@@ -14,20 +14,21 @@ var Critters = (function () {
     kristallhoehle: ['fledermaus', 'spinne', 'maus', 'hamster']
   };
   /* speed: Tempo, shy: so nah darf das Kind kommen, rest: Pause in Sekunden,
+     says: Meldung beim Antippen,
      air: fliegt immer auf dieser Höhe, flies: flattert beim Ausweichen auf, curl: rollt sich ein */
   const KINDS = {
-    eichhoernchen: { name: 'ein Eichhörnchen', speed: 1.8, shy: 1.9, rest: [0.6, 2.6] },
-    igel: { name: 'ein Igel', speed: 0.35, shy: 1.2, rest: [1, 4], curl: true },
-    ente: { name: 'eine Ente', speed: 0.55, shy: 0.9, rest: [1, 3] },
-    gans: { name: 'eine Gans', speed: 0.6, shy: 0.9, rest: [1.5, 4] },
-    vogel: { name: 'ein Vogel', speed: 0.7, shy: 1.9, rest: [0.6, 2], flies: true },
-    taube: { name: 'eine Taube', speed: 0.5, shy: 1.5, rest: [0.6, 2.5], flies: true },
-    maus: { name: 'eine Maus', speed: 2.0, shy: 1.8, rest: [0.6, 3] },
-    hamster: { name: 'ein Hamster', speed: 0.9, shy: 1.3, rest: [1, 3.5] },
-    katze: { name: 'eine Katze', speed: 0.7, shy: 0.6, rest: [2, 6], visits: true },
-    schmetterling: { name: 'ein Schmetterling', speed: 0.7, shy: 0, rest: [0, 0.6], air: 0.65 },
-    fledermaus: { name: 'eine Fledermaus', speed: 1.5, shy: 0, rest: [0, 0.2], air: 1.15 },
-    spinne: { name: 'eine Spinne', speed: 0, shy: 1.3, rest: [1, 1], hangs: true }
+    eichhoernchen: { name: 'ein Eichhörnchen', says: 'Keck! Das Eichhörnchen hüpft vor Schreck.', speed: 1.8, shy: 1.9, rest: [0.6, 2.6] },
+    igel: { name: 'ein Igel', says: 'Schnüff, schnüff! Der Igel schnuppert an deiner Hand.', speed: 0.35, shy: 1.2, rest: [1, 4], curl: true },
+    ente: { name: 'eine Ente', says: 'Quak! Die Ente watschelt davon.', speed: 0.55, shy: 0.9, rest: [1, 3] },
+    gans: { name: 'eine Gans', says: 'Honk! Die Gans schlägt mit den Flügeln.', speed: 0.6, shy: 0.9, rest: [1.5, 4] },
+    vogel: { name: 'ein Vogel', says: 'Piep! Der Vogel flattert auf.', speed: 0.7, shy: 1.9, rest: [0.6, 2], flies: true },
+    taube: { name: 'eine Taube', says: 'Gurr! Die Taube flattert auf.', speed: 0.5, shy: 1.5, rest: [0.6, 2.5], flies: true },
+    maus: { name: 'eine Maus', says: 'Fiep! Die Maus saust davon.', speed: 2.0, shy: 1.8, rest: [0.6, 3] },
+    hamster: { name: 'ein Hamster', says: 'Der Hamster stopft sich schnell die Backen voll.', speed: 0.9, shy: 1.3, rest: [1, 3.5] },
+    katze: { name: 'eine Katze', says: 'Schnurr! Die Katze mag dich.', speed: 0.7, shy: 0.6, rest: [2, 6], visits: true },
+    schmetterling: { name: 'ein Schmetterling', says: 'Der Schmetterling tanzt um dich herum.', speed: 0.7, shy: 0, rest: [0, 0.6], air: 0.65 },
+    fledermaus: { name: 'eine Fledermaus', says: 'Flatter, flatter! Die Fledermaus dreht eine Runde.', speed: 1.5, shy: 0, rest: [0, 0.2], air: 1.15 },
+    spinne: { name: 'eine Spinne', says: 'Die Spinne winkt mit einem Bein.', speed: 0, shy: 1.3, rest: [1, 1], hangs: true }
   };
   const SIDES = [[1, 0], [0, 1], [-1, 0], [0, -1]];
 
@@ -40,7 +41,7 @@ var Critters = (function () {
     function add(kind, c) {
       const K = KINDS[kind], a = {
         kind: kind, x: c[0] + 0.5, y: c[1] + 0.5, h: K.air || 0, dir: rnd() * 6, moving: false, phase: rnd() * 6, curl: 0,
-        cx: c[0] + 0.5, cy: c[1] + 0.5, path: [], wait: rnd() * 2, think: 0, hurry: false, seed: rnd() * 6
+        cx: c[0] + 0.5, cy: c[1] + 0.5, path: [], wait: rnd() * 2, think: 0, hurry: false, hop: 0, seed: rnd() * 6
       };
       if (K.hangs) {
         const d = SIDES.find((o) => world.isSolid(c[0] + o[0], c[1] + o[1])) || [0, 0];
@@ -101,6 +102,17 @@ var Critters = (function () {
       }
     }
 
+    /* Das Kind tippt ein Tier an: Es hüpft und läuft davon. Katze und Igel bleiben da. */
+    function poke(a, px, py) {
+      const K = KINDS[a.kind];
+      if (a.hop > 0) return false;
+      a.hop = 0.5;
+      if (K.hangs || K.air || K.curl || K.visits) { a.wait = Math.max(a.wait, 2.5); if (K.visits) { a.path = []; a.dir = Math.atan2(py - a.cy, px - a.cx); } return true; }
+      a.think = 0.5;
+      if (go(a, px, py, true)) { a.hurry = true; center(a); }
+      return true;
+    }
+
     function update(dt, px, py) {
       time += dt;
       for (const a of list) {
@@ -113,6 +125,8 @@ var Critters = (function () {
           continue;
         }
         a.wait -= dt; a.think -= dt;
+        if (a.hop > 0) a.hop = Math.max(0, a.hop - dt);
+        if (!K.air && !K.flies) a.h = 0.16 * Math.sin(Math.PI * a.hop / 0.5);
         if (K.curl) {
           a.curl += ((d < K.shy ? 1 : 0) - a.curl) * ease;
           if (d < K.shy) { a.moving = false; continue; }
@@ -147,7 +161,7 @@ var Critters = (function () {
       if (Math.abs(p[0] === x ? a.cx - x - 0.5 : a.cy - y - 0.5) > 0.02) a.path.unshift([x, y]);
     }
 
-    return { list: list, update: update };
+    return { list: list, update: update, poke: poke };
   }
 
   return { create: create, KINDS: KINDS, LIVES: LIVES, OUTSIDE: OUTSIDE };
