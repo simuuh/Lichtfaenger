@@ -90,7 +90,7 @@ function play(index, mode) {
       if (type === 'say') { texts++; words += data.text.split(/\s+/).length; }
       if (type === 'sound' && data === 'startle') startled++;
       if (type === 'sound' && data === 'boing') pushed++;
-      if (['friend', 'chest', 'find'].includes(type) || (type === 'sound' && ['pickup', 'door', 'turn', 'light', 'gate'].includes(data))) { gap = Math.max(gap, t - last); last = t; }
+      if (['friend', 'chest', 'find'].includes(type) || (type === 'sound' && ['key', 'oil', 'star', 'door', 'stone', 'turn', 'light', 'gate'].includes(data))) { gap = Math.max(gap, t - last); last = t; }
       if (type === 'win' || (type === 'leave' && goal && goal.kind === 'ausgang')) done = true;
     }
   }

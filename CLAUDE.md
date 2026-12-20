@@ -16,6 +16,7 @@ Statische Seite ohne Build und Framework. `index.html` muss per Doppelklick lauf
 | `logic.js` | `GameLogic.create(emit)`: Zustand und Ablauf ohne DOM, läuft in Node. Meldet Text, Ton und Sieg als Ereignisse. |
 | `critters.js` | `Critters`: Tiere als Dekoration, ohne DOM. `LIVES` sagt, welche Tiere in welchem Thema leben (drinnen und draussen getrennt). |
 | `music.js` | `Music`: ein Lied pro Thema als Noten (`SONGS`), im Browser erzeugt. `bar(theme, n)` läuft in Node. |
+| `sounds.js` | `Sounds`: Geräusche als Rezepte (`SOUNDS`), Schritte und Umgebung pro Thema (`STEPS`, `AMBIENT`), im Browser erzeugt. `place` rechnet Richtung und Entfernung, läuft in Node. |
 | `render2d.js` | `Render2D.create(canvas, G)`: Raycaster 320x180, Rückfall und Stufe «Niedrig». |
 | `render3d.js` | `Render3D.create(canvas, G, quality)`: Three.js. `STYLES` beschreibt die Themen, `THEMES` nennt die in 3D fertigen. |
 | `progress.js` | `Progress`: Fortschritt pro Level und Ziel von «Weiterspielen», ohne DOM, läuft in Node. |
@@ -71,7 +72,7 @@ Verbindungen: `Gang` (offen), `Tür` (Schlüssel), `Geheimgang` (Geheimwand), `G
 - Niemand bleibt stecken: Ist an einer Tür kein Schlüssel mehr erreichbar, erscheint ein Geheimstein, der sie beim Anleuchten öffnet.
 
 - Texte: `say` merkt sich den Text, Knopf «Nochmal» und Taste R holen ihn zurück. `note` ist für kurze Meldungen ohne Merken. Erzählt ein Geist, unterbrechen ihn Tipps nicht.
-- Ton (Taste M, `lf_sound`): alles, nur Geräusche, aus. Musik läuft nur im Spiel, im Gewinnbild leiser.
+- Ton (Taste M, `lf_sound`): alles, nur Geräusche, aus. Geräusche melden ihren Ort (`emit('sound', name, ort)`), hinter Wänden klingen sie dumpf. Nie ist ein Geräusch die einzige Information. Probehören: `tools/hoerprobe.html`. Musik läuft nur im Spiel, im Gewinnbild leiser.
 - Antippen (oder Taste H): Freunde erzählen nochmals, bei anderen hilft Funki.
 - Galerie (`lf_friends`): neun Geister aus `GameLogic.FRIENDS`. Jedes Beispiel beginnt mit anderen Namen.
 - Anzeige oben links im Bild: Laterne (Antippen schaltet hell/normal, Ring zeigt das Öl), dann Schlüssel, Freunde, Sterne, Fundstücke. Auf Touchgeräten steuert ein Joystick (`G.stick`). Auf dem Handy nur quer und gleich im Vollbild, im Hochformat pausiert das Spiel (`UPRIGHT`).
@@ -96,6 +97,7 @@ Nach jeder Änderung: `node --check` für geänderte JS-Dateien und `node --test
 
 - `test_levels.js`, `test_sentences.js`, `test_logic.js`: reine Logik in Node.
 - `test_music.js`: Takte gehen auf, Töne passen zur Tonlage.
+- `test_sounds.js`: Jedes Geräusch aus der Logik gibt es, Lautstärken passen, Richtung stimmt.
 - `test_ghosts.js`: Verhalten der Geister. Ein Bot befreundet in jedem Beispiel auf jeder Stufe alle.
 - `test_light.js`: Lichträtsel, Schubs, Spielstand mitten im Level, Schlossfest.
 - `test_helpers.js`: Freunde als Helfer, Gitter und Spalt.

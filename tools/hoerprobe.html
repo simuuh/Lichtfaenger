@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Lichtfänger: Hörprobe</title>
+<style>
+body{font:17px/1.5 system-ui,sans-serif;background:#14142a;color:#ece9f8;max-width:900px;margin:0 auto;padding:24px 16px}
+h1,h2{color:#ffcf6b}h2{font-size:20px;margin:24px 0 8px}
+button,select{font:inherit;color:inherit;background:#23233f;border:1px solid #4a4a78;border-radius:8px;padding:8px 14px;margin:0 8px 8px 0;min-height:44px;cursor:pointer}
+button:focus-visible,select:focus-visible{outline:2px solid #ffcf6b;outline-offset:2px}button[aria-pressed=true]{background:#ffcf6b;color:#241a00}
+</style></head><body>
+<h1>Hörprobe</h1>
+<p>Wähl zuerst eine Welt und eine Richtung, dann tippst du auf die Geräusche.</p>
+<p><label>Welt: <select id="theme"></select></label> <label>Richtung: <select id="from"><option value="">beim Kind</option><option value="0,-3">links</option><option value="0,3">rechts</option><option value="-3,0">hinten</option><option value="6,0">weit vorn</option><option value="3,0,1">hinter einer Wand</option></select></label></p>
+<p><button id="world" aria-pressed="false">Umgebung</button><button id="song" aria-pressed="false">Musik</button><button id="walk" aria-pressed="false">Laufen</button></p>
+<div id="list"></div>
+<script src="../music.js"></script><script src="../sounds.js"></script>
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  let ctx = null, steps = 0;
+  const audio = () => { if (!ctx) ctx = new AudioContext(); if (ctx.state === 'suspended') ctx.resume(); return ctx; };
+  const sounds = Sounds.create(audio), music = Music.create(audio);
+  const NAME = { key: 'Schlüssel', oil: 'Öl', star: 'Stern', chest: 'Truhe', find: 'Fundstück', door: 'Tür', stone: 'Geheimwand', turn: 'Drehspiegel', light: 'Lampe leuchtet', gate: 'Lichttor', wrong: 'Falscher Kristall', note1: 'Kristall klein', note2: 'Kristall mittel', note3: 'Kristall gross', bright: 'Laterne hell', dim: 'Laterne normal', win: 'Gewonnen',
+    giggle: 'Kichern', giggle1: 'Flüsterer kichert', giggle2: 'Hüpfer kichert', startle: 'Geist erschrickt', boing: 'Hüpfer springt', hop: 'Hüpfer landet', friend: 'Neuer Freund', call: 'Begleiter rufen', huch: 'Funki erschrickt',
+    drip: 'Tropfen', draught: 'Luftzug', creak: 'Holz knarrt', paper: 'Papier', clock: 'Uhr', glass: 'Glas', cricket: 'Grille', owl: 'Eule', leaves: 'Blätter', bubble: 'Topf blubbert', crackle: 'Feuer', clink: 'Geschirr', glimmer: 'Funkeln', rumble: 'Grollen',
+    'tier:eichhoernchen': 'Eichhörnchen', 'tier:gans': 'Gans', 'tier:ente': 'Ente' };
+  const label = (k) => NAME[k] || k.slice(5, 6).toUpperCase() + k.slice(6);
+  const where = () => { const v = $('from').value.split(',').map(Number); return $('from').value ? Sounds.place(v[0], v[1], 1, 0, !!v[2]) : null; };
+  [['Dinge', 'key', 'win'], ['Geister und Funki', 'giggle', 'huch'], ['Tiere', 'tier:ente', 'tier:schmetterling'], ['Umgebung', 'drip', 'rumble']].forEach(function (g) {
+    const all = Object.keys(Sounds.SOUNDS), h = document.createElement('h2'); h.textContent = g[0]; $('list').append(h);
+    all.slice(all.indexOf(g[1]), all.indexOf(g[2]) + 1).forEach(function (k) { const b = document.createElement('button'); b.textContent = label(k); b.onclick = () => sounds.play(k, where()); $('list').append(b); });
+  });
+  Object.keys(Sounds.AMBIENT).forEach((t) => $('theme').add(new Option({ kueche: 'Küche', kristallhoehle: 'Kristallhöhle' }[t] || t[0].toUpperCase() + t.slice(1), t)));
+  const on = (id) => $(id).getAttribute('aria-pressed') === 'true';
+  function set() { const t = $('theme').value; sounds.enter(t); if (!on('world')) sounds.leave(); if (on('song')) music.play(t); else music.stop(); clearInterval(steps); if (on('walk')) steps = setInterval(() => sounds.play('step'), 545); }
+  ['world', 'song', 'walk'].forEach((id) => { $(id).onclick = function () { $(id).setAttribute('aria-pressed', String(!on(id))); set(); }; });
+  $('theme').onchange = set;
+  setInterval(() => sounds.tick(0.25), 250);
+})();
+</script></body></html>

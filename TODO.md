@@ -10,7 +10,6 @@ Offene Punkte nach aktuellem Stand. Erledigtes steht in der Git-Historie und nic
   - Vorher klären: Beim Speichern im Editor bleiben heute nur die neusten 20 Levels, ältere verschwinden ohne Hinweis.
 - **Mit Kindern testen:** Lobby (Abnahme in `docs/lobby.md`), Lichträtsel in Spiegelsaal und Kristallhöhle, Schlossfest. Verstehen sie den goldenen Pfeil und «vom kleinsten zum grössten» ohne Hilfe? Kommt Funkis Tipp zu früh oder zu spät? Merken sie ohne Erklärung, dass jeder Geist etwas anderes mag? Wechseln sie den Begleiter selbst, wenn sie vor einem Gitter oder Spalt stehen?
 - **Geister-Designer:** Kinder gestalten eigene Geister und setzen sie in ihre Levels. Anforderung: `docs/geister-designer.md`.
-- **Ton:** Bessere Effekte. Zusätzliche Geräusche für Geister und Umgebungsobjekte. Tierlaute gibt es, sie sind aber noch von niemandem angehört worden.
 
 ## Niedrige Priorität
 

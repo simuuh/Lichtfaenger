@@ -18,7 +18,12 @@
     return actx;
   }
   const music = Music.create(audio);
-  function playMusic() { if (sound === 'alles' && current && !$('game').hidden) music.play(current.theme); else music.stop(); }
+  const sounds = Sounds.create(audio);
+  function playMusic() {
+    const on = current && !$('game').hidden;
+    if (sound === 'alles' && on) music.play(current.theme); else music.stop();
+    if (sound !== 'aus' && on) sounds.enter(current.theme); else sounds.leave();
+  }
   function setSound(s) {
     sound = s;
     $('muteBtn').textContent = $('soundBtn').textContent = SOUND[sound];
@@ -34,48 +39,20 @@
   document.addEventListener('visibilitychange', function () {
     if (actx) { const r = document.hidden ? actx.suspend() : actx.resume(); if (r && r.catch) r.catch(function () { /* egal */ }); }
   });
-  function beep(f, d, type, vol, slide) {
+  /* Spielt ein Geräusch aus sounds.js. at: Ort auf der Karte, fehlt er, klingt es beim Kind. */
+  function play(name, at, vol) {
     if (sound === 'aus') return;
-    try {
-      audio();
-      const o = actx.createOscillator(), g = actx.createGain(), now = actx.currentTime;
-      o.type = type || 'sine';
-      o.frequency.setValueAtTime(f, now);
-      if (slide) o.frequency.exponentialRampToValueAtTime(slide, now + d);
-      g.gain.setValueAtTime(vol || 0.05, now);
-      g.gain.exponentialRampToValueAtTime(0.0001, now + d);
-      o.connect(g); g.connect(actx.destination);
-      o.start(now); o.stop(now + d);
-    } catch (e) { /* kein Ton */ }
+    const where = at ? Sounds.place(at.x - G.px, at.y - G.py, G.dirX, G.dirY, !G.seesPost({ x: at.x - 0.5, y: at.y - 0.5 })) : null;
+    sounds.play(at && Sounds.SOUNDS[name + at.type] ? name + at.type : name, where, vol);
   }
-  const sfx = {
-    pickup: () => beep(660, 0.14, 'triangle', 0.06, 1320),
-    door: () => beep(240, 0.3, 'square', 0.035, 110),
-    boing: () => beep(260, 0.22, 'sine', 0.07, 700),
-    giggle: () => { [880, 1040, 930].forEach((f, i) => setTimeout(() => beep(f, 0.09, 'sine', 0.03, f * 1.15), i * 110)); },
-    startle: () => beep(520, 0.25, 'sine', 0.035, 880),
-    huch: () => { beep(980, 0.1, 'triangle', 0.03, 1500); setTimeout(() => beep(1300, 0.12, 'triangle', 0.025, 900), 110); },
-    chest: () => { beep(180, 0.2, 'square', 0.025, 260); [784, 988, 1175, 1568].forEach((f, i) => setTimeout(() => beep(f, 0.18, 'triangle', 0.05), 180 + i * 90)); },
-    friend: () => { beep(523, 0.14, 'triangle', 0.06); setTimeout(() => beep(659, 0.14, 'triangle', 0.06), 120); setTimeout(() => beep(784, 0.25, 'triangle', 0.06), 240); [1047, 1319, 1568, 2093].forEach((f, i) => setTimeout(() => beep(f, 0.22, 'sine', 0.025), 480 + i * 130)); },
-    find: () => { [1047, 1319, 1760].forEach((f, i) => setTimeout(() => beep(f, 0.3, 'sine', 0.045), i * 90)); },
-    turn: () => { beep(330, 0.12, 'triangle', 0.05, 440); setTimeout(() => beep(495, 0.12, 'triangle', 0.04), 90); },
-    light: () => { [659, 988, 1319].forEach((f, i) => setTimeout(() => beep(f, 0.35, 'sine', 0.05), i * 110)); },
-    gate: () => { [392, 523, 659, 784, 1047].forEach((f, i) => setTimeout(() => beep(f, 0.4, 'triangle', 0.05), i * 120)); },
-    wrong: () => setTimeout(() => beep(220, 0.35, 'sine', 0.05, 165), 250),
-    note1: () => beep(1047, 0.7, 'sine', 0.06), note2: () => beep(784, 0.8, 'sine', 0.06), note3: () => beep(523, 0.9, 'sine', 0.07),
-    win: () => { [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => beep(f, 0.25, 'triangle', 0.06), i * 150)); }
-  };
-
-  /* Tierlaute: Töne nacheinander, je [Start, Ende, Dauer, Klang] */
-  const VOICE = {
-    ente: [[420, 260, 0.13, 'sawtooth'], [400, 240, 0.15, 'sawtooth']], gans: [[300, 420, 0.2, 'sawtooth'], [320, 220, 0.2, 'sawtooth']], katze: [[58, 64, 0.5, 'sawtooth'], [62, 56, 0.6, 'sawtooth']],
-    maus: [[1900, 2400, 0.07, 'sine'], [2100, 1700, 0.08, 'sine']], hamster: [[900, 1200, 0.06, 'triangle'], [900, 1200, 0.06, 'triangle'], [900, 1200, 0.06, 'triangle']],
-    vogel: [[2000, 2700, 0.08, 'sine'], [2300, 1800, 0.1, 'sine'], [2100, 2900, 0.1, 'sine']], taube: [[420, 500, 0.2, 'sine'], [500, 380, 0.3, 'sine']], eichhoernchen: [[1200, 800, 0.06, 'triangle'], [1300, 850, 0.06, 'triangle']],
-    igel: [[260, 200, 0.06, 'sawtooth'], [280, 200, 0.06, 'sawtooth']], fledermaus: [[2600, 3200, 0.05, 'sine'], [3000, 2500, 0.05, 'sine']], spinne: [[700, 900, 0.05, 'triangle'], [900, 1100, 0.05, 'triangle']], schmetterling: [[1300, 1600, 0.15, 'sine']]
-  };
-  function animalSound(kind) {
-    let at = 0;
-    (VOICE[kind] || []).forEach(function (v) { setTimeout(() => beep(v[0], v[2], v[3], v[3] === 'sawtooth' ? 0.03 : 0.045, v[1]), at); at += v[2] * 1000 + 40; });
+  /* Ab und zu macht ein Tier in der Nähe von sich aus einen leisen Laut. */
+  let animalIn = 5;
+  function murmur(dt) {
+    sounds.tick(dt);
+    if ((animalIn -= dt) > 0) return;
+    animalIn = 6 + Math.random() * 10;
+    const list = G.animals.filter((a) => a.kind !== 'schmetterling' && Math.hypot(a.x - G.px, a.y - G.py) < 6), a = list[Math.floor(Math.random() * list.length)];
+    if (a) play('tier:' + a.kind, a, 0.5);
   }
 
   /* ---------- Ereignisse aus der Logik ---------- */
@@ -84,7 +61,7 @@
   const on = {
     say: function (d) { bubble.hidden = false; $('bubbleWho').textContent = d.who; $('bubbleText').textContent = d.text; },
     sayEnd: function () { bubble.hidden = true; },
-    sound: function (name) { if (name.indexOf('tier:') === 0) animalSound(name.slice(5)); else sfx[name](); },
+    sound: play,
     feast: function () { if (sound === 'alles') music.play('kueche'); },
     exitKnown: function () { $('compass').hidden = false; },
     friend: function (g) { if (meet(g.name)) newFriends.push(g.name); },
@@ -97,7 +74,7 @@
   /* Auf dem Handy spielt man nur quer. Im Hochformat wartet das Spiel und zeigt «Dreh dein Handy quer». */
   const UPRIGHT = window.matchMedia('(pointer: coarse) and (orientation: portrait) and (max-width: 640px)');
   const PHONE = UPRIGHT.matches || window.matchMedia('(pointer: coarse) and (max-height: 500px)').matches;
-  const G = GameLogic.create(function (type, data) { on[type](data); });
+  const G = GameLogic.create(function (type, data, at) { on[type](data, at); });
 
   /* ---------- Spielstände ---------- */
 
@@ -470,7 +447,7 @@
     $('ask').hidden = true;
     exitLock();
     music.quiet();
-    sfx.win();
+    play('win');
     $('winTitle').textContent = 'Geschafft!';
     $('winText').textContent = 'Freunde: ' + G.friends + ' von ' + G.ghosts.length + '. Sterne: ' + G.stars + ' von ' + G.starTotal + '.' +
       (G.chestTotal ? ' Truhen: ' + G.chests + ' von ' + G.chestTotal + '.' : '') +
@@ -528,6 +505,7 @@
   let last = 0, hudTick = 0;
   function step(dt) {
     G.update(dt);
+    if (sound !== 'aus') murmur(dt);
     if (playing) { view.tick(dt); view.render(); }
   }
   /* Ein Fehler in einem Bild darf die Schleife nicht anhalten, sonst bleibt das Bild bis zum Neuladen schwarz. */
@@ -764,7 +742,7 @@
     if (view === 'mine') renderMine();
     lobby.refresh(view);
     /* Ein ausgeblendetes Spiel im Vollbild schluckt jeden Klick. Darum endet beides hier. */
-    if (view !== 'game') { setFull(false); music.stop(); }
+    if (view !== 'game') { setFull(false); music.stop(); sounds.leave(); }
   }
 
   function startParsed(parsed, src, idx, stand) {
@@ -1105,7 +1083,7 @@
     secret: function () { return G.secret; },
     slabs: function () { return G.slabs; },
     keys: keys,
-    music: music.playing,
+    music: music.playing, world: sounds.inside,
     game: G
   };
 })();

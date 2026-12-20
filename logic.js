@@ -2,7 +2,7 @@
 
 /* Spiellogik ohne DOM und Canvas. Läuft auch in Node.
    create(emit) liefert den Spielzustand G. Ereignisse: emit('say', {who, text}), 'sayEnd',
-   'sound' (pickup, door, boing, friend, giggle, startle, huch, chest, find, turn, light, gate, wrong, note1 bis note3, tier:<Art>), 'exitKnown', 'friend' (Geist), 'chest' (Truhe), 'find' (Fundstück),
+   'sound' (Name aus sounds.js, dazu der Ort { x, y }, wenn es nicht beim Kind klingt), 'exitKnown', 'friend' (Geist), 'chest' (Truhe), 'find' (Fundstück),
    'leave' (am Ausgang, aber es fehlt noch etwas: {ghosts, stars, chests, finds}), 'feast' (der Leuchter brennt), 'win'. */
 var GameLogic = (function () {
   const Levels = typeof LevelTools !== 'undefined' ? LevelTools : require('./levels.js'), TURN = Levels.TURN;
@@ -230,7 +230,7 @@ var GameLogic = (function () {
       const a = fauna.list.find((o) => o.kind !== 'schmetterling' && Math.hypot(o.x - funki.x, o.y - funki.y) < 0.75);
       if (a) {
         funki.mood = 'schreck'; moodT = 1.1; scareCd = 15; funkiSide = -funkiSide;
-        emit('sound', 'huch'); chirp('schreck', 'Huch! Da ist ' + Fauna.KINDS[a.kind].name + '!');
+        emit('sound', 'huch', funki); chirp('schreck', 'Huch! Da ist ' + Fauna.KINDS[a.kind].name + '!');
         return;
       }
     }
@@ -386,13 +386,14 @@ var GameLogic = (function () {
     if (!list.length) { note('Dein erster Freund kommt als Begleiter mit. Such einen Geist!', 3000); return; }
     choose(list[(list.indexOf(helper) + 1) % list.length]);
     said['can' + helper.type] = time || 0.01;
+    emit('sound', 'call');
     note((list.length > 1 ? helper.name + ' kommt jetzt mit. ' : helper.name + ' ist bei dir. ') + CAN[helper.type], 3800);
   }
 
   /* Antippen: Freunde erzählen ihre Geschichte nochmals und kommen mit, bei den anderen hilft Funki. */
   function talk(g) {
     if (g.friend) {
-      choose(g); emit('sound', 'giggle'); say(g.name, g.story, 7000); hold = 5000; }
+      choose(g); emit('sound', 'giggle', g); say(g.name, g.story, 7000); hold = 5000; }
     else if (g.hidden) say('Funki', 'Da schauen zwei Augen aus dem Dunkeln! Leuchte sie an.', 4000);
     else if (g.type === 2) say('Funki', 'Das ist ' + g.name + '. Er spielt gern Fangen! Erwische ihn dreimal mit dem Licht, wenn er gelandet ist.', 5000);
     else if (g.type === 1) say('Funki', 'Das ist ' + g.name + '. Er mag es ruhig. Bleib stehen und leuchte ihn an.', 4500);
@@ -472,7 +473,7 @@ var GameLogic = (function () {
     if (it.find) { it.prog = 1; finds++; emit('sound', 'find'); emit('find', it); }
     else if (it.type === 'T') { chests++; oil = Math.min(OIL_MAX, oil + 30); emit('sound', 'chest'); emit('chest', it); }
     else {
-      emit('sound', 'pickup');
+      emit('sound', { K: 'key', O: 'oil', '*': 'star' }[it.type]);
       if (it.type === 'K') { keyCount++; say('Funki', 'Ein Schlüssel! Damit kannst du eine Tür öffnen.', 4000); }
       else if (it.type === 'O') { oil = Math.min(OIL_MAX, oil + 50); say('Funki', 'Öl! Tipp auf die Laterne oder drück 2, dann leuchtet sie ganz hell.', 3500); }
       else { stars++; say('Funki', 'Ein Stern! ' + stars + ' von ' + starTotal + '.', 2500); }
@@ -496,13 +497,16 @@ var GameLogic = (function () {
     const speedNow = Math.hypot(velF, velS);
     moving = speedNow > 0.12;
     if (moving) {
+      const x0 = px, y0 = py, foot = Math.floor(walkPhase / Math.PI);
       tryMove(px + (dirX * velF - dirY * velS) * dt, py + (dirY * velF + dirX * velS) * dt);
       walkPhase += dt * speedNow * 3.6;
+      /* Wer gegen eine Wand drückt, macht keine Schritte. */
+      if (Math.floor(walkPhase / Math.PI) !== foot && Math.hypot(px - x0, py - y0) > dt * 0.1) emit('sound', 'step');
     }
 
     if (lightLvl && oil > 0) {
       oil = Math.max(0, oil - lamp.use * dt);
-      if (oil <= 0) say('Funki', NO_OIL, 5000);
+      if (oil <= 0) { emit('sound', 'dim'); say('Funki', NO_OIL, 5000); }
     }
     updateLamp();
 
@@ -530,13 +534,15 @@ var GameLogic = (function () {
         continue;
       }
       if (g.type === 2) {
-        const ph = (time + g.seed) % 1.8;
+        const ph = (time + g.seed) % 1.8, flew = !g.grounded;
         g.grounded = ph < 0.7;
+        /* Man hört ihn landen. Das verrät, wo er ist und wann man ihn erwischt. */
+        if (flew && g.grounded && d < 6) emit('sound', 'hop', g);
         g.hopH = g.grounded ? 0 : Math.sin(Math.PI * (ph - 0.7) / 1.1) * 0.42;
         if (d < 0.8 && pushCd <= 0 && g.state !== 'erschrocken') {
           shove = { x: -dx / (d || 1) * 0.9, y: -dy / (d || 1) * 0.9, t: 0 };
           pushCd = 1.4;
-          emit('sound', 'boing');
+          emit('sound', 'boing', g);
           sayOnce('hop', 'Funki', g.name + ' schubst dich! Leuchte ihn an, wenn er gerade gelandet ist.', 5500);
         }
       }
@@ -693,7 +699,7 @@ var GameLogic = (function () {
       g.caught = true; g.catches++;
       progress();
       const left = CATCHES - g.catches;
-      if (left) emit('sound', 'note' + left);
+      if (left) emit('sound', 'note' + left, g);
       if (left && g.fled < tricky.flee[2]) startle(g);
       else if (left) {
         calm(g);
@@ -733,7 +739,7 @@ var GameLogic = (function () {
     progress();
     if (g.type === 3) return; /* Er flieht leise. Warum, sagt Funki dort, wo er erschrickt. */
     g.trust += 0.2;
-    emit('sound', 'startle');
+    emit('sound', 'startle', g);
     sayOnce('startle', 'Funki', g.name + ' ist noch scheu und versteckt sich. Such ihn noch einmal!', 5000);
   }
 
@@ -785,7 +791,7 @@ var GameLogic = (function () {
       if (g.path.length) { walk(g, T.walk, dt); if (!g.path.length) settle(g); return; }
       if (d < 7 && (g.giggleIn -= dt) <= 0) {
         g.giggleIn = 8; g.giggle = 1.3;
-        if (g.type !== 3) emit('sound', 'giggle');
+        if (g.type !== 3) emit('sound', 'giggle', g);
       }
       if (d < T.notice && (g.wait -= dt) <= 0 && g.think <= 0) {
         g.think = 0.5;
@@ -880,6 +886,7 @@ var GameLogic = (function () {
     }
     return best;
   }
+  const mid = (o) => ({ x: o.x + 0.5, y: o.y + 0.5 });
   const near = (o, r) => Math.hypot(o.x + 0.5 - px, o.y + 0.5 - py) < r;
 
   /* Der Begleiter schaut, ob er gerade helfen kann. Liefert true, wenn er beschäftigt ist. */
@@ -909,7 +916,7 @@ var GameLogic = (function () {
     }
     g.hears = !!g.spot && !g.spot.slab.moving && Math.hypot(g.spot.cell[0] + 0.5 - g.x, g.spot.cell[1] + 0.5 - g.y) < 0.1;
     if (!g.spot) return false;
-    if (g.hears && !g.spot.slab.told && hold <= 0) { g.spot.slab.told = true; emit('sound', 'giggle'); say(g.name, 'Psst! Hinter dieser Wand zieht es. Lauf dagegen!', 4500); }
+    if (g.hears && !g.spot.slab.told && hold <= 0) { g.spot.slab.told = true; emit('sound', 'giggle', g); say(g.name, 'Psst! Hinter dieser Wand zieht es. Lauf dagegen!', 4500); }
     walk(g, 2.2, dt);
     return true;
   }
@@ -920,13 +927,13 @@ var GameLogic = (function () {
     if (j.slab) {
       /* Der Schüchterne ist im Spalt und macht ihn von innen auf. */
       if (g.path.length) return;
-      if (!j.slab.moving) { j.slab.moving = true; progress(); emit('sound', 'door'); }
+      if (!j.slab.moving) { j.slab.moving = true; progress(); emit('sound', 'stone', mid(j.slab)); }
       if (j.slab.open >= 1) g.job = null;
       return;
     }
     const far = Math.hypot(j.post.x + 0.5 - g.x, j.post.y + 0.5 - g.y);
     g.leap = far < 1 ? 0.5 * Math.cos(far * Math.PI / 2) : 0;
-    if (g.leap && !was) emit('sound', 'boing');
+    if (g.leap && !was) emit('sound', 'boing', g);
     if (g.path.length) return;
     if (!j.item) { g.job = null; g.leap = 0; return; }
     if (hold > 0) return; /* Erzählt gerade ein Geist, wartet er. */
@@ -1004,7 +1011,7 @@ var GameLogic = (function () {
     return items.some((it) => it.type === 'K' && !it.taken && area.has(Math.floor(it.x), Math.floor(it.y)));
   }
 
-  function openDoor(x, y) { map[y][x] = '.'; progress(); emit('sound', 'door'); }
+  function openDoor(x, y) { map[y][x] = '.'; progress(); emit('sound', 'door', { x: x + 0.5, y: y + 0.5 }); }
 
   function showSecret(doorX, doorY) {
     if (secret) {
@@ -1058,7 +1065,7 @@ var GameLogic = (function () {
       }
       if (s.gap) continue;
       s.push = s === ahead ? s.push + dt : 0;
-      if (s.push > 0.45) { s.moving = true; progress(); emit('sound', 'door'); continue; }
+      if (s.push > 0.45) { s.moving = true; progress(); emit('sound', 'stone', mid(s)); continue; }
       if (s.near >= 0 && Math.hypot(s.x + 0.5 - px, s.y + 0.5 - py) < 1.6 && (s.near += dt) > 1.2) { s.near = -1; say('Funki', SLAB_HINT, 5500); }
     }
   }
@@ -1086,7 +1093,7 @@ var GameLogic = (function () {
   function turnMirror(m) {
     if (light.crystal.on) return;
     m.dir = (m.dir + 1) % 4; m.turns++;
-    helped(); emit('sound', 'turn');
+    helped(); emit('sound', 'turn', mid(m));
   }
 
   /* Der Strahl läuft von der Lampe von Spiegel zu Spiegel, bis ihn etwas aufhält. */
@@ -1125,7 +1132,7 @@ var GameLogic = (function () {
     if (L.lamp && !L.lamp.on) {
       L.lamp.prog = Math.max(0, Math.min(1, L.lamp.prog + (postLit(L.lamp, cosHalf, lampR * 0.9) ? dt * lamp.chg : -dt * 0.3)));
       if (L.lamp.prog >= 1) {
-        L.lamp.on = true; L.met = true; helped(); emit('sound', 'light');
+        L.lamp.on = true; L.met = true; helped(); emit('sound', 'light', mid(L.lamp));
         say('Funki', 'Ein Lichtstrahl! Lauf gegen einen Spiegel, dann dreht er sich. Schick den Strahl zum grossen Kristall.', 7000);
       }
     }
@@ -1138,7 +1145,7 @@ var GameLogic = (function () {
     const c = L.crystal;
     if (c && !c.on) {
       c.prog = Math.max(0, Math.min(1, c.prog + (c.lit ? dt * 0.9 : -dt)));
-      if (c.prog >= 1) { c.on = true; helped(); emit('sound', 'light'); }
+      if (c.prog >= 1) { c.on = true; helped(); emit('sound', 'light', mid(c)); }
     }
 
     /* Es zählt nur der Kristall, auf den das Kind genau zielt, sonst erwischt der breite Kegel mehrere. */
@@ -1150,7 +1157,7 @@ var GameLogic = (function () {
       o.prog = Math.min(1, o.prog + dt * 1.3);
       if (o.prog < 1) continue;
       const next = L.chimes.find((q) => !q.on);
-      o.rest = true; L.met = true; emit('sound', 'note' + (o.size + 1));
+      o.rest = true; L.met = true; emit('sound', 'note' + (o.size + 1), mid(o));
       if (o === next) { o.on = true; helped(); continue; }
       const any = L.chimes.some((q) => q.on);
       L.chimes.forEach((q) => { q.on = false; q.prog = 0; });
@@ -1177,7 +1184,7 @@ var GameLogic = (function () {
     }
     if (L.idle > 60) {
       const m = L.lamp && L.lamp.on && L.mirrors.find((o) => o.goal !== undefined && o.dir !== o.goal);
-      if (m) { m.turns += (m.goal - m.dir + 4) % 4; m.dir = m.goal; helped(); emit('sound', 'turn'); say('Funki', 'Ich helfe dir! So herum passt dieser Spiegel.', 4500); }
+      if (m) { m.turns += (m.goal - m.dir + 4) % 4; m.dir = m.goal; helped(); emit('sound', 'turn', mid(m)); say('Funki', 'Ich helfe dir! So herum passt dieser Spiegel.', 4500); }
       else { L.idle = 0; L.hinted = false; }
     }
   }
@@ -1262,7 +1269,7 @@ var GameLogic = (function () {
   /* Ein Tier antippen */
   function pet(a) {
     if (!fauna.poke(a, px, py)) return;
-    emit('sound', 'tier:' + a.kind); if (hold <= 0) note(Fauna.KINDS[a.kind].says, 2600);
+    emit('sound', 'tier:' + a.kind, a); if (hold <= 0) note(Fauna.KINDS[a.kind].says, 2600);
   }
 
   /* ---------- Schnittstelle ---------- */
@@ -1330,6 +1337,7 @@ var GameLogic = (function () {
     releaseKeys: function () { for (const k in keys) keys[k] = false; stick.x = stick.y = 0; },
     setLight: function (i) {
       if (i && oil <= 0) { say('Funki', NO_OIL, 5000); return; }
+      if (i !== lightLvl) emit('sound', i ? 'bright' : 'dim');
       lightLvl = i; progress();
     }
   };
