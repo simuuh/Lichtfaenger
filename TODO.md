@@ -8,7 +8,7 @@ Offene Punkte nach aktuellem Stand. Erledigtes steht in der Git-Historie und nic
   - Datei `lichtfaenger-levels.json`: `{ "app": "lichtfaenger", "version": 1, "levels": [{ "name", "text", "mode" }] }`. Die Einträge sind gleich wie in `lf_levels`.
   - Beim Einlesen jeden Eintrag prüfen (Textlänge, `mode`) und nur übernehmen, was passt. Gleicher Name: nichts überschreiben, sondern «Name (2)».
   - Vorher klären: Beim Speichern im Editor bleiben heute nur die neusten 20 Levels, ältere verschwinden ohne Hinweis.
-- **Mit Kindern testen:** Lobby (Abnahme in `docs/lobby.md`), Lichträtsel in Spiegelsaal und Kristallhöhle, Schlossfest. Verstehen sie den goldenen Pfeil und «vom kleinsten zum grössten» ohne Hilfe? Kommt Funkis Tipp zu früh oder zu spät?
+- **Mit Kindern testen:** Lobby (Abnahme in `docs/lobby.md`), Lichträtsel in Spiegelsaal und Kristallhöhle, Schlossfest. Verstehen sie den goldenen Pfeil und «vom kleinsten zum grössten» ohne Hilfe? Kommt Funkis Tipp zu früh oder zu spät? Merken sie ohne Erklärung, dass jeder Geist etwas anderes mag?
 - **Geister-Designer:** Kinder gestalten eigene Geister und setzen sie in ihre Levels. Anforderung: `docs/geister-designer.md`.
 - **Ton:** Bessere Effekte. Zusätzliche Geräusche für Geister und Umgebungsobjekte. Tierlaute gibt es, sie sind aber noch von niemandem angehört worden.
 

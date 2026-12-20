@@ -1705,7 +1705,7 @@ var Render3D = (function () {
       o.halo.material.color.copy(o.col); o.halo.material.opacity = g.hidden ? (g.giggle > 0 ? 0.2 : 0) : 0.1 + 0.3 * k;
       o.mouth.scale.y = happy ? -1 : 1; o.mouth.position.y = happy ? -0.085 : -0.12;
       o.cheeks.forEach((c) => { c.visible = happy && !g.hidden; });
-      const blink = (t * 0.6 + g.seed) % 4 < 0.1 ? 0.12 : 1;
+      const blink = g.dazzled || (t * 0.6 + g.seed) % 4 < 0.1 ? 0.12 : 1;
       o.eyes.forEach((e) => { e.scale.y = blink; e.userData.pupil.position.y = happy ? 0.004 : -0.012; });
       o.stars.forEach(function (m, i) {
         m.visible = g.friend;

@@ -117,11 +117,71 @@ test('neugierig → erschrocken → versteckt → zutraulich → Freund, der mit
   assert.ok(Math.hypot(gh.x - G.px, gh.y - G.py) < 2.5, 'Freund bleibt zurück');
 });
 
-test('der Schüchterne flieht leise', () => {
-  const g = start(room('3'), 1), G = g.G, gh = G.ghosts[0];
+const said = (g, re) => g.events.some((e) => e[0] === 'say' && re.test(e[1].text));
+const sounds = (g, re) => g.events.filter((e) => e[0] === 'sound' && re.test(e[1])).map((e) => e[1]);
+
+test('Schüchterner: sanftes Licht mit Abstand macht ihn zum Freund, ohne dass er flieht', () => {
+  const g = start(room('3'), 2), G = g.G, gh = G.ghosts[0];
   for (let t = 0; t < 120 && !gh.friend; t += DT) { chase(G, gh); G.update(DT); }
-  assert.equal(gh.fled, 1);
-  assert.deepEqual(g.events.filter((e) => e[0] === 'sound' && (e[1] === 'startle' || e[1] === 'giggle')), []);
+  assert.deepEqual([gh.friend, gh.fled], [true, 0]);
+});
+
+test('Schüchterner: helles Licht blendet ihn, er flieht leise, und Funki erklärt warum', () => {
+  const g = start(room('3'), 1), G = g.G, gh = G.ghosts[0];
+  let dazzled = false;
+  G.lightLvl = 1;
+  for (let t = 0; t < 30; t += DT) { chase(G, gh); G.update(DT); dazzled = dazzled || gh.dazzled; }
+  assert.equal(G.lightLvl, 1, 'das Öl reicht für den Test');
+  assert.deepEqual([dazzled, gh.friend, gh.fled], [true, false, 1]);
+  assert.ok(said(g, /zu hell/));
+  assert.deepEqual(sounds(g, /startle|giggle/), []);
+  G.lightLvl = 0;
+  for (let t = 0; t < 120 && !gh.friend; t += DT) { chase(G, gh); G.update(DT); }
+  assert.deepEqual([gh.friend, gh.dazzled], [true, false]);
+});
+
+test('Schüchterner: Wer zu nah kommt, erschreckt ihn', () => {
+  const g = start(room('3'), 1), G = g.G, gh = G.ghosts[0];
+  for (let t = 0; t < 60 && gh.state !== 'neugierig'; t += DT) { chase(G, gh); G.update(DT); }
+  assert.equal(gh.state, 'neugierig');
+  G.keys.up = false; gh.x = 5.5; gh.y = 4.5; G.px = 4.3; G.py = 4.5; G.update(DT);
+  assert.deepEqual([gh.state, gh.fled], ['erschrocken', 1]);
+  assert.ok(said(g, /zu nah/));
+});
+
+test('Flüsterer: Wer ruhig steht, macht ihn viel schneller bunt', () => {
+  const speed = function (level, walks) {
+    const g = start('###########\n#S.......1#\n#########E#\n###########', level), G = g.G, gh = G.ghosts[0];
+    G.px = 6.5; G.ang = 0; G.keys.down = walks;
+    g.run(0.3); const p = gh.prog; g.run(0.3);
+    return [gh.prog - p, g];
+  };
+  const [still] = speed(1, false), [walking, g] = speed(1, true);
+  assert.ok(still > walking * 2, still + ' und ' + walking);
+  assert.ok(said(g, /Bleib stehen/));
+  assert.ok(speed(0, true)[0] > walking * 1.5, 'im einfachen Level bremst Laufen kaum');
+});
+
+test('Hüpfer: Dreimal erwischen, pro Landung zählt es einmal', () => {
+  for (const level of [0, 1, 2]) {
+    const g = start(room('2'), level), G = g.G, gh = G.ghosts[0];
+    let landings = 0, was = gh.grounded, last = 0, at = -1;
+    for (let t = 0; t < 120 && !gh.friend; t += DT) {
+      chase(G, gh); G.update(DT);
+      if (gh.grounded && !was) landings++;
+      was = gh.grounded;
+      if (gh.catches > last) { assert.equal(gh.catches, last + 1); assert.notEqual(landings, at, 'zweimal in einer Landung'); last = gh.catches; at = landings; }
+    }
+    assert.deepEqual([gh.friend, gh.catches, gh.fled], [true, 3, level], 'Stufe ' + level);
+    assert.deepEqual(sounds(g, /^note/), ['note2', 'note1']);
+  }
+});
+
+test('im einfachen Level stört helles Licht den Schüchternen nicht', () => {
+  const g = start(room('3'), 0), G = g.G, gh = G.ghosts[0];
+  G.lightLvl = 1;
+  for (let t = 0; t < 30 && !gh.friend; t += DT) { chase(G, gh); G.update(DT); }
+  assert.deepEqual([gh.friend, gh.fled], [true, 0]);
 });
 
 test('ohne Versteck in Reichweite bleibt der Geist stehen', () => {

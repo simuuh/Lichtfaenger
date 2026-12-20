@@ -1056,8 +1056,8 @@ var Render2D = (function () {
     ghosts.forEach(function (g) {
       let sprite, stage = Math.min(5, Math.floor(g.prog * 5.99));
       if (g.friend) stage = 5;
-      if (g.hidden) sprite = SPR.eyes;
-      else sprite = (((time * 0.6 + g.seed) % 4) < 0.1 ? SPR.ghostB : SPR.ghost)[g.type][stage];
+      if (g.hidden && !g.dazzled) sprite = SPR.eyes;
+      else sprite = (g.dazzled || ((time * 0.6 + g.seed) % 4) < 0.1 ? SPR.ghostB : SPR.ghost)[g.type][stage];
       /* Neuer Freund: Er hüpft hoch und dreht sich, Sterne fliegen heraus. */
       const j = g.joy, up = j < 1 ? Math.sin(Math.PI * j) : 0;
       if (j < 1) for (let i = 0; i < 10; i++) {

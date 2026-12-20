@@ -82,6 +82,9 @@ var GameLogic = (function () {
     { hide: true, flee: { 1: 1, 2: 1, 3: 1 }, far: 6, wait: 4 },
     { hide: true, flee: { 1: 1, 2: 2, 3: 2 }, far: 10, wait: 7 }
   ];
+  /* Jeder Typ will anders angeleuchtet werden. Im einfachen Level (hide: false) gelten nur die freundlichen Seiten davon.
+     Flüsterer: ruhig stehen bleiben. Hüpfer: CATCHES-mal nach dem Landen erwischen. Schüchterner: normales Licht und Abstand. */
+  const CATCHES = 3, CATCH_TIME = 0.2, CALM = 1.25, RESTLESS = 0.4, GLARE = 1.2, SHY_NEAR = 1.5;
   const JOY = 2.2; /* So viele Sekunden feiert ein neuer Freund. */
   const SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 
@@ -273,7 +276,7 @@ var GameLogic = (function () {
         const g = {
           type: type, x: x + 0.5, y: y + 0.5, prog: 0, friend: false, joy: 1, seed: Math.random() * 6,
           hopH: 0, grounded: true, hidden: false, state: 'neugierig', nest: [x, y], home: [x, y], path: [], dir: 0,
-          fled: 0, wait: tricky.wait, think: 0, away: 0, scare: 0, giggle: 0, giggleIn: 1.5 + type * 0.5, shelf: null, play: false, follow: 0, beat: null, name: NAMES[type][names[type] % 3],
+          fled: 0, trust: 0, catches: 0, caught: false, litFor: 0, glare: 0, dazzled: false, wait: tricky.wait, think: 0, away: 0, scare: 0, giggle: 0, giggleIn: 1.5 + type * 0.5, shelf: null, play: false, follow: 0, beat: null, name: NAMES[type][names[type] % 3],
           story: STORY[type][names[type] % 3], rate: type === 1 ? 0.8 : type === 2 ? 1.4 : 0.7
         };
         names[type]++;
@@ -349,7 +352,7 @@ var GameLogic = (function () {
   function progress() { lastProgress = time; }
 
   function befriend(g) {
-    g.friend = true; g.prog = 1; g.hidden = false; g.state = 'freund'; g.joy = 0; g.follow = 14; g.path = []; g.think = 0; g.giggle = 0;
+    g.friend = true; g.prog = 1; g.hidden = false; g.dazzled = false; g.state = 'freund'; g.joy = 0; g.follow = 14; g.path = []; g.think = 0; g.giggle = 0;
     friends++;
     progress();
     emit('sound', 'friend');
@@ -365,8 +368,9 @@ var GameLogic = (function () {
   function talk(g) {
     if (g.friend) { emit('sound', 'giggle'); say(g.name, g.story, 7000); hold = 5000; }
     else if (g.hidden) say('Funki', 'Da schauen zwei Augen aus dem Dunkeln! Leuchte sie an.', 4000);
-    else if (g.type === 2) say('Funki', 'Das ist ' + g.name + '. Leuchte ihn an, wenn er gerade gelandet ist.', 4000);
-    else say('Funki', 'Das ist ' + g.name + '. Leuchte ihn an, bis er bunt wird.', 4000);
+    else if (g.type === 2) say('Funki', 'Das ist ' + g.name + '. Er spielt gern Fangen! Erwische ihn dreimal mit dem Licht, wenn er gelandet ist.', 5000);
+    else if (g.type === 1) say('Funki', 'Das ist ' + g.name + '. Er mag es ruhig. Bleib stehen und leuchte ihn an.', 4500);
+    else say('Funki', 'Das ist ' + g.name + '. Er mag sanftes Licht und etwas Abstand.', 4500);
   }
   /* Der Geist, den das Kind gerade anschaut, oder null */
   function facing() {
@@ -504,10 +508,15 @@ var GameLogic = (function () {
         if (c > cosHalf && los(px, py, g.x, g.y)) lit = true;
       }
       if ((g.type === 2 && !g.grounded) || g.state === 'erschrocken') lit = false;
-      if (lit) {
+      if (g.type === 3) lit = dazzle(g, lit, dt);
+      if (g.type === 2) catchHopper(g, lit, dt);
+      else if (lit) {
         const prox = 1.25 - 0.6 * (d / lampR);
-        g.prog += dt * lamp.chg * prox * g.rate;
-        if (g.type === 1) sayOnce('lit1', 'Funki', 'Gut! Halte das Licht auf ihn, bis er bunt wird.', 4500);
+        g.prog += dt * lamp.chg * prox * g.rate * (g.type === 1 ? (!moving ? CALM : tricky.hide ? RESTLESS : 1) : 1);
+        if (g.type === 1) {
+          if (moving) sayOnce('calm1', 'Funki', g.name + ' mag es ruhig. Bleib stehen, dann wird er schneller bunt.', 4500);
+          else sayOnce('lit1', 'Funki', 'Gut! Halte das Licht ruhig auf ihn, bis er bunt wird.', 4500);
+        }
         litGhost(g);
       } else if (g.state !== 'erschrocken') g.prog = Math.max(Math.min(g.prog, trust(g)), g.prog - 0.3 * dt);
       /* Versteckte Geister und Schüchterne zeigen nur ihre Augen. */
@@ -641,8 +650,39 @@ var GameLogic = (function () {
     return best;
   }
 
-  /* Das Vertrauen aus früheren Begegnungen bleibt. */
-  function trust(g) { return g.fled * 0.2; }
+  /* Das Vertrauen aus früheren Begegnungen bleibt. Beim Hüpfer zählt, wie oft er schon erwischt wurde. */
+  function trust(g) { return g.type === 2 ? g.catches / CATCHES : g.trust; }
+
+  /* Fangen: Pro Landung zählt ein Treffer. Danach hüpft er davon, beim dritten Mal wird er ein Freund. */
+  function catchHopper(g, lit, dt) {
+    if (!g.grounded) { g.caught = false; g.litFor = 0; }
+    if (lit) litGhost(g);
+    if (lit && !g.caught && g.catches < CATCHES && (g.litFor += dt * lamp.chg) >= CATCH_TIME) {
+      g.caught = true; g.catches++;
+      progress();
+      const left = CATCHES - g.catches;
+      if (left) emit('sound', 'note' + left);
+      if (left && g.fled < tricky.flee[2]) startle(g);
+      else if (left) {
+        calm(g);
+        if (tricky.hide) hopAside(g, 4.5);
+        if (hold <= 0) note('Erwischt! Noch ' + (left === 1 ? 'einmal' : 'zweimal') + '.', 2000);
+      }
+    }
+    const goal = trust(g);
+    g.prog = g.prog < goal ? Math.min(goal, g.prog + dt * 1.5) : Math.max(goal, g.prog - 0.3 * dt);
+  }
+
+  /* Helles Licht blendet den Schüchternen: Er macht die Augen zu und huscht dann davon.
+     Liefert, ob das Licht ihm gut tut. */
+  function dazzle(g, lit, dt) {
+    g.dazzled = lit && lightLvl > 0 && tricky.hide;
+    if (!g.dazzled) { g.glare = Math.max(0, g.glare - dt); return lit; }
+    g.glare += dt;
+    sayOnce('glare', 'Funki', 'Das ist ' + g.name + ' zu hell! Tipp auf die Laterne oder drück 1, dann leuchtet sie sanft.', 5000);
+    if (g.glare > GLARE && g.fled < tricky.flee[3]) { g.glare = 0; g.dazzled = false; startle(g); }
+    return false;
+  }
 
   function settle(g) {
     const c = cellOf(g);
@@ -659,7 +699,9 @@ var GameLogic = (function () {
     g.state = 'erschrocken'; g.scare = 0.4; g.fled++; g.nest = [nest.x, nest.y];
     setPath(g, nest.path);
     progress();
-    if (g.type !== 3) emit('sound', 'startle');
+    if (g.type === 3) return; /* Er flieht leise. Warum, sagt Funki dort, wo er erschrickt. */
+    g.trust += 0.2;
+    emit('sound', 'startle');
     sayOnce('startle', 'Funki', g.name + ' ist noch scheu und versteckt sich. Such ihn noch einmal!', 5000);
   }
 
@@ -674,7 +716,8 @@ var GameLogic = (function () {
     if (g.state !== 'neugierig') return;
     g.path = [];
     if (g.fled >= tricky.flee[g.type]) calm(g);
-    else if (g.prog >= trust(g) + 0.3) startle(g);
+    /* Hüpfer und Schüchterner fliehen nicht vor dem Licht an sich, siehe catchHopper und dazzle. */
+    else if (g.type === 1 && g.prog >= trust(g) + 0.3) startle(g);
   }
 
   /* Im einfachen Level schwebt der Flüsterer hin und her. */
@@ -717,12 +760,26 @@ var GameLogic = (function () {
         if (pathToChild(g, 10)) { g.state = 'neugierig'; g.away = 0; g.think = 0; }
       }
     } else if (g.state === 'neugierig') curious(g, T, d, dt);
+    else walk(g, T.walk, dt); /* zutraulich: Nur der Hüpfer springt nach jedem Treffer ein Feld weiter. */
+  }
+
+  /* Der Hüpfer springt auf ein Feld nebenan, höchstens max vom Kind entfernt. */
+  function hopAside(g, max) {
+    const c = cellOf(g), open = SIDES.map((o) => [c[0] + o[0], c[1] + o[1]]).filter(function (o) {
+      const far = Math.hypot(o[0] + 0.5 - px, o[1] + 0.5 - py);
+      return !isSolid(o[0], o[1]) && far > 1.5 && far < max;
+    });
+    if (open.length) setPath(g, [open[Math.floor(time) % open.length]]);
   }
 
   function curious(g, T, d, dt) {
     const sees = d < T.notice + 2 && los(px, py, g.x, g.y);
     /* Dem Schüchternen darf man nicht zu nahe kommen. */
-    if (g.type === 3 && d < 1.2 && g.fled < tricky.flee[3]) { startle(g); return; }
+    if (g.type === 3 && d < SHY_NEAR && g.fled < tricky.flee[3]) {
+      startle(g);
+      if (g.state === 'erschrocken') sayOnce('near', 'Funki', 'Huch, das war zu nah! Lass ' + g.name + ' etwas Platz und leuchte von weiter weg.', 5000);
+      return;
+    }
     if (sees && d <= T.watch) {
       g.away = 0;
       /* Der Hüpfer spielt: Er springt auf ein Feld nebenan. Beim Anleuchten bleibt er stehen. */
@@ -730,11 +787,7 @@ var GameLogic = (function () {
         if (!g.play) { g.play = true; g.path = []; }
         if (!g.path.length && g.think <= 0) {
           g.think = 2.2;
-          const c = cellOf(g), open = SIDES.map((o) => [c[0] + o[0], c[1] + o[1]]).filter(function (o) {
-            const far = Math.hypot(o[0] + 0.5 - px, o[1] + 0.5 - py);
-            return !isSolid(o[0], o[1]) && far > 1.5 && far < T.watch;
-          });
-          if (open.length) setPath(g, [open[Math.floor(time) % open.length]]);
+          hopAside(g, T.watch);
         }
         walk(g, T.walk, dt);
       } else g.path = [];
