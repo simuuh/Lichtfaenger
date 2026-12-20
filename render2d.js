@@ -596,7 +596,8 @@ var Render2D = (function () {
     const chestCol = { b: '#5a3218', w: '#a8642c', g: '#f5c542', k: '#2a1a10', y: '#fff2a8', r: '#ff8ac0', c: '#8ad0ff' };
     SPR.chest = [
       mkSprite(18, 12, (g) => { pat(g, lid, chestCol, 0, 0); pat(g, trunk, chestCol, 0, 4); }),
-      mkSprite(18, 16, (g) => { pat(g, lid, chestCol, 0, 0); pat(g, ['bkkkkkkkkkkkkkkkkb', 'bkkykkkrkkkykkckkb', 'bkyyykrrrkyyykccykb', 'byyyyyyyyyyyyyyyyb'], chestCol, 0, 4); pat(g, trunk, chestCol, 0, 8); })
+      mkSprite(18, 16, (g) => { pat(g, lid, chestCol, 0, 0); pat(g, ['bkkkkkkkkkkkkkkkkb', 'bkkykkkrkkkykkckkb', 'bkyyykrrrkyyykccykb', 'byyyyyyyyyyyyyyyyb'], chestCol, 0, 4); pat(g, trunk, chestCol, 0, 8); }),
+      mkSprite(18, 16, (g) => { pat(g, lid, chestCol, 0, 0); for (let y = 4; y < 8; y++) pat(g, ['bkkkkkkkkkkkkkkkkb'], chestCol, 0, y); pat(g, trunk, chestCol, 0, 8); })
     ];
     SPR.star = mkSprite(14, 14, function (g) {
       pat(g, [
@@ -883,7 +884,9 @@ var Render2D = (function () {
     const list = [];
     items.forEach(function (it, i) {
       if (it.type === 'T') {
-        list.push({ x: it.x, y: it.y, spr: SPR.chest[it.taken ? 1 : 0], scale: it.taken ? 0.42 : 0.32, emit: 0.2, glow: [255, 210, 90], glowR: 1.2, glowI: it.taken ? 0.6 : 0.2, shadow: 0.8 });
+        /* Kurz nach dem Öffnen ist der Schatz herausgenommen. */
+        const empty = it.taken && time - it.opened > 2.4;
+        list.push({ x: it.x, y: it.y, spr: SPR.chest[empty ? 2 : it.taken ? 1 : 0], scale: it.taken ? 0.42 : 0.32, emit: 0.2, glow: [255, 210, 90], glowR: 1.2, glowI: empty ? 0 : it.taken ? 0.6 : 0.2, shadow: 0.8 });
         return;
       }
       if (it.type === 'L') {

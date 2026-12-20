@@ -5,7 +5,7 @@ Offene Punkte nach aktuellem Stand. Erledigtes steht in der Git-Historie und nic
 ## Als Nächstes, in dieser Reihenfolge
 
 - **Geister-Designer:** Kinder gestalten eigene Geister und setzen sie in ihre Levels. Anforderung: `docs/geister-designer.md`.
-- **Ton:** Bessere Effekte und Musik pro Thema. Zusätzliche Geräusche für Tiere, Geister und Umgebungsobjekte.
+- **Ton:** Bessere Effekte. Zusätzliche Geräusche für Tiere, Geister und Umgebungsobjekte.
 
 ## Niedrige Priorität
 

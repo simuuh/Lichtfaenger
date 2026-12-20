@@ -92,6 +92,8 @@ var GameLogic = (function () {
   let pushCd = 0, fauna = { list: [] };
   const said = {};
   const keys = {};
+  /* Joystick: x dreht (rechts positiv), y läuft (vorwärts positiv), je -1 bis 1 */
+  const stick = { x: 0, y: 0 };
   const SPEEDS = [
     { name: 'Langsam', move: 1.1, turn: 0.85 },
     { name: 'Normal', move: 1.6, turn: 1.25 },
@@ -403,11 +405,11 @@ var GameLogic = (function () {
   function update(dt) {
     time += dt;
     const sp = SPEEDS[speedIdx];
-    const turn = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+    const turn = Math.max(-1, Math.min(1, (keys.right ? 1 : 0) - (keys.left ? 1 : 0) + stick.x));
     angVel += (turn * sp.turn - angVel) * Math.min(1, dt * 9);
     ang += angVel * dt;
     setDir();
-    let fwd = (keys.up ? 1 : 0) - (keys.down ? 0.7 : 0);
+    let fwd = (keys.up ? 1 : 0) - (keys.down ? 0.7 : 0) + stick.y * (stick.y < 0 ? 0.7 : 1);
     let str = ((keys.sr ? 1 : 0) - (keys.sl ? 1 : 0)) * 0.8;
     const tl = Math.hypot(fwd, str);
     if (tl > 1) { fwd /= tl; str /= tl; }
@@ -494,7 +496,7 @@ var GameLogic = (function () {
       if (Math.hypot(it.x - px, it.y - py) < 0.55) {
         it.taken = true; progress(); emit('sound', 'pickup');
         if (it.type === 'K') { keyCount++; say('Funki', 'Ein Schlüssel! Damit kannst du eine Tür öffnen.', 4000); }
-        else if (it.type === 'O') { oil = Math.min(OIL_MAX, oil + 50); say('Funki', 'Öl! Mit Taste 2 leuchtet die Laterne ganz hell.', 3500); }
+        else if (it.type === 'O') { oil = Math.min(OIL_MAX, oil + 50); say('Funki', 'Öl! Tipp auf die Laterne oder drück 2, dann leuchtet sie ganz hell.', 3500); }
         else { stars++; say('Funki', 'Ein Stern! ' + stars + ' von ' + starTotal + '.', 2500); }
       }
     }
@@ -517,7 +519,7 @@ var GameLogic = (function () {
 
     if (time - lastProgress > 40) {
       const hints = [
-        'Tipp: Mit Taste 2 leuchtet die Laterne ganz hell. Das braucht Öl.',
+        'Tipp: Tipp auf die Laterne oder drück 2, dann leuchtet sie ganz hell. Das braucht Öl.',
         'Tipp: Geister werden bunt, wenn du sie lange genug anleuchtest.',
         'Tipp: Mit V wechselst du zwischen Schulterblick und Ego-Sicht.',
         'Tipp: Goldene Schlüssel öffnen die leuchtenden Türen.'
@@ -881,10 +883,10 @@ var GameLogic = (function () {
     get third() { return third; }, set third(v) { third = v; },
     get lightLvl() { return lightLvl; }, set lightLvl(v) { lightLvl = v; },
     get speedName() { return SPEEDS[speedIdx].name; },
-    OIL_MAX: OIL_MAX, keys: keys,
+    OIL_MAX: OIL_MAX, keys: keys, stick: stick,
     load: loadLevel, update: update, say: say, note: note, repeat: repeat, hush: hush, talk: talk, facing: facing, isSolid: isSolid, sees: (x, y) => los(px, py, x, y),
     refresh: function () { setDir(); updateLamp(); },
-    releaseKeys: function () { for (const k in keys) keys[k] = false; },
+    releaseKeys: function () { for (const k in keys) keys[k] = false; stick.x = stick.y = 0; },
     setLight: function (i) {
       if (i && oil <= 0) { say('Funki', NO_OIL, 5000); return; }
       lightLvl = i; progress();

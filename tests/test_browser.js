@@ -35,6 +35,20 @@ async function scenario() {
   fire('pointerup');
   out.longPress = out.longPress && lf.keys.up === false;
 
+  /* Joystick: runter läuft rückwärts, seitlich dreht, loslassen hält an. Die Laterne schaltet hell und normal. */
+  const stick = $('stick'); stick.style.display = 'block';
+  const sr = stick.getBoundingClientRect();
+  const push = (type, x, y) => stick.dispatchEvent(new PointerEvent(type, { clientX: sr.left + sr.width * x, clientY: sr.top + sr.height * y, pointerId: 7, pointerType: 'touch', bubbles: true }));
+  const st = lf.game.stick;
+  push('pointerdown', 0.5, 0.5); out.stick = [st.x === 0 && st.y === 0];
+  push('pointermove', 0.55, 1); out.stick.push(st.y < -0.9 && st.x === 0);
+  push('pointermove', 1, 0.5); out.stick.push(st.x > 0.9 && Math.abs(st.y) === 0);
+  push('pointermove', 0.5, 0); out.stick.push(st.y > 0.9);
+  push('pointerup', 0.5, 0); out.stick.push(st.x === 0 && st.y === 0);
+  stick.style.display = '';
+  const lamp = () => { $('lampBtn').click(); return lf.game.lightLvl + $('lampBtn').getAttribute('aria-pressed'); };
+  out.lamp = [lamp(), lamp()];
+
   /* Wischen: ein Viertel der Bildbreite dreht um 90 Grad, ein zweiter Finger stört nicht. Die Maus bleibt fein. */
   const cv = $('screen'), wide = cv.clientWidth;
   const point = (type, x, id, kind) => cv.dispatchEvent(new PointerEvent(type, { clientX: x, clientY: 20, pointerId: id, pointerType: kind, bubbles: true }));
@@ -82,6 +96,22 @@ async function scenario() {
   out.full = out.full && full();
   $('fullBtn').click();
   out.full = out.full && !full();
+
+  /* Auch der Knopf «Menü» im Gewinnbild beendet das Vollbild, sonst kommt danach kein Klick mehr an. */
+  lf.start(0); $('fullBtn').click();
+  $('askLeave').click(); $('winMenu').click();
+  out.fullWin = !full() && !$('menu').hidden;
+  lf.start(0); $('fullBtn').click();
+
+  /* Musik passt zum Thema, M schaltet Musik und Ton um, im Menü ist es still. */
+  const tones = [];
+  for (let i = 0; i < 5; i++) { lf.start(i); tones.push(lf.music() === LevelTools.parse(LevelTools.EXAMPLES[i].text).theme); }
+  const m = () => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'm' })); return [$('muteBtn').textContent, !!lf.music()]; };
+  out.music = [tones.every(Boolean), m(), m(), m()];
+  localStorage.removeItem('lf_sound');
+  $('menuBtn').click(); out.music.push(lf.music());
+  $('toEditor').click(); $('edTest').click();
+  await new Promise((r) => setTimeout(r, 50));
 
   /* Kürzester Weg vom Start zum Ausgang, dann wirklich hinlaufen. */
   const lv = SentenceLang.compile(text).parsed;
@@ -201,7 +231,10 @@ test('Menü → Editor → Testen → Gewinnen, ohne WebGL in 2D', { skip }, asy
   assert.deepEqual(errors.filter((e) => !/WebGL/.test(e)), []);
   assert.equal(out.examples.length, 5);
   for (const e of out.examples) { assert.equal(e.playing, true); assert.equal(e.is3d, false); assert.ok(e.colors > 50, 'Bild fast leer: ' + e.colors); }
-  for (const k of ['menu', 'editor', 'game', 'longPress', 'full', 'won', 'backInEditor']) assert.equal(out[k], true, k + ' ' + JSON.stringify(out));
+  for (const k of ['menu', 'editor', 'game', 'longPress', 'full', 'fullWin', 'won', 'backInEditor']) assert.equal(out[k], true, k + ' ' + JSON.stringify(out));
+  assert.deepEqual(out.stick, [true, true, true, true, true]);
+  assert.deepEqual(out.lamp, ['1true', '0false']);
+  assert.deepEqual(out.music, [true, ['Ohne Musik', false], ['Ton aus', false], ['Ton an', true], null]);
   assert.deepEqual(out.again, ['', 'Text B', 'Text A']);
   assert.deepEqual(out.gallery, [true, 1, 9, 'Deine Geisterfreunde (1 von 9)', true, true, 'toGallery']);
   assert.deepEqual(out.chest, [true, true, false, 'rosa', '{"have":["rosa"],"use":"rosa"}', 'warm', 'Rosa', true, 1]);

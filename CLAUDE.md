@@ -15,6 +15,7 @@ Statische Seite ohne Build und Framework. `index.html` muss per Doppelklick lauf
 | `sentences.js` | `SentenceLang`: übersetzt deutsche Sätze ins Zeichen-Format (`compile`, `describe`). |
 | `logic.js` | `GameLogic.create(emit)`: Zustand und Ablauf ohne DOM, läuft in Node. Meldet Text, Ton und Sieg als Ereignisse. |
 | `critters.js` | `Critters`: Tiere als Dekoration, ohne DOM. `LIVES` sagt, welche Tiere in welchem Thema leben (drinnen und draussen getrennt). |
+| `music.js` | `Music`: ein Lied pro Thema als Noten (`SONGS`), im Browser erzeugt. `bar(theme, n)` läuft in Node. |
 | `render2d.js` | `Render2D.create(canvas, G)`: Raycaster 320x180, Rückfall und Stufe «Niedrig». |
 | `render3d.js` | `Render3D.create(canvas, G, quality)`: Three.js. `STYLES` beschreibt die Themen, `THEMES` nennt die in 3D fertigen. |
 | `game.js` | Oberfläche: Menü, Editor, Eingabe, Ton, HUD, Grafikstufen, Test-API `window.__lf`. |
@@ -55,9 +56,11 @@ Verbindungen: `Gang` (offen), `Tür` (Schlüssel), `Geheimgang` (Geheimwand).
 - Niemand bleibt stecken: Ist an einer Tür kein Schlüssel mehr erreichbar, erscheint ein Geheimstein, der sie beim Anleuchten öffnet.
 
 - Texte: `say` merkt sich den Text, Knopf «Nochmal» und Taste R holen ihn zurück. `note` ist für kurze Meldungen ohne Merken. Erzählt ein Geist, unterbrechen ihn Tipps nicht.
+- Ton (Taste M, `lf_sound`): alles, nur Geräusche, aus. Musik läuft nur im Spiel, im Gewinnbild leiser.
 - Antippen (oder Taste H): Freunde erzählen nochmals, bei anderen hilft Funki.
 - Galerie (`lf_friends`): neun Geister aus `GameLogic.FRIENDS`. Jedes Beispiel beginnt mit anderen Namen.
-- Truhen öffnen sich, wenn man davorsteht. Jedes Beispiel schaltet seine Laternenfarbe frei (`GameLogic.TINTS`, `lf_tints`, Taste L), eigene Levels geben nur Glitzer und Öl. Die Farbe ändert nur das Aussehen.
+- Anzeige oben links im Bild: Laterne (Antippen schaltet hell/normal, Ring zeigt das Öl), dann Schlüssel, Freunde, Sterne, Fundstücke. Auf Touchgeräten steuert ein Joystick (`G.stick`). Auf dem Handy nur quer und gleich im Vollbild, im Hochformat pausiert das Spiel (`UPRIGHT`).
+- Truhen öffnen sich, wenn man davorsteht, und sind danach leer. Jedes Beispiel schaltet seine Laternenfarbe frei (`GameLogic.TINTS`, `lf_tints`, Taste L), eigene Levels geben nur Glitzer und Öl. Die Farbe ändert nur das Aussehen.
 - Fundstücke (`GameLogic.FINDS`, `lf_finds`): Kristalle hebt man auf, Blumen blühen im Licht auf, Falter fliegen zum Licht. Jedes Beispiel hat von jeder Sorte genau eines, eigene Levels zählen nicht für die Sammlung. Eine volle Sorte gibt Kopfschmuck (`GameLogic.HATS`, `G.hat`), nur fürs Aussehen.
 - Neuer Freund: `g.joy` läuft von 0 bis 1, solange feiert er an Ort und Stelle (Drehung, Lichtring, Sterne). Danach läuft er mit.
 - Tiere haben keinen Einfluss auf das Spiel: Niemand stösst an sie.
@@ -76,6 +79,7 @@ Verbindungen: `Gang` (offen), `Tür` (Schlüssel), `Geheimgang` (Geheimwand).
 Nach jeder Änderung: `node --check` für geänderte JS-Dateien und `node --test tests/test_*.js`.
 
 - `test_levels.js`, `test_sentences.js`, `test_logic.js`: reine Logik in Node.
+- `test_music.js`: Takte gehen auf, Töne passen zur Tonlage.
 - `test_ghosts.js`: Verhalten der Geister. Ein Bot befreundet in jedem Beispiel auf jeder Stufe alle.
 - `test_critters.js`: Tiere bleiben auf freiem Boden, drinnen andere als draussen.
 - `test_browser.js`: Menü → Editor → Testen → Gewinnen, ohne WebGL in 2D.

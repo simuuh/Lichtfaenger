@@ -8,12 +8,33 @@
 
   /* ---------- Ton ---------- */
 
-  let actx = null, muted = false;
+  /* Knopf und Taste M: alles, nur Geräusche, nichts */
+  const SOUND = { alles: 'Ton an', geraeusche: 'Ohne Musik', aus: 'Ton aus' };
+  let actx = null, sound = 'alles';
+  try { const s = localStorage.getItem('lf_sound'); if (SOUND[s]) sound = s; } catch (e) { /* egal */ }
+  function audio() {
+    if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === 'suspended' && !document.hidden) actx.resume();
+    return actx;
+  }
+  const music = Music.create(audio);
+  function playMusic() { if (sound === 'alles' && current && !$('game').hidden) music.play(current.theme); else music.stop(); }
+  function cycleSound() {
+    const list = Object.keys(SOUND);
+    sound = list[(list.indexOf(sound) + 1) % list.length];
+    $('muteBtn').textContent = SOUND[sound];
+    try { localStorage.setItem('lf_sound', sound); } catch (e) { /* egal */ }
+    playMusic();
+    G.note({ alles: 'Musik und Geräusche sind an.', geraeusche: 'Nur Geräusche, keine Musik.', aus: 'Der Ton ist aus.' }[sound]);
+  }
+  /* Im Hintergrund schweigt das Spiel. */
+  document.addEventListener('visibilitychange', function () {
+    if (actx) { const r = document.hidden ? actx.suspend() : actx.resume(); if (r && r.catch) r.catch(function () { /* egal */ }); }
+  });
   function beep(f, d, type, vol, slide) {
-    if (muted) return;
+    if (sound === 'aus') return;
     try {
-      if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
-      if (actx.state === 'suspended') actx.resume();
+      audio();
       const o = actx.createOscillator(), g = actx.createGain(), now = actx.currentTime;
       o.type = type || 'sine';
       o.frequency.setValueAtTime(f, now);
@@ -52,6 +73,9 @@
     win: finishLevel
   };
   const TOUCH = window.matchMedia('(pointer: coarse)').matches;
+  /* Auf dem Handy spielt man nur quer. Im Hochformat wartet das Spiel und zeigt «Dreh dein Handy quer». */
+  const UPRIGHT = window.matchMedia('(pointer: coarse) and (orientation: portrait) and (max-width: 640px)');
+  const PHONE = UPRIGHT.matches || window.matchMedia('(pointer: coarse) and (max-height: 500px)').matches;
   const G = GameLogic.create(function (type, data) { on[type](data); });
 
   /* ---------- Galerie: wen das Kind schon kennt ---------- */
@@ -113,6 +137,7 @@
     if (!tints.have.length) { G.note('Andere Farben für die Laterne stecken in Schatztruhen.', 3000); return; }
     const list = ['warm'].concat(tints.have);
     useTint(list[(list.indexOf(tints.use) + 1) % list.length]);
+    G.note('Laternenfarbe: ' + G.tint.name);
   }
   /* Jedes Beispiel hat seine eigene Farbe. In eigenen Levels gibt es Glitzer und Öl. */
   function openChest() {
@@ -120,7 +145,7 @@
     if (!t || tints.have.indexOf(t.id) >= 0) { G.say('Funki', 'Eine Truhe voller Glitzer! Und etwas Öl ist auch dabei.', 4500); return; }
     tints.have.push(t.id);
     useTint(t.id);
-    G.say('Funki', 'Ein Schatz! Deine Laterne hat eine neue Farbe: ' + t.name + '. ' + (TOUCH ? 'Tipp oben auf den Farbknopf, um zu wechseln.' : 'Mit L wechselst du.'), 6500);
+    G.say('Funki', 'Ein Schatz! Deine Laterne hat eine neue Farbe: ' + t.name + '. ' + (TOUCH ? 'Tipp auf den Farbpunkt bei der Laterne, um zu wechseln.' : 'Mit L wechselst du.'), 6500);
   }
   useTint(tints.use);
 
@@ -229,6 +254,7 @@
     slow = 0; frames = 0;
   }
 
+  let titleTimer = 0;
   function loadLevel(parsed) {
     /* Beispiele werden von Level zu Level kniffliger, ausser sie nennen ihre Stufe selbst. Eigene Levels sind mittel. */
     const ex = source === 'example' ? LevelTools.EXAMPLES[sourceIndex] : null;
@@ -241,8 +267,11 @@
     bubble.hidden = true;
     $('compass').hidden = true;
     $('hudTitle').textContent = parsed.name;
+    $('hudTitle').hidden = false;
+    clearTimeout(titleTimer);
+    titleTimer = setTimeout(function () { $('hudTitle').hidden = true; }, 4000);
     setTimeout(function () {
-      if (playing) G.say('Funki', 'Hallo! ' + (TOUCH ? 'Halte «Laufen» gedrückt, dann läufst du. Wisch im Bild, um dich zu drehen.' : 'Mit W A S D oder den Pfeilen läufst du.') + ' Leuchte die Geister an, dann werden sie deine Freunde.', 7500);
+      if (playing) G.say('Funki', 'Hallo! ' + (TOUCH ? 'Schieb den goldenen Kreis, dann läufst du. Wisch im Bild, um dich zu drehen.' : 'Mit W A S D oder den Pfeilen läufst du.') + ' Leuchte die Geister an, dann werden sie deine Freunde.', 7500);
     }, 400);
   }
 
@@ -270,6 +299,7 @@
     playing = false;
     $('ask').hidden = true;
     exitLock();
+    music.quiet();
     sfx.win();
     $('winTitle').textContent = 'Geschafft!';
     $('winText').textContent = 'Freunde: ' + G.friends + ' von ' + G.ghosts.length + '. Sterne: ' + G.stars + ' von ' + G.starTotal + '.' +
@@ -286,13 +316,15 @@
   }
 
   function updateHud() {
-    $('oilFill').style.width = (G.oil / G.OIL_MAX * 100).toFixed(0) + '%';
+    const oil = Math.round(G.oil / G.OIL_MAX * 100), label = 'Helles Licht, Öl ' + Math.ceil(oil / 10) * 10 + ' Prozent';
+    $('oilRing').setAttribute('stroke-dasharray', oil + ' 100');
+    $('lampBtn').setAttribute('aria-pressed', String(G.lightLvl === 1));
+    if ($('lampBtn').getAttribute('aria-label') !== label) $('lampBtn').setAttribute('aria-label', label);
     $('hudKeys').textContent = String(G.keyCount);
     $('hudFriends').textContent = G.friends + '/' + G.ghosts.length;
     $('hudStars').textContent = G.stars + '/' + G.starTotal;
     $('hudFindBox').hidden = !G.findTotal;
     $('hudFinds').textContent = G.finds + '/' + G.findTotal;
-    for (let i = 0; i < 2; i++) $('lamp' + (i + 1)).setAttribute('aria-pressed', String(G.lightLvl === i));
     $('camBtn').textContent = G.third ? 'Schulterblick' : 'Ego-Sicht';
     $('speedBtn').textContent = 'Tempo: ' + G.speedName;
     if (G.showExit) {
@@ -318,7 +350,8 @@
       requestAnimationFrame(frame);
       return;
     }
-    if (playing) {
+    if (playing && UPRIGHT.matches) G.releaseKeys();
+    else if (playing) {
       step(dt);
       if (playing) { if ((hudTick++ % 3) === 0) updateHud(); }
     } else if (G.map.length && !$('game').hidden) {
@@ -355,7 +388,7 @@
     else if (e.key === 'h' || e.key === 'H') greet();
     else if (e.key === 'r' || e.key === 'R') G.repeat();
     else if (e.key === 'f' || e.key === 'F') toggleFull();
-    else if (e.key === 'm' || e.key === 'M') { muted = !muted; $('muteBtn').textContent = muted ? 'Ton aus' : 'Ton an'; }
+    else if (e.key === 'm' || e.key === 'M') cycleSound();
     else if (e.key === 'Escape') backToMenu();
     else return;
     e.preventDefault();
@@ -398,7 +431,7 @@
     $('mouseHint').textContent = 'Maus-Steuerung geht hier nicht. Zieh mit gedrückter Maustaste.';
   });
   if (TOUCH) {
-    $('mouseHint').textContent = 'Halte «Laufen» gedrückt. Wisch im Bild, um dich umzuschauen.';
+    $('mouseHint').textContent = 'Schieb den goldenen Kreis zum Laufen. Wisch im Bild, um dich umzuschauen.';
   }
   [canvas, canvas3d].forEach(function (canvas) {
   canvas.addEventListener('pointerdown', function (e) {
@@ -446,14 +479,44 @@
     // Safari öffnet sonst beim langen Drücken Lupe und Textauswahl
     b.addEventListener('touchstart', function (e) { if (e.cancelable) e.preventDefault(); }, { passive: false });
   });
+
+  /* Joystick für den Finger. In der Mitte und knapp neben der Geraden passiert nichts, so läuft man leicht geradeaus. */
+  (function () {
+    const el = $('stick'), knob = $('knob');
+    let id = null;
+    const soft = (v, dead) => Math.sign(v) * Math.max(0, Math.abs(v) - dead) / (1 - dead);
+    function move(e) {
+      if (e.pointerId !== id) return;
+      const r = el.getBoundingClientRect(), reach = r.width * 0.36;
+      let x = (e.clientX - r.left - r.width / 2) / reach, y = (e.clientY - r.top - r.height / 2) / reach;
+      const d = Math.max(1, Math.hypot(x, y));
+      x /= d; y /= d;
+      knob.style.transform = 'translate(' + x * reach + 'px,' + y * reach + 'px)';
+      G.stick.x = soft(x, 0.3); G.stick.y = -soft(y, 0.2);
+    }
+    function end(e) {
+      if (e.pointerId !== id) return;
+      id = null; knob.style.transform = '';
+      G.stick.x = G.stick.y = 0;
+    }
+    el.addEventListener('pointerdown', function (e) {
+      if (id !== null) return;
+      id = e.pointerId;
+      try { el.setPointerCapture(id); } catch (x) { /* egal */ }
+      move(e); e.preventDefault();
+    });
+    el.addEventListener('pointermove', move);
+    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((t) => el.addEventListener(t, end));
+    el.addEventListener('touchstart', function (e) { if (e.cancelable) e.preventDefault(); }, { passive: false });
+  })();
   // Langes Drücken gilt auf dem Tablet als Rechtsklick: im Spiel kein Kontextmenü
   $('game').addEventListener('contextmenu', function (e) { e.preventDefault(); });
 
   /* ---------- Vollbild ---------- */
 
   /* Die Klasse füllt das Fenster, auch wo der Browser kein echtes Vollbild erlaubt (iPhone).
-     wantFull merkt sich die Wahl, damit das nächste Level wieder gross startet. */
-  let wantFull = false;
+     wantFull merkt sich die Wahl, damit das nächste Level wieder gross startet. Auf dem Handy von Anfang an. */
+  let wantFull = PHONE;
   const fullElement = () => document.fullscreenElement || document.webkitFullscreenElement;
   function setFull(want) {
     const el = $('game');
@@ -488,6 +551,8 @@
     $('finds').hidden = view !== 'finds';
     $('editor').hidden = view !== 'editor';
     $('game').hidden = view !== 'game';
+    /* Ein ausgeblendetes Spiel im Vollbild schluckt jeden Klick. Darum endet beides hier. */
+    if (view !== 'game') { setFull(false); music.stop(); }
   }
 
   function startParsed(parsed, src, idx) {
@@ -497,6 +562,7 @@
     playing = true;
     G.releaseKeys();
     loadLevel(parsed);
+    playMusic();
     updateHud();
     $('screen').scrollIntoView({ block: 'nearest' });
   }
@@ -504,7 +570,6 @@
   function backToMenu() {
     playing = false;
     exitLock();
-    setFull(false);
     G.releaseKeys();
     show(source === 'custom' ? 'editor' : 'menu');
     if (source === 'custom') refreshEditor();
@@ -736,14 +801,16 @@
       renderSaved();
     });
     $('menuBtn').addEventListener('click', backToMenu);
+    $('turnMenu').addEventListener('click', backToMenu);
     $('tintBtn').addEventListener('click', cycleTint);
     $('again').addEventListener('click', G.repeat);
     $('camBtn').addEventListener('click', toggleCam);
     $('speedBtn').addEventListener('click', cycleSpeed);
     $('gfxBtn').addEventListener('click', cycleQuality);
     $('gfxBtn').textContent = 'Grafik: ' + QUALITY[quality];
-    $('muteBtn').addEventListener('click', function () { muted = !muted; $('muteBtn').textContent = muted ? 'Ton aus' : 'Ton an'; });
-    for (let i = 0; i < 2; i++) $('lamp' + (i + 1)).addEventListener('click', function () { G.setLight(i); });
+    $('muteBtn').addEventListener('click', cycleSound);
+    $('muteBtn').textContent = SOUND[sound];
+    $('lampBtn').addEventListener('click', function () { G.setLight(G.lightLvl ? 0 : 1); updateHud(); });
     $('askStay').addEventListener('click', stay);
     $('askLeave').addEventListener('click', finishLevel);
     $('winAgain').addEventListener('click', function () {
@@ -775,6 +842,7 @@
     secret: function () { return G.secret; },
     slabs: function () { return G.slabs; },
     keys: keys,
+    music: music.playing,
     game: G
   };
 })();

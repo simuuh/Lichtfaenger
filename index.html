@@ -29,7 +29,7 @@ button:hover{border-color:var(--gold)}button:focus-visible,textarea:focus-visibl
 <style>
 #menu .box{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin-bottom:14px}
 #menu .big{display:block;width:100%;text-align:left;font-size:18px;padding:14px 16px;margin:0 0 10px;border-color:#3a3a66}
-#menu h3{margin:14px 0 8px;font-size:18px}
+#menu .box>.big:last-child,#exampleBtns>:last-child{margin-bottom:0}
 #menu ul{margin:6px 0 0;padding-left:20px;color:var(--muted)}
 #menu li{margin:2px 0}
 #menu kbd{background:#23233f;border:1px solid var(--line);border-radius:4px;padding:0 6px;font:13px ui-monospace,monospace;color:var(--text)}
@@ -38,23 +38,29 @@ button:hover{border-color:var(--gold)}button:focus-visible,textarea:focus-visibl
 <div class="box">
 <h2>Spielen</h2>
 <div id="exampleBtns"></div>
+</div>
+<div class="box">
+<h2>Deine Sammlung</h2>
+<button id="toGallery" class="big">Deine Geisterfreunde</button>
+<button id="toFinds" class="big">Deine Fundstücke</button>
+</div>
+<div class="box">
+<h2>Eigene Levels</h2>
 <div id="mineBox" hidden>
-<h3>Deine Levels</h3>
 <div id="mineBtns"></div>
 </div>
 <button id="toEditor" class="big accent">Eigenes Level bauen</button>
-<button id="toGallery" class="big">Deine Geisterfreunde</button>
-<button id="toFinds" class="big" style="margin-bottom:0">Deine Fundstücke</button>
 </div>
 <div class="box">
 <h2>Steuerung</h2>
 <ul>
 <li><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> oder Pfeiltasten: laufen und drehen, <kbd>Q</kbd> <kbd>E</kbd>: seitlich gehen</li>
 <li><kbd>1</kbd> <kbd>2</kbd>: Laterne normal oder hell (hell braucht Öl), <kbd>L</kbd>: Laternenfarbe wechseln</li>
-<li><kbd>V</kbd>: zwischen Schulterblick und Ego-Sicht wechseln, <kbd>T</kbd>: Tempo (langsam, normal, schnell), <kbd>M</kbd>: Ton, <kbd>R</kbd>: letzten Text nochmals zeigen, <kbd>H</kbd>: mit dem Geist vor dir reden, <kbd>F</kbd>: Vollbild, <kbd>Esc</kbd>: Menü</li>
+<li><kbd>V</kbd>: zwischen Schulterblick und Ego-Sicht wechseln, <kbd>T</kbd>: Tempo (langsam, normal, schnell), <kbd>M</kbd>: Musik und Ton, <kbd>R</kbd>: letzten Text nochmals zeigen, <kbd>H</kbd>: mit dem Geist vor dir reden, <kbd>F</kbd>: Vollbild, <kbd>Esc</kbd>: Menü</li>
 <li>Maus: ins Bild klicken, dann drehst du mit der Maus ohne Taste. Mit Esc gibst du die Maus wieder frei.</li>
 <li>Tipp oder klick auf einen Geist: Freunde erzählen nochmals, was sie gesagt haben. Ein Tipp auf den Text schliesst ihn.</li>
-<li>Auf Tablet und Handy: «Laufen» im Bild gedrückt halten, mit dem Finger über das Bild wischen dreht dich</li>
+<li>Auf Tablet und Handy: Schieb den goldenen Kreis im Bild. Hoch läuft vorwärts, runter rückwärts, seitlich drehst du dich. Wischen im Bild dreht dich auch.</li>
+<li>Tipp auf die Laterne oben im Bild: hell oder normal. Der goldene Ring zeigt, wie viel Öl du hast.</li>
 </ul>
 </div>
 <div class="box">
@@ -180,14 +186,19 @@ button:hover{border-color:var(--gold)}button:focus-visible,textarea:focus-visibl
 <section id="game" hidden>
 <style>
 #game{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-#game .hud{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-bottom:8px;font-size:15px}
-#game .chip{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:4px 10px;white-space:nowrap}
-#game .oil{display:inline-block;vertical-align:middle;width:90px;height:10px;background:#0b0b17;border:1px solid var(--line);border-radius:5px;overflow:hidden;margin-left:6px}
-#game .oil i{display:block;height:100%;width:100%;background:var(--gold)}
-#game .lamps{display:flex;gap:4px}
-#game .lamps button{padding:4px 10px}
-#game .lamps button[aria-pressed="true"]{background:var(--gold);color:#241a00;border-color:var(--gold);font-weight:600}
-#game #tintDot{display:inline-block;width:14px;height:14px;border-radius:50%;margin-right:6px;vertical-align:-2px;border:1px solid #fff}
+#game .hud{position:absolute;top:12px;left:12px;right:68px;display:flex;flex-wrap:wrap;align-items:center;gap:8px;pointer-events:none}
+#game .item{display:flex;align-items:center;gap:6px;background:rgba(14,14,28,.75);border:1px solid var(--line);border-radius:20px;padding:4px 12px 4px 8px;font-size:17px}
+#game .lampBox{position:relative;width:68px;height:68px}
+#game .lampBox:has(#tintBtn:not([hidden])){margin-right:14px}
+#game #lampBtn{display:block;width:100%;height:100%;padding:0;border:0;border-radius:50%;background:rgba(14,14,28,.8);pointer-events:auto}
+#game #lampBtn svg{display:block;width:100%;height:100%}
+#game #lampBtn .glass{fill:#2b2b4a}#game #lampBtn .rays,#game #lampBtn .large{display:none}
+#game #lampBtn[aria-pressed="true"] .glass{fill:#fff0b8}#game #lampBtn[aria-pressed="true"] .small{display:none}
+#game #lampBtn[aria-pressed="true"] .rays,#game #lampBtn[aria-pressed="true"] .large{display:inline}
+#game #tintBtn{position:absolute;right:-16px;bottom:-8px;width:36px;height:36px;padding:0;border:0;border-radius:50%;background:none;pointer-events:auto}
+#game #tintDot{display:block;width:24px;height:24px;margin:6px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 2px #0e0e1c}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#game #hudTitle{position:absolute;top:30%;left:50%;transform:translateX(-50%);max-width:90%;background:rgba(14,14,28,.8);border:1px solid var(--gold);border-radius:12px;padding:8px 20px;color:var(--gold);font-size:24px;text-align:center;pointer-events:none}
 #game .stage{position:relative;max-width:960px}
 #game canvas{display:block;width:100%;height:auto;aspect-ratio:16/9;image-rendering:pixelated;border-radius:12px;border:1px solid var(--line);background:#000;touch-action:none;cursor:grab}
 #game #screen3d{image-rendering:auto}
@@ -195,15 +206,16 @@ button:hover{border-color:var(--gold)}button:focus-visible,textarea:focus-visibl
 #game #bubble b{color:var(--gold);margin-right:6px}
 #game #again{position:absolute;right:12px;bottom:12px;width:68px;height:60px;padding:0;border-radius:12px;background:rgba(14,14,28,.7);border:1px solid var(--gold);font-size:13px;line-height:1.2}
 #game #again span{display:block;font-size:24px;line-height:1.1}
-#game #walk{display:none;position:absolute;left:12px;bottom:12px;width:88px;height:88px;padding:0;border-radius:50%;background:rgba(14,14,28,.7);border:2px solid var(--gold);color:var(--text);font-size:14px;line-height:1.2;touch-action:none}
-#game #walk span{display:block;font-size:34px;line-height:1.1}
-#game #walk.on{background:var(--gold);color:#241a00}
-@media (any-pointer:coarse){#game #walk{display:block}#game #bubble{left:112px;font-size:14px;line-height:1.35;padding:6px 10px}}
+#game #stick{display:none;position:absolute;left:12px;bottom:12px;width:116px;height:116px;border-radius:50%;background:rgba(14,14,28,.55);border:2px solid var(--gold);color:var(--gold);touch-action:none}
+#game #stick svg{position:absolute;inset:0;width:100%;height:100%}
+#game #knob{position:absolute;left:50%;top:50%;width:50px;height:50px;margin:-25px 0 0 -25px;border-radius:50%;background:var(--gold);box-shadow:0 2px 8px #000}
+@media (any-pointer:coarse){#game #stick{display:block}#game #bubble{left:140px;font-size:14px;line-height:1.35;padding:6px 10px}}
+@media (max-width:640px),(max-height:440px){#game .hud{top:8px;left:8px;gap:4px;right:56px}#game .lampBox{width:52px;height:52px}#game .item{font-size:14px;gap:3px;padding:2px 8px 2px 5px}#game .item svg{width:18px;height:18px}#game #hudTitle{font-size:18px}#game #stick{width:96px;height:96px;left:8px;bottom:8px}#game #knob{width:42px;height:42px;margin:-21px 0 0 -21px}}
 #game #compass{position:absolute;top:10px;right:12px;width:44px;height:44px;border-radius:50%;background:rgba(14,14,28,.8);border:1px solid var(--gold);text-align:center;pointer-events:none}
 #game #compassArrow{display:block;font-size:26px;line-height:42px;color:var(--gold)}
 #game #loading{position:absolute;inset:0;z-index:1;background:#0e0e1c;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:var(--gold);font-size:22px;text-align:center}
 #game #loading span{font-size:56px;line-height:1}
-#game #win,#game #ask{position:absolute;inset:0;background:rgba(10,10,22,.86);border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:16px}
+#game #win,#game #ask{position:absolute;inset:0;z-index:2;background:rgba(10,10,22,.86);border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:16px}
 #game #win h2,#game #ask h2{font-size:30px;color:var(--gold);margin:0}
 #game .pad{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;touch-action:none}
 #game .pad button{min-width:48px;min-height:44px;font-size:18px;touch-action:none}
@@ -212,29 +224,42 @@ body:has(#game.full){overflow:hidden}
 #game.full{position:fixed;inset:0;z-index:10;background:#000;display:flex;align-items:center;justify-content:center}
 #game.full .stage{flex:none;max-width:none;width:min(100vw,calc(100vh*16/9));width:min(100vw,calc(100dvh*16/9))}
 #game.full canvas{border:0;border-radius:0}
-#game.full .hud{position:absolute;z-index:2;top:8px;left:12px;right:240px;margin:0;gap:6px;font-size:14px;pointer-events:none}
-#game.full .lamps{pointer-events:auto}
+#game.full .hud{right:240px}
 #game.full .pad{position:absolute;z-index:2;top:8px;right:12px;margin:0}
 #game.full .pad>:not(#fullBtn):not(#menuBtn),#game.full #mouseHint{display:none}
 #game.full .pad button{font-size:16px}
-#game.full #walk{position:fixed;z-index:1}
+#game.full #stick{position:fixed;z-index:1}
 #game.full #compass{top:64px}
-@media (orientation:portrait){#game.full .hud{right:12px}#game.full .pad{top:auto;bottom:12px}#game.full #compass{top:10px}}
+@media (orientation:portrait){#game.full .hud{right:56px}#game.full .pad{top:auto;bottom:12px}#game.full #compass{top:10px}}
+/* Handy im Hochformat: erst drehen, dann spielen. Gleiche Bedingung wie UPRIGHT in game.js. */
+#game #turn{display:none;position:fixed;inset:0;z-index:20;background:var(--bg);flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center}
+#game #turn svg{width:110px;height:110px;color:var(--gold)}
+#game #turn h2{font-size:26px;color:var(--gold);margin:0}
+@media (pointer:coarse) and (orientation:portrait) and (max-width:640px){#game #turn{display:flex}}
 </style>
-<div class="hud">
-<span class="chip" id="hudTitle" style="color:var(--gold)">Level</span>
-<span class="chip">Öl<span class="oil"><i id="oilFill"></i></span></span>
-<span class="lamps" role="group" aria-label="Lichtstärke"><button id="lamp1" aria-pressed="true">Normal</button><button id="lamp2" aria-pressed="false">Hell</button><button id="tintBtn" title="Laternenfarbe wechseln (L)" hidden><i id="tintDot" aria-hidden="true"></i><span id="tintName">Warm</span></button></span>
-<span class="chip">Schlüssel <b id="hudKeys">0</b></span>
-<span class="chip">Freunde <b id="hudFriends">0/0</b></span>
-<span class="chip">Sterne <b id="hudStars">0/0</b></span>
-<span class="chip" id="hudFindBox" hidden>Funde <b id="hudFinds">0/0</b></span>
-</div>
 <div class="stage">
 <canvas id="screen" width="320" height="180" aria-label="Spielansicht"></canvas>
 <canvas id="screen3d" width="960" height="540" aria-label="Spielansicht" hidden></canvas>
+<div class="hud">
+<div class="lampBox">
+<button id="lampBtn" aria-pressed="false" aria-label="Helles Licht" title="Laterne hell oder normal (1, 2)"><svg viewBox="0 0 68 68" aria-hidden="true">
+<circle cx="34" cy="34" r="30" fill="none" stroke="#3a3a66" stroke-width="6"/>
+<circle id="oilRing" cx="34" cy="34" r="30" fill="none" stroke="#ffcf6b" stroke-width="6" pathLength="100" stroke-dasharray="100 100" transform="rotate(-90 34 34)"/>
+<path class="rays" d="M15 34h4M49 34h4M19 22l3 2M49 22l-3 2M19 46l3-2M49 46l-3-2" stroke="#ffe9a8" stroke-width="2.5" stroke-linecap="round"/>
+<path d="M28 20a6 6 0 0 1 12 0" fill="none" stroke="#ece9f8" stroke-width="2.5"/><path d="M25 21h18l2 4H23z" fill="#ece9f8"/>
+<rect class="glass" x="25" y="26" width="18" height="19" rx="3" stroke="#ece9f8" stroke-width="2"/>
+<path class="small" d="M34 33c5 6 5 9 0 9s-5-4 0-9z" fill="#ef9f27"/><path class="large" d="M34 28c5 6 5 14 0 14s-5-8 0-14z" fill="#ef9f27"/>
+<rect x="23" y="46" width="22" height="4" rx="1" fill="#ece9f8"/></svg></button>
+<button id="tintBtn" title="Laternenfarbe wechseln (L)" hidden><i id="tintDot" aria-hidden="true"></i><span class="vh">Laternenfarbe: <span id="tintName">Warm</span></span></button>
+</div>
+<span class="item"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><circle cx="7" cy="12" r="4.5" fill="none" stroke="#ffcf6b" stroke-width="3"/><path d="M11.5 12H22M18 12v5M22 12v4" stroke="#ffcf6b" stroke-width="3" fill="none"/></svg><span class="vh">Schlüssel</span><b id="hudKeys">0</b></span>
+<span class="item"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V11a8 8 0 0 1 16 0v10l-3-2.5-2.5 2.5-2.5-2.5-2.5 2.5L7 18.5z" fill="#9fc4ff"/><circle cx="9" cy="11" r="1.6" fill="#111"/><circle cx="15" cy="11" r="1.6" fill="#111"/></svg><span class="vh">Freunde</span><b id="hudFriends">0/0</b></span>
+<span class="item"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l3 7 7.5.6-5.7 5 1.8 7.4L12 18l-6.6 4 1.8-7.4-5.7-5L9 9z" fill="#ffe27a"/></svg><span class="vh">Sterne</span><b id="hudStars">0/0</b></span>
+<span class="item" id="hudFindBox" hidden><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l7 8-7 12L5 10z" fill="#b08aff"/><path d="M5 10h14M12 2v20" stroke="#e5d8ff"/></svg><span class="vh">Fundstücke</span><b id="hudFinds">0/0</b></span>
+</div>
+<div id="hudTitle" hidden></div>
 <div id="bubble" hidden><b id="bubbleWho"></b><span id="bubbleText"></span></div>
-<button id="walk" data-k="up" tabindex="-1" aria-label="Laufen"><span aria-hidden="true">&#128099;</span>Laufen</button>
+<div id="stick" aria-hidden="true"><svg viewBox="0 0 116 116"><path d="M58 8l8 10H50zM58 108l8-10H50zM8 58l10-8v16zM108 58l-10-8v16z" fill="currentColor"/></svg><div id="knob"></div></div>
 <button id="again" title="Text nochmals zeigen (R)" aria-label="Text nochmals zeigen"><span aria-hidden="true">&#128172;</span>Nochmal</button>
 <div id="compass" hidden title="Richtung zum Ausgang"><span id="compassArrow">&#8593;</span></div>
 <div id="loading" role="status" hidden><span aria-hidden="true">&#127982;</span>Funki zündet die Laterne an …</div>
@@ -259,6 +284,12 @@ body:has(#game.full){overflow:hidden}
 </div>
 </div>
 <p id="mouseHint" style="margin:8px 0 0;color:var(--muted);font-size:14px">Klick ins Bild: Maus-Steuerung. Oder mit gedrückter Maustaste ziehen.</p>
+<div id="turn" role="status">
+<svg viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><rect x="12" y="10" width="32" height="56" rx="5" stroke-dasharray="5 7"/><rect x="34" y="58" width="56" height="32" rx="5"/><path d="M56 20a26 26 0 0 1 22 26M70 40l8 8 8-8"/></svg>
+<h2>Dreh dein Handy quer</h2>
+<p style="margin:0">Dann siehst du mehr vom Schloss. Das Spiel wartet so lange auf dich.</p>
+<button id="turnMenu">Menü</button>
+</div>
 <div class="pad">
 <button data-k="left" aria-label="Links drehen">&#9664;</button>
 <button data-k="up" aria-label="Vorwärts">&#9650;</button>
@@ -278,6 +309,7 @@ body:has(#game.full){overflow:hidden}
 <script src="sentences.js"></script>
 <script src="critters.js"></script>
 <script src="logic.js"></script>
+<script src="music.js"></script>
 <script src="render2d.js"></script>
 <script src="vendor/three.js"></script>
 <script src="render3d.js"></script>

@@ -321,3 +321,15 @@ test('Funki steckt nie in einer Wand und bleibt beim Kind in Sicht', () => {
     assert.deepEqual([bad, hidden], [0, 0], label + ' von ' + n);
   }
 });
+
+test('Joystick: vorwärts, rückwärts, drehen, loslassen', () => {
+  const g = start('#########', '#...S...#', '#......E#', '#########'), x = g.G.px;
+  g.G.ang = 0; g.G.stick.y = -1; g.run(0.5);
+  assert.ok(g.G.px < x - 0.2, 'rückwärts');
+  const back = g.G.px; g.G.stick.y = 1; g.run(1);
+  assert.ok(g.G.px > back + 0.2, 'vorwärts');
+  const ang = g.G.ang; g.G.stick.x = 1; g.run(0.3);
+  assert.ok(g.G.ang > ang, 'rechts');
+  g.G.releaseKeys();
+  assert.deepEqual([g.G.stick.x, g.G.stick.y], [0, 0]);
+});

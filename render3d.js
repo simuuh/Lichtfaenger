@@ -1109,7 +1109,7 @@ var Render3D = (function () {
       if (c === 'E') addGate(x, y, turn);
     }
 
-    /* Schatztruhe: Der Deckel klappt auf, und ein Stern steigt heraus. */
+    /* Schatztruhe: Der Deckel klappt auf, ein Stern steigt heraus und verschwindet. Danach ist sie leer. */
     const lidGeo = cyl(0.11, 0.11, 0.34, 14); lidGeo.rotateZ(Math.PI / 2);
     function addChest(it) {
       const g = new T.Group(), d = DIRS.find((o) => !G.isSolid(Math.floor(it.x) + o[0], Math.floor(it.y) + o[1])) || [0, 1];
@@ -1127,9 +1127,11 @@ var Render3D = (function () {
     }
     function poseChest(o, t) {
       const k = o.it.taken ? clamp((t - o.it.opened) / 0.7, 0, 1) : 0, e = k * k * (3 - 2 * k);
-      o.lid.rotation.x = -1.9 * e; o.inside.visible = k > 0; o.star.visible = k > 0.2;
-      o.star.position.y = 0.2 + 0.26 * e + 0.02 * Math.sin(t * 3); o.star.rotation.y = t * 1.6;
-      o.halo.material.opacity = 0.18 + 0.08 * Math.sin(t * 2.5) + 0.4 * e;
+      const gone = o.it.taken ? clamp((t - o.it.opened - 1.6) / 0.8, 0, 1) : 0;
+      o.lid.rotation.x = -1.9 * e; o.inside.visible = k > 0 && gone < 1; o.star.visible = k > 0.2 && gone < 1;
+      o.star.position.y = 0.2 + 0.26 * e + 0.35 * gone * gone + 0.02 * Math.sin(t * 3); o.star.rotation.y = t * 1.6 + gone * 6;
+      o.star.scale.setScalar(0.07 * (1 - gone) + 0.001);
+      o.halo.material.opacity = (0.18 + 0.08 * Math.sin(t * 2.5) + 0.4 * e) * (1 - gone);
     }
 
     /* ---------- Fundstücke ---------- */
