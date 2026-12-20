@@ -209,6 +209,27 @@ test('Ausgang meldet den Sieg', () => {
   assert.ok(g.has('win'));
 });
 
+test('Ausgang fragt, solange noch etwas fehlt', () => {
+  const g = start('#########', '#S.*...E#', '#.......#', '#########'), count = (t) => g.events.filter((e) => e[0] === t).length;
+  put(g.G, 6, 1); g.run(1);
+  assert.deepEqual([count('leave'), count('win')], [1, 0], 'fragt einmal, nicht dauernd');
+  assert.deepEqual(g.events.find((e) => e[0] === 'leave')[1], { ghosts: 0, stars: 1, chests: 0 });
+  put(g.G, 4, 2); g.run(0.02); put(g.G, 6, 1); g.run(0.02);
+  assert.deepEqual([count('leave'), count('win')], [2, 0], 'fragt nach dem Weggehen wieder');
+  put(g.G, 3, 1); g.run(0.02); put(g.G, 6, 1); g.G.update(1 / 60);
+  assert.deepEqual([count('leave'), count('win')], [2, 1], 'alles gefunden: keine Frage');
+});
+
+test('wird der letzte Geist am Ausgang zum Freund, erzählt er vor dem Ende fertig', () => {
+  const g = start('#########', '#S..1..E#', '#.......#', '#########');
+  put(g.G, 6, 1); g.run(0.02);
+  assert.ok(g.has('leave'));
+  g.G.ghosts[0].prog = 1.1; g.run(1);
+  assert.deepEqual([g.has('friend'), g.has('win')], [true, false]);
+  g.run(5);
+  assert.ok(g.has('win'));
+});
+
 test('alle Beispiele: an jeder Tür ohne Schlüssel geht es weiter', () => {
   for (const e of L.EXAMPLES) {
     const g = start(...e.text.split('\n'));

@@ -64,7 +64,7 @@ button:hover{border-color:var(--gold)}button:focus-visible,textarea:focus-visibl
 <li>Goldene Schlüssel öffnen die leuchtenden Türen. Mit Öl kann die Laterne ganz hell leuchten.</li>
 <li>Manche Wände schimmern an den Kanten. Lauf dagegen, dahinter ist ein Geheimraum.</li>
 <li>In Geheimräumen stehen Schatztruhen. Jede Truhe im Schloss hat eine neue Farbe für deine Laterne.</li>
-<li>Das Tor mit dem hellen Licht ist der Ausgang. Es gibt kein Game Over.</li>
+<li>Das Tor mit dem hellen Licht ist der Ausgang. Fehlt noch etwas, fragt das Spiel, ob du schon gehen willst. Es gibt kein Game Over.</li>
 </ul>
 </div>
 </section>
@@ -193,8 +193,8 @@ button:hover{border-color:var(--gold)}button:focus-visible,textarea:focus-visibl
 #game #compassArrow{display:block;font-size:26px;line-height:42px;color:var(--gold)}
 #game #loading{position:absolute;inset:0;z-index:1;background:#0e0e1c;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:var(--gold);font-size:22px;text-align:center}
 #game #loading span{font-size:56px;line-height:1}
-#game #win{position:absolute;inset:0;background:rgba(10,10,22,.86);border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:16px}
-#game #win h2{font-size:30px;color:var(--gold);margin:0}
+#game #win,#game #ask{position:absolute;inset:0;background:rgba(10,10,22,.86);border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:16px}
+#game #win h2,#game #ask h2{font-size:30px;color:var(--gold);margin:0}
 #game .pad{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;touch-action:none}
 #game .pad button{min-width:48px;min-height:44px;font-size:18px;touch-action:none}
 #game .gap{flex:1 1 20px}
@@ -227,6 +227,14 @@ body:has(#game.full){overflow:hidden}
 <button id="again" title="Text nochmals zeigen (R)" aria-label="Text nochmals zeigen"><span aria-hidden="true">&#128172;</span>Nochmal</button>
 <div id="compass" hidden title="Richtung zum Ausgang"><span id="compassArrow">&#8593;</span></div>
 <div id="loading" role="status" hidden><span aria-hidden="true">&#127982;</span>Funki zündet die Laterne an …</div>
+<div id="ask" role="dialog" aria-labelledby="askTitle" aria-describedby="askText" hidden>
+<h2 id="askTitle">Willst du schon gehen?</h2>
+<p id="askText" style="margin:0"></p>
+<div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center">
+<button id="askStay" style="background:var(--gold);color:#241a00;border-color:var(--gold);font-weight:600">Weiter suchen</button>
+<button id="askLeave">Level beenden</button>
+</div>
+</div>
 <div id="win" hidden>
 <h2 id="winTitle">Geschafft!</h2>
 <p id="winText" style="margin:0"></p>

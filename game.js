@@ -46,6 +46,7 @@
     exitKnown: function () { $('compass').hidden = false; },
     friend: function (g) { if (meet(g.name)) newFriends.push(g.name); },
     chest: openChest,
+    leave: askLeave,
     win: finishLevel
   };
   const TOUCH = window.matchMedia('(pointer: coarse)').matches;
@@ -182,6 +183,7 @@
     current = parsed;
     showView();
     $('win').hidden = true;
+    $('ask').hidden = true;
     bubble.hidden = true;
     $('compass').hidden = true;
     $('hudTitle').textContent = parsed.name;
@@ -190,8 +192,29 @@
     }, 400);
   }
 
+  /* Am Ausgang fehlt noch etwas: Das Spiel hält an und fragt, ob das Kind schon gehen will. */
+  function askLeave(open) {
+    playing = false;
+    exitLock();
+    G.releaseKeys();
+    const n = (count, one, many) => (count ? [count === 1 ? one : count + ' ' + many] : []);
+    const list = [].concat(n(open.ghosts, 'ein Geist', 'Geister'), n(open.stars, 'ein Stern', 'Sterne'), n(open.chests, 'eine Truhe', 'Truhen'));
+    const end = list.pop();
+    $('askText').textContent = 'Im Dunkeln wartet noch etwas auf dich: ' + (list.length ? list.join(', ') + ' und ' : '') + end + '.';
+    updateHud();
+    $('ask').hidden = false;
+    $('askStay').focus();
+  }
+  function stay() {
+    $('ask').hidden = true;
+    G.releaseKeys();
+    playing = true;
+    G.note('Gut, wir suchen weiter! Komm einfach wieder zum Tor.', 4000);
+  }
+
   function finishLevel() {
     playing = false;
+    $('ask').hidden = true;
     exitLock();
     sfx.win();
     $('winTitle').textContent = 'Geschafft!';
@@ -231,7 +254,7 @@
     const dt = Math.min(0.05, (ts - last) / 1000 || 0.016);
     if (playing) watchSpeed((ts - last) / 1000);
     last = ts;
-    if (playing && waitFrames > 0) {
+    if (waitFrames > 0 && !$('game').hidden) {
       /* Erst muss die Anzeige auf dem Bildschirm sein, dann wird vorbereitet. */
       if (--waitFrames === 0) { view.warm(); $('loading').hidden = true; }
       requestAnimationFrame(frame);
@@ -259,6 +282,7 @@
   function cycleSpeed() { G.cycleSpeed(); updateHud(); G.note('Tempo: ' + G.speedName); }
 
   window.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && !$('game').hidden && !$('ask').hidden) { stay(); e.preventDefault(); return; }
     if (!playing) return;
     const tag = (document.activeElement && document.activeElement.tagName) || '';
     if (tag === 'TEXTAREA' || tag === 'INPUT') return;
@@ -659,6 +683,8 @@
     $('gfxBtn').textContent = 'Grafik: ' + QUALITY[quality];
     $('muteBtn').addEventListener('click', function () { muted = !muted; $('muteBtn').textContent = muted ? 'Ton aus' : 'Ton an'; });
     for (let i = 0; i < 2; i++) $('lamp' + (i + 1)).addEventListener('click', function () { G.setLight(i); });
+    $('askStay').addEventListener('click', stay);
+    $('askLeave').addEventListener('click', finishLevel);
     $('winAgain').addEventListener('click', function () {
       if (source === 'custom') { if (customParsed) startParsed(customParsed, 'custom', 0); }
       else if (source === 'mine') startParsed(current, 'mine', 0);

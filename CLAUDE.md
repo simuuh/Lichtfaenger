@@ -51,6 +51,7 @@ Verbindungen: `Gang` (offen), `Tür` (Schlüssel), `Geheimgang` (Geheimwand).
 - Verhalten (`state`): versteckt → neugierig → erschrocken (huscht ins nächste Versteck) → zutraulich → freund (läuft kurz mit). Charakter pro Typ in `TEMPER`, Schwierigkeit in `TRICKY` (Beispiele: Levelnummer oder `level`, eigene Levels: mittel). Level 1 ohne Flucht, sonst höchstens zweimal.
 - Geister laufen nur über freien Boden (`flood`), so bleibt jeder erreichbar. Hinweise: Augen, Kichern, wackelnde Bücher, nach 25 Sekunden ohne Fortschritt hilft Funki.
 - Geheimwand (`%`, `G.slabs`): sieht aus wie Wand oder Regal daneben, Kanten schimmern. Dagegenlaufen öffnet sie. Der Solver zählt sie als Durchgang und warnt, wenn der Ausgang nur so erreichbar ist.
+- Ausgang: Fehlen noch Geister, Sterne oder Truhen, hält das Spiel an und fragt (`leave`, sonst `win`). Wer bleibt, wird erst nach dem Weggehen wieder gefragt. Geheimwände verrät die Frage nicht.
 - Niemand bleibt stecken: Ist an einer Tür kein Schlüssel mehr erreichbar, erscheint ein Geheimstein, der sie beim Anleuchten öffnet.
 
 - Texte: `say` merkt sich den Text, Knopf «Nochmal» und Taste R holen ihn zurück. `note` ist für kurze Meldungen ohne Merken. Erzählt ein Geist, unterbrechen ihn Tipps nicht.

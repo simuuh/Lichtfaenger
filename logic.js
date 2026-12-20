@@ -2,7 +2,8 @@
 
 /* Spiellogik ohne DOM und Canvas. Läuft auch in Node.
    create(emit) liefert den Spielzustand G. Ereignisse: emit('say', {who, text}), 'sayEnd',
-   'sound' (pickup, door, boing, friend, giggle, startle, huch, chest), 'exitKnown', 'friend' (Geist), 'chest' (Truhe), 'win'. */
+   'sound' (pickup, door, boing, friend, giggle, startle, huch, chest), 'exitKnown', 'friend' (Geist), 'chest' (Truhe),
+   'leave' (am Ausgang, aber es fehlt noch etwas: {ghosts, stars, chests}), 'win'. */
 var GameLogic = (function () {
   const Fauna = typeof Critters !== 'undefined' ? Critters : require('./critters.js');
   const NAMES = { 1: ['Wisper', 'Flüsti', 'Raschel'], 2: ['Hopsi', 'Boing', 'Hüpfi'], 3: ['Mimo', 'Schüchti', 'Pünktli'] };
@@ -53,7 +54,7 @@ var GameLogic = (function () {
   let oil = OIL_MAX, lightLvl = 0, keyCount = 0, stars = 0, starTotal = 0;
   let tint = TINTS[0], chests = 0, chestTotal = 0;
   let items = [], ghosts = [], friends = 0, showExit = false;
-  let exitPos = [0, 0];
+  let exitPos = [0, 0], asked = false;
   let time = 0, walkPhase = 0, moving = false;
   /* mood: bei (neben dem Kind), jagt (Schmetterling), kopf (sitzt auf dem Kopf), schlaeft, schreck */
   let funki = { x: 0, y: 0, h: 0.72, dir: 0, mood: 'bei' }, funkiSide = -1;
@@ -240,7 +241,7 @@ var GameLogic = (function () {
     });
     ang = Math.atan2(dirs[best][1], dirs[best][0]);
     setDir();
-    oil = OIL_MAX; lightLvl = 0; keyCount = 0; stars = 0; friends = 0; showExit = false;
+    oil = OIL_MAX; lightLvl = 0; keyCount = 0; stars = 0; friends = 0; showExit = false; asked = false;
     time = 0; lastProgress = 0; hintIdx = 0; pushCd = 0; velF = 0; velS = 0; angVel = 0;
     camBack = cameraRoom();
     funkiSide = -1;
@@ -320,6 +321,25 @@ var GameLogic = (function () {
       if (d < 7 && c > bestC && los(px, py, g.x, g.y)) { best = g; bestC = c; }
     }
     return best;
+  }
+
+  /* Was im Level noch offen ist, oder null. Geheimwände zählen nicht, sie bleiben geheim. */
+  function missing() {
+    const m = { ghosts: ghosts.length - friends, stars: starTotal - stars, chests: chestTotal - chests };
+    return m.ghosts || m.stars || m.chests ? m : null;
+  }
+  /* Am Ausgang: Fehlt noch etwas, fragt das Spiel zuerst. Erst wer weggeht und wiederkommt, wird nochmals gefragt.
+     Liefert true, wenn das Spiel anhält. */
+  function atExit() {
+    const open = missing();
+    if (asked) {
+      if (open || hold > 0) return false;
+      emit('win'); return true;
+    }
+    if (!open) { emit('win'); return true; }
+    asked = true;
+    emit('leave', open);
+    return true;
   }
 
   function update(dt) {
@@ -419,6 +439,7 @@ var GameLogic = (function () {
       }
     }
 
+    if (asked && Math.hypot(exitPos[0] - px, exitPos[1] - py) > 1.8) asked = false;
     const cxm = Math.floor(px), cym = Math.floor(py);
     for (let yy = cym - 1; yy <= cym + 1; yy++) for (let xx = cxm - 1; xx <= cxm + 1; xx++) {
       if (xx < 0 || yy < 0 || xx >= MW || yy >= MH) continue;
@@ -431,7 +452,7 @@ var GameLogic = (function () {
           say('Funki', 'Die Tür ist offen!', 3000);
         } else if (!keyInReach()) showSecret(xx, yy);
         else sayOnce('nokey', 'Funki', 'Die Tür ist zu. Du brauchst einen Schlüssel. Such etwas Goldenes, das leuchtet.', 5000);
-      } else if (c === 'E' && dd < 1.05) { emit('win'); return; }
+      } else if (c === 'E' && dd < 1.05 && atExit()) return;
     }
 
     if (time - lastProgress > 40) {

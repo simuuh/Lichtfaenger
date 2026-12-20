@@ -115,6 +115,23 @@ async function scenario() {
   $('winEdit').click();
   out.backInEditor = !$('editor').hidden;
 
+  /* Fehlt noch etwas, fragt das Spiel am Ausgang. Esc heisst bleiben, nach dem Weggehen kommt die Frage wieder. */
+  lf.start(0);
+  const home = { px: lf.state().px, py: lf.state().py }, ex = lf.game.exitPos;
+  const side = [[1, 0], [-1, 0], [0, 1], [0, -1]].find((d) => !lf.game.isSolid(Math.floor(ex[0] + d[0]), Math.floor(ex[1] + d[1])));
+  const go = (at) => { lf.set(at); lf.step(1 / 60); }, gate = { px: ex[0] + side[0], py: ex[1] + side[1] };
+  const asks = () => !$('ask').hidden && $('win').hidden && !lf.state().playing;
+  lf.keys.up = true; go(gate);
+  out.ask = [asks(), document.activeElement.id, lf.keys.up];
+  out.askText = $('askText').textContent;
+  window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+  lf.step(1 / 60); out.ask.push($('ask').hidden && lf.state().playing);
+  go(home); go(gate); out.ask.push(asks());
+  $('askStay').click(); lf.step(1 / 60); out.ask.push($('ask').hidden && lf.state().playing);
+  go(home); go(gate);
+  $('askLeave').click(); out.ask.push($('ask').hidden && !$('win').hidden && !lf.state().playing);
+  $('winMenu').click();
+
   /* Gespeicherte Levels stehen im Menü, starten direkt und führen dorthin zurück. */
   localStorage.setItem('lf_levels', JSON.stringify([
     { name: 'Satzlevel', text: text, mode: 'saetze' },
@@ -178,5 +195,7 @@ test('Menü → Editor → Testen → Gewinnen, ohne WebGL in 2D', { skip }, asy
   assert.deepEqual(out.tap, [true, true, true]);
   assert.deepEqual(out.turn, [1.57, 1.57, 0.4]);
   assert.equal(out.winTitle, 'Geschafft!');
+  assert.match(out.askText, /^Im Dunkeln wartet noch etwas auf dich: .* und .+\.$/);
+  assert.deepEqual(out.ask, [true, 'askStay', false, true, true, true, true]);
   assert.deepEqual([out.mine, out.mineShown, out.mineRuns, out.brokenInEditor, out.mineGone], [['Satzlevel', 'Zeichenlevel', 'Kaputt'], true, [true, true], true, true]);
 });
