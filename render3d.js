@@ -47,12 +47,25 @@ var Render3D = (function () {
     const steps = new T.DataTexture(new Uint8Array([50, 125, 195, 255]), 4, 1, T.RedFormat);
     steps.minFilter = steps.magFilter = T.NearestFilter;
     steps.needsUpdate = true;
-    const toon = (color, more) => new T.MeshToonMaterial(Object.assign({ color: color, gradientMap: steps }, more));
+    /* Laterne, Fackeln und Funki zählen sich zusammen. Bis KNEE bleibt das Licht, wie es ist, darüber
+       steigt es nur noch sanft. Helle Flächen haben wenig Spielraum, sonst werden sie ganz weiss, dunkle mehr. */
+    const KNEE = '0.6', SUM = 'vec3 outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + totalEmissiveRadiance;';
+    function softLight(shader) {
+      shader.fragmentShader = shader.fragmentShader.replace(SUM, [
+        'vec3 lit = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse;',
+        'float pale = clamp(max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)), 0.01, 1.0);',
+        'float level = max(lit.r, max(lit.g, lit.b)) / pale, room = mix(2.2, 0.4, sqrt(pale));',
+        'float over = max(level - ' + KNEE + ', 0.0);',
+        'if (over > 0.0) lit *= (' + KNEE + ' + room * over / (over + room)) / level;',
+        'vec3 outgoingLight = lit + totalEmissiveRadiance;'].join('\n'));
+    }
+    const toon = (color, more) => Object.assign(new T.MeshToonMaterial(Object.assign({ color: color, gradientMap: steps }, more)), { onBeforeCompile: softLight });
     const glow = (color, more) => new T.MeshBasicMaterial(Object.assign({ color: color }, more));
 
     const M = {
       tint: toon(0xffffff), wood: toon(0x7a4a28), iron: toon(0x34384e),
       gold: toon(0xf5c542, { emissive: 0xd08a10, emissiveIntensity: 0.7 }),
+      trim: toon(0xf5c542, { emissive: 0xd08a10, emissiveIntensity: 0.2 }), /* Beschläge der Truhe, matter als Gold */
       oil: toon(0xe08a1e, { emissive: 0xc05a00, emissiveIntensity: 0.6 }),
       star: toon(0xffe27a, { emissive: 0xffb020, emissiveIntensity: 0.7 }),
       flameOut: glow(0xff9a2c, { transparent: true, opacity: 0.9 }), flameIn: glow(0xfff2c0),
@@ -1272,12 +1285,12 @@ var Render3D = (function () {
     function addChest(it) {
       const g = new T.Group(), d = DIRS.find((o) => !G.isSolid(Math.floor(it.x) + o[0], Math.floor(it.y) + o[1])) || [0, 1];
       g.position.set(it.x, 0, it.y); g.rotation.y = Math.atan2(d[0], d[1]); level.add(g);
-      mesh(boxGeo, M.wood, g, 0, 0.08, 0, 0.34, 0.16, 0.22); mesh(boxGeo, M.gold, g, 0, 0.152, 0, 0.35, 0.02, 0.23);
+      mesh(boxGeo, M.wood, g, 0, 0.08, 0, 0.34, 0.16, 0.22); mesh(boxGeo, M.trim, g, 0, 0.152, 0, 0.35, 0.02, 0.23);
       const inside = mesh(boxGeo, M.star, g, 0, 0.155, 0, 0.29, 0.03, 0.17);
       const lid = new T.Group(); lid.position.set(0, 0.165, -0.11); g.add(lid);
       mesh(lidGeo, M.wood, lid, 0, 0, 0.11, 1, 0.75, 1);
-      [-0.11, 0.11].forEach(function (u) { mesh(boxGeo, M.gold, g, u, 0.08, 0, 0.03, 0.165, 0.23); mesh(lidGeo, M.gold, lid, u, 0, 0.11, 0.09, 0.8, 1.04); });
-      mesh(boxGeo, M.gold, lid, 0, -0.01, 0.225, 0.06, 0.07, 0.02); mesh(ballGeo, M.dark, lid, 0, -0.015, 0.236, 0.01);
+      [-0.11, 0.11].forEach(function (u) { mesh(boxGeo, M.trim, g, u, 0.08, 0, 0.03, 0.165, 0.23); mesh(lidGeo, M.trim, lid, u, 0, 0.11, 0.09, 0.8, 1.04); });
+      mesh(boxGeo, M.trim, lid, 0, -0.01, 0.225, 0.06, 0.07, 0.02); mesh(ballGeo, M.dark, lid, 0, -0.015, 0.236, 0.01);
       const star = mesh(starGeo, M.star, g, 0, 0.2, 0, 0.07);
       g.traverse((o) => { if (o.isMesh) o.castShadow = o.receiveShadow = true; });
       const h = halo(0xffd250, 0.9, 0.2); h.position.y = 0.22; g.add(h);

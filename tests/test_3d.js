@@ -137,6 +137,48 @@ test('kein schwarzes Bild beim Umsehen auf «Hoch»', { skip }, async () => {
   assert.deepEqual(result, { is3d: true, dark: [] });
 });
 
+/* Laterne, Wandlicht und Truhe zusammen: Vor der Truhe darf das Bild nicht weiss werden. */
+async function glare() {
+  const lf = window.__lf, out = {};
+  window.requestAnimationFrame = () => 0;
+  await new Promise((r) => setTimeout(r, 50));
+  const c = document.createElement('canvas'); c.width = 160; c.height = 90;
+  const g = c.getContext('2d', { willReadFrequently: true });
+  for (const q of ['hoch', 'mittel']) {
+    lf.quality(q);
+    LevelTools.EXAMPLES.forEach(function (e, i) {
+      lf.start(i);
+      const G = lf.game, it = G.items.find((o) => o.type === 'T');
+      /* Aus der Richtung mit dem meisten Platz auf die Truhe schauen */
+      let far = -1, ang = 0;
+      for (let a = 0; a < 16; a++) {
+        const r = a * Math.PI / 8; let d = 0;
+        while (d < 1.3 && !G.isSolid(Math.floor(it.x - Math.cos(r) * (d + 0.25)), Math.floor(it.y - Math.sin(r) * (d + 0.25)))) d += 0.05;
+        if (d > far + 0.01) { far = d; ang = r; }
+      }
+      out[q + ' ' + e.id] = [0, 1].map(function (light) {
+        for (let n = 0; n < 40; n++) { G.oil = 100; lf.set({ px: it.x - Math.cos(ang) * far, py: it.y - Math.sin(ang) * far, ang: ang, third: false, light: light }); lf.step(0.05); }
+        g.drawImage(document.getElementById('screen3d'), 0, 0, 160, 90);
+        const d = g.getImageData(0, 0, 160, 90).data;
+        let white = 0, sum = 0;
+        for (let k = 0; k < d.length; k += 4) { const l = 0.2126 * d[k] + 0.7152 * d[k + 1] + 0.0722 * d[k + 2]; sum += l; if (l > 225) white++; }
+        return { white: white / (160 * 90), mean: sum / (160 * 90) };
+      });
+    });
+  }
+  return out;
+}
+
+test('vor der Truhe ist das Bild nicht überstrahlt, hell bleibt heller als normal', { skip }, async () => {
+  const { errors, result } = await play(glare, ['--ignore-gpu-blocklist', '--enable-unsafe-swiftshader']);
+  assert.deepEqual(errors, []);
+  for (const k in result) {
+    const [normal, hell] = result[k];
+    assert.ok(normal.white < 0.1 && hell.white < 0.1, k + ': zu viel Weiss ' + JSON.stringify(result[k]));
+    assert.ok(hell.mean > normal.mean + 4, k + ': hell nicht heller ' + JSON.stringify(result[k]));
+  }
+});
+
 async function loading() {
   const lf = window.__lf, $ = (id) => document.getElementById(id), out = {};
   /* Die Bilder selbst auslösen: Im Testbrowser läuft die Zeit schneller als die Grafikkarte. */
