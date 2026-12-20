@@ -1,7 +1,7 @@
 'use strict';
 
 /* 3D-Grafik mit Three.js (vendor/three.js). Liest nur den Zustand aus logic.js.
-   create(canvas, G, quality) liefert { load, tick, render, setQuality, info }.
+   create(canvas, G, quality) liefert { load, tick, render, project, setQuality, info }.
    Karte (x, y) liegt in 3D auf (x, z), y zeigt nach oben, ein Feld ist 1 gross. */
 var Render3D = (function () {
   /* Themen mit fertigem 3D-Look. Alle anderen zeigt game.js in 2D. */
@@ -304,9 +304,9 @@ var Render3D = (function () {
     beamGeo.translate(0, -0.5, 0); beamGeo.rotateZ(Math.PI / 2);
     const beam = new T.Mesh(beamGeo, new T.ShaderMaterial({
       transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide,
-      uniforms: { k: { value: 0.1 } },
+      uniforms: { k: { value: 0.1 }, col: { value: new T.Vector3(1, 0.78, 0.42) } },
       vertexShader: 'varying float t; varying vec3 n; varying vec3 v; void main(){ t = position.x; n = normalize(normalMatrix * normal); vec4 p = modelViewMatrix * vec4(position, 1.0); v = normalize(-p.xyz); gl_Position = projectionMatrix * p; }',
-      fragmentShader: 'uniform float k; varying float t; varying vec3 n; varying vec3 v; void main(){ float e = abs(dot(normalize(n), normalize(v))); float a = k * pow(max(1.0 - t, 0.0), 1.6) * e * e * smoothstep(0.0, 0.06, t); gl_FragColor = vec4(vec3(1.0, 0.78, 0.42) * a, 1.0); }'
+      fragmentShader: 'uniform float k; uniform vec3 col; varying float t; varying vec3 n; varying vec3 v; void main(){ float e = abs(dot(normalize(n), normalize(v))); float a = k * pow(max(1.0 - t, 0.0), 1.6) * e * e * smoothstep(0.0, 0.06, t); gl_FragColor = vec4(col * a, 1.0); }'
     }));
     scene.add(beam);
 
@@ -341,29 +341,35 @@ var Render3D = (function () {
 
     const lamp = (function () {
       const g = new T.Group();
-      mesh(cyl(0.034, 0.04, 0.085, 6), glow(0xffd98a), g, 0, 0, 0);
+      const glass = glow(0xffd98a);
+      mesh(cyl(0.034, 0.04, 0.085, 6), glass, g, 0, 0, 0);
       mesh(cyl(0.046, 0.05, 0.014, 6), M.iron, g, 0, -0.048, 0);
       mesh(cyl(0.016, 0.05, 0.034, 6), M.iron, g, 0, 0.058, 0);
       for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; mesh(boxGeo, M.iron, g, Math.cos(a) * 0.04, 0, Math.sin(a) * 0.04, 0.006, 0.09, 0.006); }
       mesh(new T.TorusGeometry(0.024, 0.005, 6, 12), M.iron, g, 0, 0.09, 0);
       const h = halo(0xffb04a, 0.55, 0.6); g.add(h);
       scene.add(g);
-      return { g: g, halo: h };
+      return { g: g, halo: h, glass: glass };
     })();
 
     const funki = (function () {
-      const g = new T.Group(), body = toon(0xf5c542, { emissive: 0xf5a020, emissiveIntensity: 0.5 });
+      const g = new T.Group(), eyes = [], body = toon(0xf5c542, { emissive: 0xf5a020, emissiveIntensity: 0.5 });
       mesh(ballGeo, body, g, 0.03, 0, 0, 0.05);
       mesh(ballGeo, toon(0xfff6b0, { emissive: 0xd8f060, emissiveIntensity: 0.5 }), g, -0.05, -0.015, 0, 0.044);
       [-1, 1].forEach(function (s) {
-        mesh(ballGeo, M.white, g, 0.066, 0.016, s * 0.021, 0.017); mesh(ballGeo, M.dark, g, 0.081, 0.016, s * 0.021, 0.008);
+        eyes.push(mesh(ballGeo, M.white, g, 0.066, 0.016, s * 0.021, 0.017), mesh(ballGeo, M.dark, g, 0.081, 0.016, s * 0.021, 0.008));
         const f = mesh(cyl(0.003, 0.003, 0.05, 4), M.dark, g, 0.05, 0.062, s * 0.018); f.rotation.x = s * 0.4;
       });
       const wingM = glow(0xcfe6ff, { transparent: true, opacity: 0.6, side: T.DoubleSide, depthWrite: false });
       const wings = [-1, 1].map(function (s) { const w = new T.Group(); w.position.set(0, 0.04, 0); g.add(w); mesh(ballGeo, wingM, w, 0, 0.012, s * 0.05, 0.028, 0.004, 0.05); w.userData.s = s; return w; });
       g.add(halo(0xeaff8a, 0.45, 0.28));
       scene.add(g);
-      return { g: g, wings: wings };
+      /* Zeichen über Funki: z beim Schlafen, ! beim Erschrecken */
+      const sign = (text, color) => {
+        const s = new T.Sprite(new T.SpriteMaterial({ depthWrite: false, fog: false, map: painted(64, 64, function (c) { c.font = 'bold 56px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineWidth = 8; c.strokeStyle = '#1a1a30'; c.strokeText(text, 32, 32); c.fillStyle = color; c.fillText(text, 32, 32); }) }));
+        s.visible = false; scene.add(s); return s;
+      };
+      return { g: g, wings: wings, eyes: eyes, zzz: [0, 1, 2].map(() => sign('z', '#e8f0ff')), oh: sign('!', '#ffe27a') };
     })();
 
     const shadowDisc = new T.Mesh(new T.CircleGeometry(0.17, 20), glow(0x000000, { transparent: true, opacity: 0.38, depthWrite: false }));
@@ -445,9 +451,115 @@ var Render3D = (function () {
       return { books: books, g: g, inner: inner, mat: mat, body: body, face: face, eyes: eyes, mouth: mouth, cheeks: cheeks, springs: springs, halo: h, stars: stars, yaw: 0, col: new T.Color() };
     }
 
+    /* ---------- Tiere ---------- */
+
+    /* Alle schauen nach +x und stehen auf y = 0. Geteilte Formen und Farben, darum ist ein Tier billig. */
+    const furs = {};
+    const fur = (c) => furs[c] || (furs[c] = toon(c, { emissive: c, emissiveIntensity: 0.12 }));
+    const coneGeo = new T.ConeGeometry(1, 1, 8), stickG = cyl(1, 1, 1, 6);
+    const wingMat = (c) => furs['w' + c] || (furs['w' + c] = toon(c, { emissive: c, emissiveIntensity: 0.25, side: T.DoubleSide }));
+    const wingGeo = new T.CircleGeometry(1, 10); wingGeo.rotateX(-Math.PI / 2); wingGeo.translate(0, 0, 1);
+    function makeAnimal(kind) {
+      const g = new T.Group(), body = new T.Group(), head = new T.Group(), tail = new T.Group(), legs = [], wings = [];
+      g.add(body); body.add(head, tail);
+      const ball = (p, c, x, y, z, a, b, d) => mesh(ballGeo, fur(c), p, x, y, z, a, b === undefined ? a : b, d === undefined ? a : d);
+      const eyes = (x, y, z, r) => [-1, 1].forEach((s) => mesh(ballGeo, M.dark, head, x, y, s * z, r));
+      const ears = (c, x, y, z, r, h) => [-1, 1].forEach((s) => mesh(h ? coneGeo : ballGeo, fur(c), head, x, y, s * z, h ? r : r * 0.5, h || r, r));
+      const beak = (c, x, y, r, l) => { const b = mesh(coneGeo, fur(c), head, x, y, 0, r, l, r); b.rotation.z = -Math.PI / 2; };
+      const leg = (c, x, z, h, r) => { const l = new T.Group(); l.position.set(x, h, z); body.add(l); mesh(stickG, fur(c), l, 0, -h / 2, 0, r, h, r); legs.push(l); };
+      const four = (c, x0, x1, z, h, r) => { leg(c, x0, -z, h, r); leg(c, x1, z, h, r); leg(c, x0, z, h, r); leg(c, x1, -z, h, r); };
+      const wing = (c, x, y, z, a, b) => [-1, 1].forEach(function (s) {
+        const w = new T.Group(); w.position.set(x, y, s * z); w.userData.s = s; body.add(w); wings.push(w);
+        mesh(wingGeo, wingMat(c), w, 0, 0, 0, a, 1, b * s);
+      });
+      if (kind === 'eichhoernchen') {
+        ball(body, 0xb8602c, 0, 0.085, 0, 0.085, 0.06, 0.05); ball(body, 0xf4dcc0, 0.03, 0.07, 0, 0.055, 0.045, 0.04);
+        head.position.set(0.09, 0.14, 0); ball(head, 0xb8602c, 0, 0, 0, 0.045, 0.04, 0.038); ball(head, 0xf4dcc0, 0.032, -0.012, 0, 0.018);
+        ears(0xb8602c, -0.01, 0.045, 0.022, 0.013, 0.05); eyes(0.034, 0.01, 0.024, 0.009);
+        tail.position.set(-0.07, 0.08, 0); ball(tail, 0xb8602c, -0.035, 0.05, 0, 0.035, 0.07, 0.035); ball(tail, 0xd07a3c, -0.04, 0.12, 0, 0.045, 0.055, 0.04);
+        four(0x8a4420, -0.045, 0.05, 0.03, 0.05, 0.011);
+      } else if (kind === 'igel') {
+        ball(body, 0x6e5238, -0.01, 0.075, 0, 0.095, 0.075, 0.075);
+        for (let i = 0; i < 26; i++) {
+          const u = -0.2 + (i % 13) / 13 * 2.7, v = i < 13 ? 0.5 : 1.05, s = new T.Vector3(-Math.cos(u) * Math.sin(v) - 0.15, Math.cos(v), Math.sin(u * 2.3) * Math.sin(v)).normalize();
+          const p = mesh(coneGeo, fur(0xc8b090), body, s.x * 0.095 - 0.01, 0.075 + s.y * 0.075, s.z * 0.075, 0.009, 0.04, 0.009);
+          p.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), s);
+        }
+        head.position.set(0.085, 0.055, 0); ball(head, 0xe4bc90, 0, 0, 0, 0.042, 0.036, 0.04); ball(head, 0xe4bc90, 0.038, -0.006, 0, 0.022, 0.015, 0.015);
+        mesh(ballGeo, M.dark, head, 0.06, -0.003, 0, 0.009); ears(0x8a6a48, -0.005, 0.032, 0.026, 0.013); eyes(0.027, 0.014, 0.022, 0.007);
+        four(0xc89468, -0.05, 0.045, 0.04, 0.025, 0.011);
+      } else if (kind === 'ente' || kind === 'gans') {
+        const goose = kind === 'gans', k = goose ? 1.3 : 1, c = goose ? 0xf0f0f8 : 0xa88860, hc = goose ? c : 0x2f8a58, nh = goose ? 0.3 : 0.2;
+        ball(body, c, 0, 0.1 * k, 0, 0.1 * k, 0.06 * k, 0.065 * k); ball(tail, c, -0.1 * k, 0.125 * k, 0, 0.035 * k, 0.025 * k, 0.028 * k);
+        mesh(stickG, fur(hc), body, 0.075 * k, (0.1 * k + nh) / 2 + 0.02, 0, 0.02 * k, nh - 0.08 * k, 0.02 * k);
+        if (!goose) ball(body, 0xffffff, 0.075, 0.15, 0, 0.025, 0.01, 0.025);
+        head.position.set(0.08 * k, nh + 0.01, 0); ball(head, hc, 0, 0, 0, 0.038 * k, 0.034 * k, 0.033 * k);
+        mesh(ballGeo, fur(0xf0902a), head, 0.048 * k, -0.006, 0, 0.026 * k, 0.009 * k, 0.018 * k); eyes(0.022 * k, 0.01, 0.026 * k, 0.007 * k);
+        [-1, 1].forEach((s) => ball(body, goose ? 0xc8cce0 : 0x7c6244, -0.015, 0.11 * k, s * 0.055 * k, 0.07 * k, 0.036 * k, 0.016 * k));
+        leg(0xe88a20, 0, -0.03 * k, 0.05 * k, 0.008); leg(0xe88a20, 0, 0.03 * k, 0.05 * k, 0.008);
+      } else if (kind === 'vogel' || kind === 'taube') {
+        const dove = kind === 'taube', k = dove ? 1.35 : 1, c = dove ? 0xa4acc4 : 0x8a6a50;
+        ball(body, c, 0, 0.062 * k, 0, 0.055 * k, 0.038 * k, 0.036 * k); ball(body, dove ? 0x7c9a8c : 0xe86a3a, 0.025 * k, 0.06 * k, 0, 0.034 * k, 0.034 * k, 0.03 * k);
+        ball(tail, dove ? 0x70789a : 0x6a5040, -0.07 * k, 0.065 * k, 0, 0.034 * k, 0.007 * k, 0.018 * k);
+        head.position.set(0.048 * k, 0.108 * k, 0); ball(head, c, 0, 0, 0, 0.027 * k); beak(0xf0b040, 0.034 * k, -0.002, 0.008 * k, 0.026 * k); eyes(0.015 * k, 0.008, 0.02 * k, 0.005 * k);
+        wing(dove ? 0x8a92b0 : 0x7a5a44, 0, 0.075 * k, 0.03 * k, 0.034 * k, 0.045 * k);
+        leg(0xd88a60, 0.005, -0.013, 0.03 * k, 0.004); leg(0xd88a60, 0.005, 0.013, 0.03 * k, 0.004);
+      } else if (kind === 'maus' || kind === 'hamster') {
+        const ham = kind === 'hamster', c = ham ? 0xe0a050 : 0xa8a4b4, w = ham ? 0.062 : 0.04;
+        ball(body, c, 0, ham ? 0.065 : 0.048, 0, ham ? 0.08 : 0.07, ham ? 0.058 : 0.04, w); if (ham) ball(body, 0xfff0d8, 0.015, 0.05, 0, 0.068, 0.046, 0.055);
+        head.position.set(0.07, ham ? 0.085 : 0.062, 0); ball(head, c, 0, 0, 0, 0.04, 0.034, 0.034); ball(head, ham ? 0xfff0d8 : c, 0.026, -0.008, 0, 0.022, 0.017, ham ? 0.03 : 0.017);
+        mesh(ballGeo, M.pink, head, 0.048, -0.004, 0, 0.006); ears(ham ? 0xc88838 : 0xf0a8b4, -0.008, 0.034, 0.026, ham ? 0.014 : 0.022); eyes(0.027, 0.01, 0.02, 0.0075);
+        if (!ham) { const s = mesh(stickG, fur(0xf0a8b4), tail, -0.12, 0.035, 0, 0.0045, 0.12, 0.0045); s.rotation.z = Math.PI / 2 - 0.25; }
+        four(0xe8a0a8, -0.035, 0.04, 0.024, 0.02, 0.007);
+      } else if (kind === 'katze') {
+        ball(body, 0x4c4864, 0, 0.16, 0, 0.14, 0.06, 0.055); ball(body, 0xf4f0f8, 0.09, 0.145, 0, 0.05, 0.048, 0.042);
+        head.position.set(0.15, 0.24, 0); ball(head, 0x4c4864, 0, 0, 0, 0.062, 0.055, 0.06); ball(head, 0xf4f0f8, 0.045, -0.018, 0, 0.024, 0.018, 0.028);
+        ears(0x4c4864, -0.005, 0.06, 0.034, 0.02, 0.05); mesh(ballGeo, M.pink, head, 0.068, -0.008, 0, 0.007);
+        [-1, 1].forEach((s) => { mesh(ballGeo, M.star, head, 0.05, 0.012, s * 0.026, 0.012); mesh(ballGeo, M.dark, head, 0.06, 0.012, s * 0.027, 0.005, 0.009, 0.004); });
+        tail.position.set(-0.13, 0.18, 0); const s = mesh(stickG, fur(0x4c4864), tail, -0.03, 0.08, 0, 0.014, 0.17, 0.014); s.rotation.z = 0.35; ball(tail, 0xf4f0f8, -0.058, 0.165, 0, 0.017);
+        four(0x3c3850, -0.09, 0.09, 0.034, 0.12, 0.015);
+      } else if (kind === 'schmetterling') {
+        mesh(ballGeo, M.dark, body, 0, 0, 0, 0.032, 0.007, 0.007);
+        wing(0xff9a4a, 0.012, 0, 0.004, 0.028, 0.032); wing(0xffe08a, -0.016, 0, 0.004, 0.02, 0.023);
+      } else if (kind === 'fledermaus') {
+        ball(body, 0x8a78b4, 0, 0, 0, 0.045, 0.04, 0.036); head.position.set(0.035, 0.03, 0); ball(head, 0x8a78b4, 0, 0, 0, 0.033);
+        ears(0x6a5a94, 0, 0.036, 0.018, 0.013, 0.04); [-1, 1].forEach((s) => mesh(ballGeo, M.star, head, 0.028, 0.005, s * 0.013, 0.0075));
+        wing(0x6a5a94, 0, 0.01, 0.028, 0.05, 0.07);
+      } else {
+        ball(body, 0x7a6aa8, 0, 0, 0, 0.042); head.position.set(0.035, -0.012, 0); ball(head, 0x9484c4, 0, 0, 0, 0.028);
+        [-1, 1].forEach((s) => { mesh(ballGeo, M.white, head, 0.022, 0.006, s * 0.012, 0.011); mesh(ballGeo, M.dark, head, 0.031, 0.006, s * 0.012, 0.005); });
+        for (let i = 0; i < 8; i++) { const s = i < 4 ? -1 : 1, l = mesh(stickG, fur(0x5c4e88), body, (i % 4 - 1.5) * 0.022, 0.012, s * 0.055, 0.0035, 0.07, 0.0035); l.rotation.x = s * 1.0; }
+        tail.add(mesh(stickG, glow(0xb0b8d0, { transparent: true, opacity: 0.45 }), null, 0, 0.5, 0, 0.0025, 1, 0.0025));
+      }
+      return { g: g, body: body, head: head, tail: tail, legs: legs, wings: wings, yaw: 0 };
+    }
+
+    function poseAnimal(o, t, dt) {
+      const a = o.a, air = a.h > 0.12, walk = a.moving && !air ? Math.sin(a.phase) : 0;
+      const turn = -a.dir - o.yaw; o.yaw += Math.atan2(Math.sin(turn), Math.cos(turn)) * Math.min(1, dt * 7);
+      const hop = a.moving && !air ? { eichhoernchen: 0.05, vogel: 0.03, maus: 0.008 }[a.kind] || 0.006 : 0;
+      o.g.position.set(a.x, 0.005 + a.h + hop * Math.abs(Math.sin(a.phase * 0.6)), a.y);
+      o.g.rotation.y = o.yaw;
+      /* Fliegt etwas nah an der Kamera vorbei, wird es kleiner, sonst verdeckt es das Bild. */
+      o.g.scale.setScalar(1.25 * (air ? clamp(Math.hypot(a.x - camera.position.x, a.y - camera.position.z) / 1.1, 0.2, 1) : 1));
+      o.legs.forEach((l, i) => { l.rotation.z = (i % 2 ? -1 : 1) * walk * 0.6; l.visible = a.curl < 0.5; });
+      const duck = a.kind === 'ente' || a.kind === 'gans', flat = a.kind === 'vogel' || a.kind === 'taube';
+      o.body.rotation.x = duck ? walk * 0.12 : 0;
+      o.wings.forEach(function (w) {
+        /* Sitzt der Vogel, liegen die Flügel an. */
+        w.rotation.x = flat && !air ? w.userData.s * 1.25 : -w.userData.s * (0.25 + 0.85 * Math.sin(t * (a.kind === 'schmetterling' ? 13 : 20) + a.seed));
+      });
+      o.head.visible = a.curl < 0.5;
+      const pecks = !a.moving && (duck || flat) && Math.sin(t * 0.9 + a.seed * 4) > 0.5;
+      o.head.rotation.z = pecks ? -0.5 + 0.3 * Math.sin(t * 9) : 0.06 * Math.sin(t * 2 + a.seed);
+      o.head.rotation.y = a.moving ? 0 : 0.4 * Math.sin(t * 0.8 + a.seed * 3);
+      if (a.kind === 'spinne') { o.tail.scale.y = Math.max(0.1, H - a.h); o.body.rotation.z = 0.1 * Math.sin(a.phase * 0.5); }
+      else o.tail.rotation.x = (a.kind === 'katze' ? 0.4 : 0.15) * Math.sin(t * 2 + a.seed);
+    }
+
     /* ---------- Level bauen ---------- */
 
-    let level = null, doors = [], torches = [], lightsrc = [], itemObjs = [], ghostObjs = [], secretObj = null, gate = null, slabObjs = [];
+    let level = null, doors = [], torches = [], lightsrc = [], itemObjs = [], ghostObjs = [], secretObj = null, gate = null, slabObjs = [], animalObjs = [], lastT = 0;
     let ownMats = [], decor = [], taken = 0, mirrors = [], probeAt = 0;
     const tmpO = new T.Object3D(), tmpC = new T.Color(), tmpC2 = new T.Color();
     const own = (m) => { ownMats.push(m); return m; };
@@ -588,6 +700,7 @@ var Render3D = (function () {
       });
       G.items.forEach(addItem);
       G.ghosts.forEach(function (gh) { const o = makeGhost(gh.type); own(o.mat); o.gh = gh; level.add(o.g, o.books); ghostObjs.push(o); });
+      animalObjs = G.animals.map(function (a) { const o = makeAnimal(a.kind); o.a = a; o.yaw = -a.dir; level.add(o.g); return o; });
     }
 
     function floorAndCeiling(bt, x, y) {
@@ -845,7 +958,7 @@ var Render3D = (function () {
     function takeProbe() {
       if (!probeAt || (probeAt === 1 && G.time < 1.2)) return;
       probeAt--;
-      const hide = [hero.g, lamp.g, funki.g, beam, shadowDisc, dust].concat(mirrors.map((p) => p.pane), reflectors).filter((o) => o.visible);
+      const hide = [hero.g, lamp.g, funki.g, funki.oh, ...funki.zzz, beam, shadowDisc, dust].concat(mirrors.map((p) => p.pane), reflectors).filter((o) => o.visible);
       hide.forEach((o) => { o.visible = false; });
       probeCam.position.set(G.px, 0.9, G.py);
       probeCam.update(renderer, scene);
@@ -975,7 +1088,31 @@ var Render3D = (function () {
       if (c === 'E') addGate(x, y, turn);
     }
 
+    /* Schatztruhe: Der Deckel klappt auf, und ein Stern steigt heraus. */
+    const lidGeo = cyl(0.11, 0.11, 0.34, 14); lidGeo.rotateZ(Math.PI / 2);
+    function addChest(it) {
+      const g = new T.Group(), d = DIRS.find((o) => !G.isSolid(Math.floor(it.x) + o[0], Math.floor(it.y) + o[1])) || [0, 1];
+      g.position.set(it.x, 0, it.y); g.rotation.y = Math.atan2(d[0], d[1]); level.add(g);
+      mesh(boxGeo, M.wood, g, 0, 0.08, 0, 0.34, 0.16, 0.22); mesh(boxGeo, M.gold, g, 0, 0.152, 0, 0.35, 0.02, 0.23);
+      const inside = mesh(boxGeo, M.star, g, 0, 0.155, 0, 0.29, 0.03, 0.17);
+      const lid = new T.Group(); lid.position.set(0, 0.165, -0.11); g.add(lid);
+      mesh(lidGeo, M.wood, lid, 0, 0, 0.11, 1, 0.75, 1);
+      [-0.11, 0.11].forEach(function (u) { mesh(boxGeo, M.gold, g, u, 0.08, 0, 0.03, 0.165, 0.23); mesh(lidGeo, M.gold, lid, u, 0, 0.11, 0.09, 0.8, 1.04); });
+      mesh(boxGeo, M.gold, lid, 0, -0.01, 0.225, 0.06, 0.07, 0.02); mesh(ballGeo, M.dark, lid, 0, -0.015, 0.236, 0.01);
+      const star = mesh(starGeo, M.star, g, 0, 0.2, 0, 0.07);
+      g.traverse((o) => { if (o.isMesh) o.castShadow = o.receiveShadow = true; });
+      const h = halo(0xffd250, 0.9, 0.2); h.position.y = 0.22; g.add(h);
+      itemObjs.push({ g: g, it: it, lid: lid, star: star, inside: inside, halo: h });
+    }
+    function poseChest(o, t) {
+      const k = o.it.taken ? clamp((t - o.it.opened) / 0.7, 0, 1) : 0, e = k * k * (3 - 2 * k);
+      o.lid.rotation.x = -1.9 * e; o.inside.visible = k > 0; o.star.visible = k > 0.2;
+      o.star.position.y = 0.2 + 0.26 * e + 0.02 * Math.sin(t * 3); o.star.rotation.y = t * 1.6;
+      o.halo.material.opacity = 0.18 + 0.08 * Math.sin(t * 2.5) + 0.4 * e;
+    }
+
     function addItem(it) {
+      if (it.type === 'T') { addChest(it); return; }
       const g = new T.Group(); g.position.set(it.x, 0.24, it.y); level.add(g);
       const s = new T.Group(); g.add(s);
       if (it.type === 'K') {
@@ -1113,7 +1250,21 @@ var Render3D = (function () {
       dustGeo.attributes.position.needsUpdate = true;
     }
 
+    /* Farbe der Laterne. Warm behält die fein abgestimmten Töne. */
+    let tintKey = '';
+    function poseTint() {
+      const c = G.tint, warm = c.id === 'warm', key = c.id + c.rgb.join();
+      if (key === tintKey) return;
+      tintKey = key;
+      tmpC.setRGB(c.rgb[0] / 255, c.rgb[1] / 255, c.rgb[2] / 255, T.SRGBColorSpace);
+      const set = (o, hex) => { if (warm) o.setHex(hex); else o.copy(tmpC); };
+      set(lantern.color, 0xffc67a); set(near.color, 0xffb866); set(lamp.halo.material.color, 0xffb04a); set(lamp.glass.color, 0xffd98a);
+      if (!warm) lamp.glass.color.lerp(tmpC2.setHex(0xffffff), 0.35);
+      beam.material.uniforms.col.value.set(warm ? 1 : c.rgb[0] / 255, warm ? 0.78 : c.rgb[1] / 255, warm ? 0.42 : c.rgb[2] / 255);
+    }
+
     function poseHero(t) {
+      poseTint();
       const dx = G.dirX, dy = G.dirY, third = G.camBack > 0.45, L = G.lamp, I = G.lampI;
       const walk = G.moving ? Math.sin(G.walkPhase) : 0, hop = G.moving ? Math.abs(Math.cos(G.walkPhase)) * 0.015 : 0;
       hero.g.visible = third; shadowDisc.visible = third;
@@ -1138,11 +1289,20 @@ var Render3D = (function () {
       const len = L.r * 0.62, rad = Math.tan(L.half * Math.PI / 180) * len;
       beam.scale.set(len, rad * 0.7, rad); beam.material.uniforms.k.value = 0.1 * I;
 
-      funki.g.position.set(G.funki.x, 0.72 + 0.04 * Math.sin(t * 5), G.funki.y); funki.g.rotation.y = -G.ang;
+      const mood = G.funki.mood, sits = mood === 'kopf' || mood === 'schlaeft', sleeps = mood === 'schlaeft', scared = mood === 'schreck';
+      funki.g.position.set(G.funki.x, G.funki.h + (sits ? 0.004 * Math.sin(t * 2) : 0.04 * Math.sin(t * 5)), G.funki.y); funki.g.rotation.y = -G.funki.dir + (scared ? 0.35 * Math.sin(t * 45) : 0);
+      funki.g.rotation.z = sleeps ? -0.22 : 0;
       funkiLight.position.copy(funki.g.position);
       /* Nah an der Kamera wird Funki kleiner, sonst verdeckt er das halbe Bild. */
       funki.g.scale.setScalar(clamp(Math.hypot(G.funki.x - G.px + dx * G.camBack, G.funki.y - G.py + dy * G.camBack) / 1.1, 0.2, 1));
-      funki.wings.forEach((w) => { w.rotation.x = w.userData.s * Math.sin(t * 38) * 0.7; });
+      funki.wings.forEach((w) => { w.rotation.x = w.userData.s * (sleeps ? 0.5 : sits ? 0.2 + 0.25 * Math.sin(t * 3) : Math.sin(t * 38) * 0.7); });
+      funki.eyes.forEach((e, i) => { const r = i % 2 ? 0.008 : 0.017; e.scale.set(r, r * (sleeps ? 0.15 : scared ? 1.5 : 1), r); });
+      const fs = funki.g.scale.x, over = function (o, k, size) {
+        o.position.set(G.funki.x - G.dirY * (0.06 + 0.1 * k) * fs, funki.g.position.y + (0.1 + 0.22 * k) * fs, G.funki.y + G.dirX * (0.06 + 0.1 * k) * fs);
+        o.scale.setScalar(size * fs);
+      };
+      funki.zzz.forEach(function (o, i) { const k = (t * 0.35 + i / 3) % 1; o.visible = sleeps; over(o, k, 0.06 + 0.06 * k); o.material.opacity = 1 - k * k; });
+      funki.oh.visible = scared; over(funki.oh, 0.4, 0.17);
     }
 
     function poseRoom(t) {
@@ -1152,6 +1312,7 @@ var Render3D = (function () {
         o.seam.opacity = o.s.moving ? 0.8 : 0.26 + 0.16 * Math.sin(t * 2.5) + Math.min(0.4, o.s.push);
       }
       for (const o of itemObjs) {
+        if (o.lid) { poseChest(o, t); continue; }
         o.g.visible = !o.it.taken;
         o.g.position.y = 0.26 + 0.04 * Math.sin(t * 3 + o.it.seed); o.s.rotation.y = t * 1.6 + o.it.seed;
       }
@@ -1227,6 +1388,8 @@ var Render3D = (function () {
       const k = clamp(G.camBack / 2, 0, 1);
       camera.position.set(G.px - G.dirX * G.camBack, 0.6 + 0.66 * k, G.py - G.dirY * G.camBack);
       camera.lookAt(camera.position.x + G.dirX, camera.position.y - 0.27 * k, camera.position.z + G.dirY);
+      const dt = clamp(t - lastT, 0, 0.1); lastT = t;
+      for (const o of animalObjs) poseAnimal(o, t, dt);
       if (skyDome) skyDome.position.copy(camera.position);
       if (flies.visible) poseFlies(t);
       pickMirrors();
@@ -1268,6 +1431,16 @@ var Render3D = (function () {
       if (quality === 'hoch') composer.render(); else renderer.render(scene, camera);
     }
 
+    /* Wo im Bild liegt ein Punkt der Karte? Wie in render2d.js. */
+    const spot = new T.Vector3();
+    function project(x, y, h) {
+      camera.updateMatrixWorld();
+      const away = -spot.set(x, h, y).applyMatrix4(camera.matrixWorldInverse).z;
+      if (away < 0.2) return null;
+      spot.applyMatrix4(camera.projectionMatrix);
+      return { x: (spot.x + 1) / 2, y: (1 - spot.y) / 2, size: camera.projectionMatrix.elements[5] / 2 / away };
+    }
+
     /* Erstes Bild zeichnen und warten, bis die Grafikkarte alles vorbereitet hat. */
     function warm() {
       render();
@@ -1277,8 +1450,8 @@ var Render3D = (function () {
 
     setQuality(quality);
     return {
-      load: load, tick: tick, render: render, warm: warm, setQuality: setQuality,
-      info: function () { return { torches: torches.length, doors: doors.length, ghosts: ghostObjs.length, mirrors: mirrors.length, reflecting: reflectors.filter((r) => r.visible).length, geometries: renderer.info.memory.geometries, calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }; }
+      load: load, tick: tick, render: render, project: project, warm: warm, setQuality: setQuality,
+      info: function () { return { torches: torches.length, doors: doors.length, ghosts: ghostObjs.length, animals: animalObjs.length, mirrors: mirrors.length, reflecting: reflectors.filter((r) => r.visible).length, geometries: renderer.info.memory.geometries, calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }; }
     };
   }
 

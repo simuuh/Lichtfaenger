@@ -35,6 +35,42 @@ async function scenario() {
   fire('pointerup');
   out.longPress = out.longPress && lf.keys.up === false;
 
+  /* Wischen: ein Viertel der Bildbreite dreht um 90 Grad, ein zweiter Finger stört nicht. Die Maus bleibt fein. */
+  const cv = $('screen'), wide = cv.clientWidth;
+  const point = (type, x, id, kind) => cv.dispatchEvent(new PointerEvent(type, { clientX: x, clientY: 20, pointerId: id, pointerType: kind, bubbles: true }));
+  const swipe = (kind, dx, other) => {
+    const a = lf.state().ang;
+    point('pointerdown', 10, 5, kind);
+    if (other) { point('pointerdown', 300, 6, kind); point('pointermove', 350, 6, kind); point('pointerup', 350, 6, kind); }
+    point('pointermove', 10 + dx, 5, kind); point('pointerup', 10 + dx, 5, kind);
+    return lf.state().ang - a;
+  };
+  out.turn = [swipe('touch', wide / 4), swipe('touch', wide / 4, true), swipe('mouse', 100)].map((v) => Math.round(v * 100) / 100);
+
+  /* «Nochmal» holt den letzten Text zurück, die Taste R den davor. */
+  const bubbleText = () => ($('bubble').hidden ? '' : $('bubbleText').textContent);
+  window.__lf.game.say('Funki', 'Text A', 100); window.__lf.game.say('Funki', 'Text B', 100);
+  for (let n = 0; n < 30 && bubbleText(); n++) lf.step(0.2);
+  out.again = [bubbleText()];
+  $('again').click(); out.again.push(bubbleText());
+  window.dispatchEvent(new KeyboardEvent('keydown', { key: 'r' })); out.again.push(bubbleText());
+
+  /* Ein Tipp auf einen Geist lässt ihn reden, daneben passiert nichts. Ein Tipp auf den Text schliesst ihn. */
+  const tapGhost = function (cv) {
+    const gh = lf.game.ghosts[0];
+    lf.set({ px: gh.x - 1.6, py: gh.y, ang: 0 }); lf.game.hush(); lf.step(1 / 60);
+    const p = lf.view().project(gh.x, gh.y, 0.35), r = cv.getBoundingClientRect(), res = [];
+    const hit = (nx, ny) => ['pointerdown', 'pointerup'].forEach((t) => cv.dispatchEvent(new PointerEvent(t, { clientX: r.left + nx * r.width, clientY: r.top + ny * r.height, pointerId: 9, pointerType: 'touch', bubbles: true })));
+    lf.game.hush(); hit(0.02, 0.05); res.push($('bubble').hidden);
+    hit(p.x, p.y); res.push(!$('bubble').hidden && $('bubbleText').textContent.includes(gh.name));
+    const b = $('bubble').getBoundingClientRect();
+    hit((b.left + 5 - r.left) / r.width, (b.top + 5 - r.top) / r.height); res.push($('bubble').hidden);
+    return res;
+  };
+  lf.start(4); lf.step(0.1); out.tap = tapGhost($('screen'));
+  $('menuBtn').click(); $('toEditor').click(); $('edTest').click();
+  await new Promise((r) => setTimeout(r, 50));
+
   /* Vollbild füllt das Fenster, geht im Menü aus und beim nächsten Level wieder an. */
   const full = () => $('game').classList.contains('full');
   $('fullBtn').click();
@@ -102,6 +138,30 @@ async function scenario() {
   localStorage.removeItem('lf_levels');
   $('edBack').click();
   out.mineGone = $('mineBox').hidden;
+
+  /* Galerie: leer, nach einem neuen Freund mit Bild und Geschichte. Kaputter Speicher stört nicht. */
+  localStorage.setItem('lf_friends', '[1'); lf.start(1); $('menuBtn').click();
+  const names = () => { $('toGallery').click(); const l = [...$('friendCards').querySelectorAll('h3')].map((h) => h.textContent); $('galBack').click(); return l.filter((n) => n !== '???'); };
+  localStorage.removeItem('lf_friends');
+  const friend = () => { lf.start(1); const g = lf.game.ghosts[0]; g.prog = 1.1; lf.step(1 / 60); return g; };
+  friend(); $('menuBtn').click();
+  const once = names(); const g = friend(); $('menuBtn').click();
+  $('toGallery').click();
+  out.gallery = [once.includes(g.name), names().length, $('friendCards').children.length, $('toGallery').textContent,
+    $('friendCards').textContent.includes(g.story), $('friendCards').textContent.includes('2 Mal getroffen'), document.activeElement.id];
+  localStorage.removeItem('lf_friends');
+
+  /* Truhe im ersten Level: Rosa wird frei, bleibt gespeichert, L wechselt. In eigenen Levels gibt es keine Farbe. */
+  const chest = () => { const it = lf.game.items.find((o) => o.type === 'T'); lf.set({ px: it.x - 0.6, py: it.y }); lf.step(1 / 60); return it.taken; };
+  const key = (k) => window.dispatchEvent(new KeyboardEvent('keydown', { key: k }));
+  $('galBack').click(); lf.start(0);
+  out.chest = [$('tintBtn').hidden, chest(), $('tintBtn').hidden, lf.game.tint.id, localStorage.getItem('lf_tints')];
+  key('l'); out.chest.push(lf.game.tint.id); $('tintBtn').click(); out.chest.push($('tintName').textContent);
+  $('menuBtn').click(); $('toEditor').click(); $('modeC').click();
+  $('lvltext').value = '######\n#S.T.#\n#...E#\n######'; $('edTest').click();
+  await new Promise((r) => setTimeout(r, 50));
+  out.chest.push(chest(), JSON.parse(localStorage.getItem('lf_tints')).have.length);
+  localStorage.removeItem('lf_tints');
   return out;
 }
 
@@ -112,6 +172,11 @@ test('Menü → Editor → Testen → Gewinnen, ohne WebGL in 2D', { skip }, asy
   assert.equal(out.examples.length, 5);
   for (const e of out.examples) { assert.equal(e.playing, true); assert.equal(e.is3d, false); assert.ok(e.colors > 50, 'Bild fast leer: ' + e.colors); }
   for (const k of ['menu', 'editor', 'game', 'longPress', 'full', 'won', 'backInEditor']) assert.equal(out[k], true, k + ' ' + JSON.stringify(out));
+  assert.deepEqual(out.again, ['', 'Text B', 'Text A']);
+  assert.deepEqual(out.gallery, [true, 1, 9, 'Deine Geisterfreunde (1 von 9)', true, true, 'toGallery']);
+  assert.deepEqual(out.chest, [true, true, false, 'rosa', '{"have":["rosa"],"use":"rosa"}', 'warm', 'Rosa', true, 1]);
+  assert.deepEqual(out.tap, [true, true, true]);
+  assert.deepEqual(out.turn, [1.57, 1.57, 0.4]);
   assert.equal(out.winTitle, 'Geschafft!');
   assert.deepEqual([out.mine, out.mineShown, out.mineRuns, out.brokenInEditor, out.mineGone], [['Satzlevel', 'Zeichenlevel', 'Kaputt'], true, [true, true], true, true]);
 });

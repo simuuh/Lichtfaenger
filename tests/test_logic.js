@@ -23,6 +23,82 @@ const lightSecret = (g) => {
 /* Links eine Sackgasse. Wer dort den einzigen Schlüssel braucht, kam früher nicht mehr weiter. */
 const TRAP = ['#############', '#.DSK.D.KDKE#', '#.#...#..####', '#############'];
 
+test('Texte: nochmals zeigen, weiter zurück, kurze Meldungen zählen nicht', () => {
+  const g = start('#####', '#S.E#', '#####', '#####'), last = () => g.events.filter((e) => e[0] === 'say').pop()[1].text;
+  g.G.repeat();
+  assert.equal(g.has('say'), false);
+  g.G.say('Funki', 'eins', 1000); g.G.say('Funki', 'zwei', 1000); g.G.note('Tempo');
+  g.G.repeat(); assert.equal(last(), 'zwei');
+  g.G.repeat(); assert.equal(last(), 'eins');
+  g.G.repeat(); assert.equal(last(), 'zwei');
+  g.run(6); assert.equal(g.has('sayEnd'), true);
+  g.G.repeat(); assert.equal(last(), 'zwei', 'ist nichts zu sehen, kommt der neuste Text');
+});
+
+test('Antippen: Freunde erzählen nochmals, scheue Geister verrät Funki nicht', () => {
+  const g = start('#########', '#S..1...#', '#......E#', '#########'), last = () => g.events.filter((e) => e[0] === 'say').pop()[1];
+  const gh = g.G.ghosts[0];
+  gh.x = 4.5; gh.y = 1.5; gh.hidden = false; put(g.G, 1, 1, 0);
+  assert.equal(g.G.facing(), gh);
+  put(g.G, 1, 1, Math.PI); assert.equal(g.G.facing(), null);
+  g.G.talk(gh); assert.equal(last().who, 'Funki'); assert.ok(last().text.includes(gh.name));
+  gh.hidden = true; g.G.talk(gh); assert.ok(!last().text.includes(gh.name));
+  gh.friend = true; g.G.talk(gh); assert.deepEqual([last().who, last().text], [gh.name, gh.story]);
+});
+
+test('Galerie: neun Geister mit eigener Geschichte, jedes Level beginnt mit anderen', () => {
+  const all = GameLogic.FRIENDS;
+  assert.equal(new Set(all.map((f) => f.name)).size, 9);
+  assert.equal(new Set(all.map((f) => f.story)).size, 9);
+  const seen = new Set();
+  L.EXAMPLES.forEach((ex, i) => {
+    const events = [], G = GameLogic.create((t, d) => events.push([t, d]));
+    G.load(L.parse(ex.text), 1, i);
+    G.ghosts.forEach((g) => { seen.add(g.name); assert.equal(g.story, all.find((f) => f.name === g.name).story); });
+    G.ghosts[0].prog = 1.1; G.update(1 / 60);
+    assert.equal(events.find((e) => e[0] === 'friend')[1], G.ghosts[0]);
+  });
+  assert.equal(seen.size, 9, 'in den Beispielen trifft man alle');
+});
+
+test('Truhe: öffnet sich davor, nicht durch die Wand, und nur einmal', () => {
+  const g = start('#######', '#S....#', '#####.#', '#T...E#', '#######'), it = g.G.items[0];
+  assert.equal(g.G.chestTotal, 1);
+  g.G.px = 1.5; g.G.py = 2.75; /* dicht dran, aber in der Wand dazwischen */
+  g.run(0.1); assert.equal(it.taken, false);
+  put(g.G, 2, 3); g.run(0.1); assert.equal(it.taken, false);
+  g.G.px = 2.2; g.run(1);
+  assert.deepEqual([it.taken, g.G.chests, g.events.filter((e) => e[0] === 'chest').length], [true, 1, 1]);
+});
+
+test('Laternenfarben: eine pro Beispiel, Regenbogen wechselt, Unbekanntes wird warm', () => {
+  assert.equal(GameLogic.TINTS.length, L.EXAMPLES.length + 1);
+  const g = start('#####', '#S.E#', '#####', '#####');
+  assert.equal(g.G.tint.id, 'warm');
+  g.G.setTint('regenbogen'); const a = g.G.tint.rgb; g.run(1);
+  assert.notDeepEqual(g.G.tint.rgb, a);
+  assert.ok(g.G.tint.rgb.every((v) => v >= 0 && v <= 255));
+  g.G.setTint('gibt es nicht'); assert.equal(g.G.tint.id, 'warm');
+});
+
+test('lange Texte bleiben länger stehen', () => {
+  const g = start('#####', '#S.E#', '#####', '#####');
+  g.G.say('Funki', 'x'.repeat(100), 1000);
+  g.run(7); assert.equal(g.has('sayEnd'), false);
+  g.run(1); assert.equal(g.has('sayEnd'), true);
+});
+
+test('Tipps unterbrechen die Geschichte eines neuen Freundes nicht', () => {
+  const g = start('#########', '#SK1..DE#', '#########', '#########');
+  const who = () => g.events.filter((e) => e[0] === 'say').pop()[1].who;
+  const gh = g.G.ghosts[0];
+  gh.prog = 1; g.run(0.05);
+  assert.equal(gh.friend, true);
+  put(g.G, 5, 1); g.run(1);
+  assert.equal(who(), gh.name);
+  g.run(5); assert.equal(who(), 'Funki');
+});
+
 test('Schlüssel öffnet die Tür und wird verbraucht', () => {
   const g = start(...TRAP);
   put(g.G, 4, 1); g.run(0.1);

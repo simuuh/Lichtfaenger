@@ -26,6 +26,11 @@ In Bibliothek: Schlüssel, 2 Regale, ein Flüsterer.`);
   assert.deepEqual([count(r, 'K'), count(r, 'D'), count(r, '1')], [1, 1, 1]);
 });
 
+test('Truhen in Sätzen', () => {
+  const r = S.compile('Raum A 6x5. Start in A. Ausgang in A. In A: eine Schatztruhe, 2 Truhen.');
+  assert.deepEqual([r.ok, r.warnings, r.parsed.counts.T], [true, [], 3]);
+});
+
 test('Geheimgang wird zur Geheimwand', () => {
   const r = S.compile('Raum A 4x4. Raum B 4x4 rechts von A. Raum C 3x4 rechts von B. Gang von A nach B. Geheimgang von B nach C. Start in A. Ausgang in B. Stern in C.');
   assert.deepEqual([r.ok, r.errors, r.warnings], [true, [], []]);

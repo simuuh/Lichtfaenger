@@ -15,6 +15,14 @@ test('alle Beispiele und die Vorlage sind lösbar und ohne Warnung', () => {
   assert.deepEqual([...new Set(L.EXAMPLES.map((e) => L.parse(e.text).theme))], L.THEMES);
 });
 
+test('in jedem Beispiel steht genau eine Truhe, und zwar hinter der Geheimwand', () => {
+  for (const e of L.EXAMPLES) {
+    assert.equal(L.parse(e.text).counts.T, 1, e.id);
+    const open = L.parse(e.text.replace(/%/g, '#'));
+    assert.ok(open.warnings.some((w) => /^Truhe \(T\).*eingemauert/.test(w)), e.id);
+  }
+});
+
 test('Kopfzeilen, Kommentare, Windows-Zeilenenden, Kleinbuchstaben', () => {
   const r = L.parse('Name: Test\r\nThema: Bibliothek\r\n// Notiz\r\n#####\r\n#s.e#\r\n#...#\r\n#####');
   assert.equal(r.ok, true);

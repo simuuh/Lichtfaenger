@@ -14,6 +14,7 @@ Statische Seite ohne Build und Framework. `index.html` muss per Doppelklick lauf
 | `levels.js` | `LevelTools`: `parse(text)`, `EXAMPLES`, `TEMPLATE`, `THEMES`. Zeichen-Format, Prüfung, Solver. |
 | `sentences.js` | `SentenceLang`: übersetzt deutsche Sätze ins Zeichen-Format (`compile`, `describe`). |
 | `logic.js` | `GameLogic.create(emit)`: Zustand und Ablauf ohne DOM, läuft in Node. Meldet Text, Ton und Sieg als Ereignisse. |
+| `critters.js` | `Critters`: Tiere als Dekoration, ohne DOM. `LIVES` sagt, welche Tiere in welchem Thema leben (drinnen und draussen getrennt). |
 | `render2d.js` | `Render2D.create(canvas, G)`: Raycaster 320x180, Rückfall und Stufe «Niedrig». |
 | `render3d.js` | `Render3D.create(canvas, G, quality)`: Three.js. `STYLES` beschreibt die Themen, `THEMES` nennt die in 3D fertigen. |
 | `game.js` | Oberfläche: Menü, Editor, Eingabe, Ton, HUD, Grafikstufen, Test-API `window.__lf`. |
@@ -21,7 +22,7 @@ Statische Seite ohne Build und Framework. `index.html` muss per Doppelklick lauf
 
 ## Architektur
 
-- Spielregeln gehören in `logic.js`. Renderer lesen den Zustand `G` nur und liefern `load`, `tick`, `render`.
+- Spielregeln gehören in `logic.js`. Renderer lesen den Zustand `G` nur und liefern `load`, `tick`, `render` und `project` (Kartenpunkt → Stelle im Bild, für das Antippen).
 - Spiegelsaal: echte Spiegel (`Reflector`) nur auf «Hoch», höchstens zwei zugleich, sonst `M.mirror` mit einem Rundbild des Saals.
 - Grafikstufen (Taste G, `lf_quality`): Hoch (Bloom, feine Schatten), Mittel, Niedrig (2D). Ohne WebGL automatisch 2D. Ruckelt es, schaltet das Spiel herunter, ausser die Stufe wurde selbst gewählt.
 - 3D: Die Anzahl Lichter bleibt fest, sonst übersetzt die Grafikkarte alle Shader neu. Wandlichter rechnen ihre Schatten nur bei Änderungen neu (`shadow.needsUpdate`).
@@ -29,7 +30,7 @@ Statische Seite ohne Build und Framework. `index.html` muss per Doppelklick lauf
 
 ## Level-Format
 
-`#` Wand, `B` Bücherregal (Wand), `.` Boden, `S` Start, `E` Ausgang, `K` Schlüssel, `D` Tür, `O` Öl, `*` Stern, `1` Flüsterer, `2` Hüpfer, `3` Schüchterner, `%` Geheimwand. Optional `Name:` und `Thema:` (keller, bibliothek, spiegelsaal, schlossgarten). Höchstens 40x40 Felder. Jede Tür verbraucht einen Schlüssel, der Solver prüft, ob der Ausgang erreichbar ist.
+`#` Wand, `B` Bücherregal (Wand), `.` Boden, `S` Start, `E` Ausgang, `K` Schlüssel, `D` Tür, `O` Öl, `*` Stern, `T` Truhe, `1` Flüsterer, `2` Hüpfer, `3` Schüchterner, `%` Geheimwand. Optional `Name:` und `Thema:` (keller, bibliothek, spiegelsaal, schlossgarten). Höchstens 40x40 Felder. Jede Tür verbraucht einen Schlüssel, der Solver prüft, ob der Ausgang erreichbar ist.
 
 Satz-Sprache, wird ins Zeichen-Format übersetzt:
 
@@ -52,6 +53,13 @@ Verbindungen: `Gang` (offen), `Tür` (Schlüssel), `Geheimgang` (Geheimwand).
 - Geheimwand (`%`, `G.slabs`): sieht aus wie Wand oder Regal daneben, Kanten schimmern. Dagegenlaufen öffnet sie. Der Solver zählt sie als Durchgang und warnt, wenn der Ausgang nur so erreichbar ist.
 - Niemand bleibt stecken: Ist an einer Tür kein Schlüssel mehr erreichbar, erscheint ein Geheimstein, der sie beim Anleuchten öffnet.
 
+- Texte: `say` merkt sich den Text, Knopf «Nochmal» und Taste R holen ihn zurück. `note` ist für kurze Meldungen ohne Merken. Erzählt ein Geist, unterbrechen ihn Tipps nicht.
+- Antippen (oder Taste H): Freunde erzählen nochmals, bei anderen hilft Funki.
+- Galerie (`lf_friends`): neun Geister aus `GameLogic.FRIENDS`. Jedes Beispiel beginnt mit anderen Namen.
+- Truhen öffnen sich, wenn man davorsteht. Jedes Beispiel schaltet seine Laternenfarbe frei (`GameLogic.TINTS`, `lf_tints`, Taste L), eigene Levels geben nur Glitzer und Öl. Die Farbe ändert nur das Aussehen.
+- Tiere haben keinen Einfluss auf das Spiel: Niemand stösst an sie.
+- Funki (`G.funki.mood`): jagt Schmetterlinge, erschrickt vor Tieren, sitzt bei Stillstand auf dem Kopf (Ego-Sicht: auf der Laterne) und schläft ein. Seine Suchhilfe geht immer vor.
+
 ## Konventionen
 
 - Keine Bibliotheken ausser Three.js in `vendor/`, keine Netzwerkzugriffe zur Laufzeit.
@@ -66,6 +74,7 @@ Nach jeder Änderung: `node --check` für geänderte JS-Dateien und `node --test
 
 - `test_levels.js`, `test_sentences.js`, `test_logic.js`: reine Logik in Node.
 - `test_ghosts.js`: Verhalten der Geister. Ein Bot befreundet in jedem Beispiel auf jeder Stufe alle.
+- `test_critters.js`: Tiere bleiben auf freiem Boden, drinnen andere als draussen.
 - `test_browser.js`: Menü → Editor → Testen → Gewinnen, ohne WebGL in 2D.
 - `test_3d.js`: 3D mit Software-WebGL, dazu Suche nach schwarzen Bildern auf der echten Grafikkarte.
 

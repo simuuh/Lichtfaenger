@@ -2,8 +2,26 @@
 
 /* Spiellogik ohne DOM und Canvas. Läuft auch in Node.
    create(emit) liefert den Spielzustand G. Ereignisse: emit('say', {who, text}), 'sayEnd',
-   'sound' (pickup, door, boing, friend, giggle, startle), 'exitKnown', 'win'. */
+   'sound' (pickup, door, boing, friend, giggle, startle, huch, chest), 'exitKnown', 'friend' (Geist), 'chest' (Truhe), 'win'. */
 var GameLogic = (function () {
+  const Fauna = typeof Critters !== 'undefined' ? Critters : require('./critters.js');
+  const NAMES = { 1: ['Wisper', 'Flüsti', 'Raschel'], 2: ['Hopsi', 'Boing', 'Hüpfi'], 3: ['Mimo', 'Schüchti', 'Pünktli'] };
+  const STORY = {
+    1: ['Danke! Ich flüstere seit 100 Jahren, aber niemand hat zugehört.', 'Endlich Licht! Im Dunkeln habe ich ständig Selbstgespräche geführt.', 'Psst, ein Geheimnis: Ich raschle nur, weil ich so gern Gesellschaft habe.'],
+    2: ['Juhu! Ich hüpfe so gern, aber im Dunkeln stosse ich überall an.', 'Boing! Mit Licht sehe ich endlich, wo ich lande.', 'Hui! Früher bin ich allein gehüpft. Zu zweit macht es viel mehr Spass.'],
+    3: ['Ich habe mich versteckt, weil ich so schüchtern bin. Der Ausgang ist dort!', 'Du bist nett! Komm, ich zeige dir den Weg nach draussen.', 'Jetzt habe ich gar keine Angst mehr. Schau, dort geht es zum Ausgang!']
+  };
+  /* Alle Geister mit Namen, für die Galerie */
+  const FRIENDS = [];
+  for (let i = 0; i < 3; i++) for (let t = 1; t <= 3; t++) FRIENDS.push({ type: t, name: NAMES[t][i], story: STORY[t][i] });
+
+  /* Farben der Laterne. Warm hat man immer, die anderen stecken in den Truhen der Beispiele (gleiche Reihenfolge). */
+  const TINTS = [
+    { id: 'warm', name: 'Warm', rgb: [255, 198, 122] }, { id: 'rosa', name: 'Rosa', rgb: [255, 120, 190] },
+    { id: 'blau', name: 'Himmelblau', rgb: [110, 180, 255] }, { id: 'gruen', name: 'Grün', rgb: [120, 240, 130] },
+    { id: 'violett', name: 'Violett', rgb: [185, 125, 255] }, { id: 'regenbogen', name: 'Regenbogen', rgb: [255, 160, 160] }
+  ];
+
   function create(emit) {
   const OIL_MAX = 100;
   const SLAB_HINT = 'Hier zieht es! Eine Wand schimmert an den Kanten. Lauf mal dagegen.';
@@ -13,12 +31,6 @@ var GameLogic = (function () {
     { r: 5.6, half: 32, use: 0, chg: 1.0 },
     { r: 8.2, half: 42, use: 2.5, chg: 2.0 }
   ];
-  const NAMES = { 1: ['Wisper', 'Flüsti', 'Raschel'], 2: ['Hopsi', 'Boing', 'Hüpfi'], 3: ['Mimo', 'Schüchti', 'Pünktli'] };
-  const STORY = {
-    1: ['Danke! Ich flüstere seit 100 Jahren, aber niemand hat zugehört.', 'Endlich Licht! Im Dunkeln habe ich ständig Selbstgespräche geführt.'],
-    2: ['Juhu! Ich hüpfe so gern, aber im Dunkeln stosse ich überall an.', 'Boing! Mit Licht sehe ich endlich, wo ich lande.'],
-    3: ['Ich habe mich versteckt, weil ich so schüchtern bin. Der Ausgang ist dort!', 'Du bist nett! Komm, ich zeige dir den Weg nach draussen.']
-  };
 
   /* Charakter pro Typ: ab wann er das Kind bemerkt, wie nah er kommt, Tempo beim Schleichen und beim Huschen. */
   const TEMPER = {
@@ -39,15 +51,18 @@ var GameLogic = (function () {
   let px = 1.5, py = 1.5, ang = 0, dirX = 1, dirY = 0;
   let third = true, camBack = 2;
   let oil = OIL_MAX, lightLvl = 0, keyCount = 0, stars = 0, starTotal = 0;
+  let tint = TINTS[0], chests = 0, chestTotal = 0;
   let items = [], ghosts = [], friends = 0, showExit = false;
   let exitPos = [0, 0];
   let time = 0, walkPhase = 0, moving = false;
-  let funki = { x: 0, y: 0 }, funkiSide = -1;
+  /* mood: bei (neben dem Kind), jagt (Schmetterling), kopf (sitzt auf dem Kopf), schlaeft, schreck */
+  let funki = { x: 0, y: 0, h: 0.72, dir: 0, mood: 'bei' }, funkiSide = -1;
+  let idle = 0, lastAng = 0, moodT = 0, chaseCd = 0, scareCd = 0, prey = null;
   let lastProgress = 0, hintIdx = 0;
   let lamp = LAMP[1], lampR = 5.6, cosHalf = 0.85, lampI = 1;
-  let bubbleTimer = 0;
+  let bubbleTimer = 0, heard = [], heardAt = 0, hold = 0;
   let secret = null, slabs = [];
-  let pushCd = 0;
+  let pushCd = 0, fauna = { list: [] };
   const said = {};
   const keys = {};
   const SPEEDS = [
@@ -78,11 +93,32 @@ var GameLogic = (function () {
 
   function setDir() { dirX = Math.cos(ang); dirY = Math.sin(ang); }
 
-  function say(who, text, ms) {
-    bubbleTimer = ms || 5200;
+  /* Jeder Text bleibt so lange, dass man ihn lesen kann, und lässt sich mit repeat() zurückholen. */
+  function show(who, text, ms) {
+    bubbleTimer = Math.max(ms || 5200, 2000 + text.length * 55);
     emit('say', { who: who, text: text });
   }
+  function say(who, text, ms) {
+    heard = heard.filter((o) => o.text !== text).slice(-7);
+    heard.push({ who: who, text: text });
+    heardAt = heard.length - 1; hold = 0;
+    show(who, text, ms);
+  }
+  /* Kurze Meldung, zum Beispiel zum Tempo. Man muss sie nicht nochmals lesen. */
+  function note(text, ms) {
+    heardAt = heard.length; bubbleTimer = ms || 1800;
+    emit('say', { who: 'Funki', text: text });
+  }
+  /* Zeigt den letzten Text nochmals. Steht er gerade da, kommt der davor. */
+  function repeat() {
+    if (!heard.length) return;
+    heardAt = ((bubbleTimer > 0 ? heardAt : heard.length) - 1 + heard.length) % heard.length;
+    show(heard[heardAt].who, heard[heardAt].text);
+  }
+  function hush() { if (bubbleTimer > 0) { bubbleTimer = 0; hold = 0; emit('sayEnd'); } }
+
   function sayOnce(id, who, text, ms) {
+    if (hold > 0) return; /* Ein Geist erzählt gerade. */
     if (said[id] && time - said[id] < 25) return;
     said[id] = time;
     say(who, text, ms);
@@ -121,22 +157,61 @@ var GameLogic = (function () {
     return other;
   }
 
+  /* Was Funki gerade macht. Hilft er beim Suchen, geht das immer vor. */
+  function chirp(id, text) { if (bubbleTimer > 0 || said[id]) return; said[id] = time || 0.01; note(text, 3000); }
+  function funkiMood(dt) {
+    const still = !moving && Math.abs(ang - lastAng) < 0.0005 && !Object.keys(keys).some((k) => keys[k]);
+    lastAng = ang;
+    idle = still ? idle + dt : 0;
+    chaseCd -= dt; scareCd -= dt; moodT -= dt;
+    if (helpGoal) { funki.mood = 'bei'; return; }
+    if (funki.mood === 'schreck' && moodT > 0) return;
+    if (funki.mood === 'jagt' && moodT > 0 && Math.hypot(prey.x - px, prey.y - py) < 3.2 && los(px, py, prey.x, prey.y)) return;
+    if (funki.mood === 'schlaeft' && !still) chirp('wach', 'Huch! Bin ich eingeschlafen?');
+    const sits = idle > 5;
+    if (!sits && scareCd <= 0) {
+      const a = fauna.list.find((o) => o.kind !== 'schmetterling' && Math.hypot(o.x - funki.x, o.y - funki.y) < 0.75);
+      if (a) {
+        funki.mood = 'schreck'; moodT = 1.1; scareCd = 15; funkiSide = -funkiSide;
+        emit('sound', 'huch'); chirp('schreck', 'Huch! Da ist ' + Fauna.KINDS[a.kind].name + '!');
+        return;
+      }
+    }
+    if (idle < 12 && chaseCd <= 0) {
+      prey = fauna.list.find((o) => o.kind === 'schmetterling' && Math.hypot(o.x - px, o.y - py) < 2.6 && los(px, py, o.x, o.y));
+      if (prey) { funki.mood = 'jagt'; moodT = 4; chaseCd = 16; chirp('jagd', 'Oh, ein Schmetterling! Warte auf mich!'); return; }
+    }
+    funki.mood = idle > 12 ? 'schlaeft' : sits ? 'kopf' : 'bei';
+  }
+  /* Wohin er fliegt: [x, y, Höhe] */
+  function funkiGoal() {
+    const m = funki.mood;
+    if (helpGoal) return [helpGoal[0], helpGoal[1], 0.72];
+    if (m === 'jagt') return [prey.x + 0.28 * Math.cos(time * 3.5), prey.y + 0.28 * Math.sin(time * 3.5), prey.h + 0.08];
+    /* In der Ego-Sicht sieht man den Kopf nicht. Dann sitzt er auf der Laterne. */
+    if (m === 'kopf' || m === 'schlaeft') return third ? [px - dirX * 0.01, py - dirY * 0.01, 0.655] : [px + dirX * 0.36 - dirY * 0.2, py + dirY * 0.36 + dirX * 0.2, 0.53];
+    const s = funkiSpot();
+    return [s[0], s[1], m === 'schreck' ? 1.0 : 0.72];
+  }
+
   /* ---------- Level laden ---------- */
 
-  /* difficulty: 0 = einfach, 1 = mittel (auch für eigene Levels), 2 = knifflig */
-  function loadLevel(parsed, difficulty) {
+  /* difficulty: 0 = einfach, 1 = mittel (auch für eigene Levels), 2 = knifflig
+     first: mit welchem Namen es losgeht, damit jedes Level andere Geister hat */
+  function loadLevel(parsed, difficulty, first) {
     tricky = TRICKY[difficulty === undefined ? 1 : Math.max(0, Math.min(TRICKY.length - 1, difficulty))];
     map = parsed.rows.map((r) => r.split(''));
     MH = map.length; MW = map[0].length;
-    items = []; ghosts = []; slabs = []; starTotal = 0;
+    items = []; ghosts = []; slabs = []; starTotal = 0; chests = 0; chestTotal = 0;
     let sx = 1.5, sy = 1.5;
-    const names = { 1: 0, 2: 0, 3: 0 };
+    const n0 = first || 0, names = { 1: n0, 2: n0, 3: n0 };
     for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
       const c = map[y][x];
       if (c === 'S') { sx = x + 0.5; sy = y + 0.5; map[y][x] = '.'; }
-      else if (c === 'K' || c === 'O' || c === '*') {
+      else if (c === 'K' || c === 'O' || c === '*' || c === 'T') {
         items.push({ type: c, x: x + 0.5, y: y + 0.5, taken: false, seed: Math.random() * 6 });
         if (c === '*') starTotal++;
+        if (c === 'T') chestTotal++;
         map[y][x] = '.';
       } else if (c === '1' || c === '2' || c === '3') {
         const type = +c;
@@ -144,7 +219,7 @@ var GameLogic = (function () {
           type: type, x: x + 0.5, y: y + 0.5, prog: 0, friend: false, seed: Math.random() * 6,
           hopH: 0, grounded: true, hidden: false, state: 'neugierig', nest: [x, y], home: [x, y], path: [], dir: 0,
           fled: 0, wait: tricky.wait, think: 0, away: 0, scare: 0, giggle: 0, giggleIn: 1.5 + type * 0.5, shelf: null, play: false, follow: 0, beat: null, name: NAMES[type][names[type] % 3],
-          story: STORY[type][names[type] % 2], rate: type === 1 ? 0.8 : type === 2 ? 1.4 : 0.7
+          story: STORY[type][names[type] % 3], rate: type === 1 ? 0.8 : type === 2 ? 1.4 : 0.7
         };
         names[type]++;
         ghosts.push(g);
@@ -170,9 +245,10 @@ var GameLogic = (function () {
     camBack = cameraRoom();
     funkiSide = -1;
     const f = funkiSpot();
-    funki.x = f[0]; funki.y = f[1];
+    funki.x = f[0]; funki.y = f[1]; funki.h = 0.72; funki.dir = ang; funki.mood = 'bei';
+    idle = 0; lastAng = ang; moodT = 0; chaseCd = 3; scareCd = 3; prey = null;
     for (const k in said) delete said[k];
-    bubbleTimer = 0; secret = null;
+    bubbleTimer = 0; heard = []; heardAt = 0; hold = 0; secret = null;
     helpAt = 0; helpT = 0; helpGoal = null;
     ghosts.forEach(function (g) {
       if (!tricky.hide && g.type !== 3) return;
@@ -180,6 +256,7 @@ var GameLogic = (function () {
       if (nest) { g.x = nest.x + 0.5; g.y = nest.y + 0.5; }
       settle(g);
     });
+    fauna = Fauna.create({ map: map, px: px, py: py, isSolid: isSolid, flood: flood }, parsed.theme);
     updateLamp();
   }
 
@@ -220,10 +297,29 @@ var GameLogic = (function () {
     friends++;
     progress();
     emit('sound', 'friend');
+    emit('friend', g);
     say(g.name, g.story, 7000);
+    hold = 5000;
     if (g.type === 3) { showExit = true; emit('exitKnown'); }
     if (g.type === 2) g.hopAmp = 0.12;
     oil = Math.min(OIL_MAX, oil + 8);
+  }
+
+  /* Antippen: Freunde erzählen ihre Geschichte nochmals, bei den anderen hilft Funki. */
+  function talk(g) {
+    if (g.friend) { emit('sound', 'giggle'); say(g.name, g.story, 7000); hold = 5000; }
+    else if (g.hidden) say('Funki', 'Da schauen zwei Augen aus dem Dunkeln! Leuchte sie an.', 4000);
+    else if (g.type === 2) say('Funki', 'Das ist ' + g.name + '. Leuchte ihn an, wenn er gerade gelandet ist.', 4000);
+    else say('Funki', 'Das ist ' + g.name + '. Leuchte ihn an, bis er bunt wird.', 4000);
+  }
+  /* Der Geist, den das Kind gerade anschaut, oder null */
+  function facing() {
+    let best = null, bestC = 0.92;
+    for (const g of ghosts) {
+      const dx = g.x - px, dy = g.y - py, d = Math.hypot(dx, dy) || 0.01, c = (dx * Math.cos(ang) + dy * Math.sin(ang)) / d;
+      if (d < 7 && c > bestC && los(px, py, g.x, g.y)) { best = g; bestC = c; }
+    }
+    return best;
   }
 
   function update(dt) {
@@ -255,12 +351,16 @@ var GameLogic = (function () {
     camBack += (cameraRoom() - camBack) * Math.min(1, dt * 10);
 
     updateHelp(dt);
-    const goal = helpGoal || funkiSpot(), fk = Math.min(1, dt * 4);
+    funkiMood(dt);
+    const goal = funkiGoal(), fk = Math.min(1, dt * (funki.mood === 'schreck' ? 8 : 4));
     /* Funki bleibt immer in freier Sicht zum Kind, also nie in oder hinter einer Wand. */
     const fp = fly(px, py, funki.x + (goal[0] - funki.x) * fk, funki.y + (goal[1] - funki.y) * fk);
-    funki.x = fp[0]; funki.y = fp[1];
+    const look = (funki.mood === 'jagt' ? Math.atan2(prey.y - funki.y, prey.x - funki.x) : ang) - funki.dir;
+    funki.dir += Math.atan2(Math.sin(look), Math.cos(look)) * Math.min(1, dt * 10);
+    funki.x = fp[0]; funki.y = fp[1]; funki.h += (goal[2] - funki.h) * fk;
 
     if (pushCd > 0) pushCd -= dt;
+    fauna.update(dt, px, py);
 
     for (const g of ghosts) {
       behave(g, dt);
@@ -303,6 +403,14 @@ var GameLogic = (function () {
 
     for (const it of items) {
       if (it.taken) continue;
+      if (it.type === 'T') {
+        /* Die Truhe geht auf, bleibt aber stehen. Was darin ist, entscheidet game.js. */
+        if (Math.hypot(it.x - px, it.y - py) > 0.8 || !los(px, py, it.x, it.y)) continue;
+        it.taken = true; it.opened = time; chests++; progress();
+        oil = Math.min(OIL_MAX, oil + 30);
+        emit('sound', 'chest'); emit('chest', it);
+        continue;
+      }
       if (Math.hypot(it.x - px, it.y - py) < 0.55) {
         it.taken = true; progress(); emit('sound', 'pickup');
         if (it.type === 'K') { keyCount++; say('Funki', 'Ein Schlüssel! Damit kannst du eine Tür öffnen.', 4000); }
@@ -337,6 +445,7 @@ var GameLogic = (function () {
       lastProgress = time;
     }
 
+    if (hold > 0) hold -= dt * 1000;
     if (bubbleTimer > 0) { bubbleTimer -= dt * 1000; if (bubbleTimer <= 0) emit('sayEnd'); }
   }
 
@@ -657,8 +766,16 @@ var GameLogic = (function () {
     get keyCount() { return keyCount; },
     get stars() { return stars; },
     get starTotal() { return starTotal; },
+    get tint() {
+      if (tint.id !== 'regenbogen') return tint;
+      return { id: tint.id, name: tint.name, rgb: [0, 2.1, 4.2].map((o) => 165 + 90 * Math.sin(time * 0.9 + o)) };
+    },
+    setTint: function (id) { tint = TINTS.find((o) => o.id === id) || TINTS[0]; },
+    get chests() { return chests; },
+    get chestTotal() { return chestTotal; },
     get items() { return items; },
     get ghosts() { return ghosts; },
+    get animals() { return fauna.list; },
     get friends() { return friends; },
     get showExit() { return showExit; },
     get exitPos() { return exitPos; },
@@ -680,7 +797,7 @@ var GameLogic = (function () {
     get lightLvl() { return lightLvl; }, set lightLvl(v) { lightLvl = v; },
     get speedName() { return SPEEDS[speedIdx].name; },
     OIL_MAX: OIL_MAX, keys: keys,
-    load: loadLevel, update: update, say: say, isSolid: isSolid,
+    load: loadLevel, update: update, say: say, note: note, repeat: repeat, hush: hush, talk: talk, facing: facing, isSolid: isSolid, sees: (x, y) => los(px, py, x, y),
     refresh: function () { setDir(); updateLamp(); },
     releaseKeys: function () { for (const k in keys) keys[k] = false; },
     setLight: function (i) {
@@ -691,7 +808,7 @@ var GameLogic = (function () {
   };
   }
 
-  return { create: create };
+  return { create: create, FRIENDS: FRIENDS, TINTS: TINTS };
 })();
 
 if (typeof module !== 'undefined') module.exports = GameLogic;

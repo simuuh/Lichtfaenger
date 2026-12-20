@@ -1,7 +1,7 @@
 'use strict';
 
 /* Raycaster: zeichnet den Zustand aus logic.js in ein Canvas. Verändert die Logik nicht.
-   Schnittstelle für alle Renderer: create(canvas, G) liefert { load(parsed), tick(dt), render() }. */
+   Schnittstelle für alle Renderer: create(canvas, G) liefert { load(parsed), tick(dt), render(), project(x, y, h) }. */
 var Render2D = (function () {
   const W = 320, H = 180, TS = 32;
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -23,7 +23,7 @@ var Render2D = (function () {
     schlossgarten: { style: 'schlossgarten', fog: [14, 24, 50], wall: [66, 122, 66], floor: [74, 116, 66], ceil: [20, 30, 70], amb: [0.6, 0.78, 1.0], ambient: 0.36, sky: true }
   };
   const EMIT = [255, 200, 90];
-  const LAMP_COL = [1.2, 0.95, 0.65];
+  let LAMP_COL = [1.2, 0.95, 0.65], lampGlow = [255, 205, 110];
 
   let theme = THEME_DEFS.keller;
   let fogC = [12, 16, 40];
@@ -481,16 +481,51 @@ var Render2D = (function () {
     });
   }
 
+  /* frame 2: schläft */
   function funkiSprite(frame) {
     return mkSprite(14, 14, function (g) {
-      const w = frame ? 0 : 1;
+      const w = frame === 1 ? 0 : 1;
       rect(g, 'rgba(200,230,255,0.9)', 5, 1 + w, 2, 3);
       rect(g, 'rgba(200,230,255,0.9)', 8, 1 + w, 2, 3);
       blob(g, '#f5c542', 8, 8, 3);
       blob(g, '#fff6b0', 4, 9, 2);
+      if (frame === 2) { rect(g, '#222222', 9, 7, 2, 1); return; }
       rect(g, '#ffffff', 9, 6, 2, 2);
       rect(g, '#222222', 10, 7, 1, 1);
     });
+  }
+
+  /* Tiere von der Seite, Blick nach rechts. legs: Spalten der Beine, bei zwei Bildern flattern die Flügel. */
+  const ANIMALS = {
+    eichhoernchen: { size: 0.22, legs: [6, 9], leg: '#8a4420', col: { r: '#b8602c', c: '#f4dcc0', k: '#1a1a30' }, art: [['.rr.......r.r.', 'rrrr.....rrrr.', 'rrrr.....rrkrr', 'rr.r..rrrrrrr.', 'rr..rrrrrrc...', '.rr.rrrrrcc...', '..rrrrrrrc....']] },
+    igel: { size: 0.17, legs: [3, 8], leg: '#c89468', col: { s: '#c8b090', b: '#6e5238', t: '#e4bc90', k: '#1a1a30' }, art: [['...s.s.s.....', '..sbsbsbs....', '.sbbsbbsbbt..', 'sbbsbbsbttkt.', 'bbbbbbbbttttk', '.bbbbbbbttt..']],
+      ball: ['....s.s.s....', '..sbsbsbsb...', '.sbbsbbsbbs..', '.bsbbsbbsbb..', '.bbbsbbsbbb..', '..bbbbbbbb...'] },
+    ente: { size: 0.26, legs: [4, 6], leg: '#e88a20', col: { g: '#2f8a58', k: '#1a1a30', o: '#f0a030', w: '#ffffff', b: '#a88860', d: '#7c6244' }, art: [['........ggg..', '.......ggkgoo', '........ggg..', 'b.......ww...', 'bbbbbbbbbb...', '.bbbdddbbb...', '.bbbbbbbb....', '..bbbbbb.....']] },
+    gans: { size: 0.38, legs: [4, 7], leg: '#e88a20', col: { w: '#f4f4fa', k: '#1a1a30', o: '#f0902a', l: '#c4c8dc' }, art: [['.........www..', '.........wkwoo', '.........ww...', '.........ww...', '.........ww...', 'ww......www...', 'wwwwwwwwwww...', '.wwwlllwwww...', '.wwwwwwwww....', '..wwwwwww.....']] },
+    vogel: { size: 0.15, legs: [4], leg: '#8a6a40', col: { b: '#8a6a50', k: '#1a1a30', o: '#f0b040', r: '#e86a3a' }, art: [['....bbb..', '...bbkboo', 'b.bbbrr..', 'bbbbbrr..', '..bbbr...']] },
+    taube: { size: 0.22, legs: [5, 7], leg: '#e07878', col: { g: '#a4acc4', k: '#1a1a30', o: '#f0d0a0', p: '#7c9a8c', l: '#70789a' }, art: [['.......ggg..', '.......gkgo.', '.......pgg..', 'g....gggg...', 'ggggllggg...', '..gglllgg...', '...ggggg....']] },
+    maus: { size: 0.14, legs: [4, 8], leg: '#e8a0a8', col: { g: '#a8a4b4', p: '#f0a8b4', k: '#1a1a30' }, art: [['.......gp.g..', '......ggggg..', '...ggggggkgp.', 'p.ggggggggg..', '.pgggggggg...']] },
+    hamster: { size: 0.16, legs: [3, 8], leg: '#e8a0a8', col: { o: '#e0a050', w: '#fff0d8', k: '#1a1a30', p: '#f0a8b4' }, art: [['.......o.o..', '..ooooooooo.', '.ooooooookop', 'oooooooowww.', 'ooowwwwwww..', '.owwwwwww...']] },
+    katze: { size: 0.36, legs: [3, 5, 9, 11], leg: '#3c3850', col: { b: '#4c4864', y: '#ffe060', p: '#f0a8b4', w: '#f4f0f8' }, art: [['b..........b.b', 'b..........bbb', 'bb........bbyb', '.b........bbbp', '.bbbbbbbbbbww.', '..bbbbbbbbbw..', '..bbbbbbbbb...']] },
+    schmetterling: { size: 0.17, col: { a: '#ff9a4a', b: '#ffe08a', k: '#2a2040' }, art: [['aa.....aa', 'abaa.aaba', '.abakaba.', '..aakaa..', '.abakaba.', '.aa...aa.'], ['..a...a..', '..aa.aa..', '..abkba..', '...aka...', '..abkba..', '...a.a...']] },
+    fledermaus: { size: 0.2, col: { a: '#8a78b4', b: '#6a5a94', y: '#ffe060' }, art: [['b...........b', 'bb..a...a..bb', 'bbb.aaaaa.bbb', '.bbbayayabbb.', '..bbaaaaabb..', '....aaaaa....', '.....aaa.....'], ['....a...a....', '....aaaaa....', '..bbayayabb..', '.bbbaaaaabbb.', 'bbb.aaaaa.bbb', 'bb...aaa...bb', 'b...........b']] },
+    spinne: { size: 0.38, col: { t: '#b0b8d0', a: '#7a6aa8', w: '#ffffff', k: '#1a1a30' }, art: [['.....t.....', '.....t.....', '.....t.....', '.....t.....', '.....t.....', '.....t.....', '.....t.....', '.....t.....', '.....t.....', '.....t.....', '.a..aaa..a.', 'a.aaaaaaa.a', '..aawawaa..', 'a.aakakaa.a', '.a.aaaaa.a.', 'a...aaa...a']] }
+  };
+  function animalSprites() {
+    const out = {};
+    Object.keys(ANIMALS).forEach(function (kind) {
+      const A = ANIMALS[kind], arts = A.ball ? A.art.concat([A.ball]) : A.art;
+      const make = (rows, frame, flip, legs) => mkSprite(rows[0].length, rows.length + (A.legs ? 2 : 0), function (g, w) {
+        if (flip) { g.translate(w, 0); g.scale(-1, 1); }
+        pat(g, rows, A.col, 0, 0);
+        if (legs) A.legs.forEach((x, i) => rect(g, A.leg, x + ((i + frame) % 2 ? 1 : 0), rows.length, 1, (i + frame) % 2 ? 1 : 2));
+      });
+      /* [Bild][nach links?], das letzte Bild des Igels ist die Kugel */
+      const frames = A.legs ? [[A.art[0], 0], [A.art[0], 1]] : arts.map((a, i) => [a, i]);
+      out[kind] = frames.map((f) => [false, true].map((flip) => make(f[0], f[1], flip, !!A.legs)));
+      if (A.ball) out[kind].push([false, true].map((flip) => make(A.ball, 0, flip, false)));
+    });
+    return out;
   }
 
   function pat(g, rows, map, ox, oy) {
@@ -505,10 +540,13 @@ var Render2D = (function () {
   const SPR = {};
   function buildSprites() {
     SPR.hero = [heroSprite(0), heroSprite(1)];
-    SPR.funki = [funkiSprite(0), funkiSprite(1)];
+    SPR.funki = [funkiSprite(0), funkiSprite(1), funkiSprite(2)];
+    SPR.zzz = mkSprite(5, 5, (g) => pat(g, ['#####', '...#.', '..#..', '.#...', '#####'], { '#': '#e8f0ff' }, 0, 0));
+    SPR.oh = mkSprite(5, 7, (g) => pat(g, ['.##..', '.##..', '.##..', '.##..', '.....', '.##..', '.##..'], { '#': '#ffe27a' }, 0, 0));
     SPR.ghost = { 1: [], 2: [], 3: [] };
     SPR.ghostB = { 1: [], 2: [], 3: [] };
     for (let t = 1; t <= 3; t++) for (let k = 0; k <= 5; k++) { SPR.ghost[t].push(ghostSprite(t, k, false)); SPR.ghostB[t].push(ghostSprite(t, k, true)); }
+    SPR.animals = animalSprites();
     SPR.eyes = eyesSprite();
     SPR.key = mkSprite(14, 14, function (g) {
       blob(g, '#f5c542', 4, 7, 3);
@@ -524,6 +562,12 @@ var Render2D = (function () {
       rect(g, '#ffd9a0', 4, 7, 1, 5);
       rect(g, '#b86a10', 3, 12, 8, 1);
     });
+    const trunk = ['bbbbbbbbbbbbbbbbbb', 'bwwgwwwwwwwwwwgwwb', 'bwwgwwwggggwwwgwwb', 'bggggggggkggggggggb', 'bwwgwwwggggwwwgwwb', 'bwwgwwwwwwwwwwgwwb', 'bwwgwwwwwwwwwwgwwb', 'bbbbbbbbbbbbbbbbbb'], lid = ['..bbbbbbbbbbbbbb..', '.bwwgwwwwwwwwgwwb.', 'bwwwgwwwwwwwwgwwwb', 'bwwwgwwwwwwwwgwwwb'];
+    const chestCol = { b: '#5a3218', w: '#a8642c', g: '#f5c542', k: '#2a1a10', y: '#fff2a8', r: '#ff8ac0', c: '#8ad0ff' };
+    SPR.chest = [
+      mkSprite(18, 12, (g) => { pat(g, lid, chestCol, 0, 0); pat(g, trunk, chestCol, 0, 4); }),
+      mkSprite(18, 16, (g) => { pat(g, lid, chestCol, 0, 0); pat(g, ['bkkkkkkkkkkkkkkkkb', 'bkkykkkrkkkykkckkb', 'bkyyykrrrkyyykccykb', 'byyyyyyyyyyyyyyyyb'], chestCol, 0, 4); pat(g, trunk, chestCol, 0, 8); })
+    ];
     SPR.star = mkSprite(14, 14, function (g) {
       pat(g, [
         '.....#.....',
@@ -575,6 +619,9 @@ var Render2D = (function () {
     planeX = -dirY * 0.66; planeY = dirX * 0.66;
     keyCount = G.keyCount; items = G.items; ghosts = G.ghosts; showExit = G.showExit;
     time = G.time; walkPhase = G.walkPhase; moving = G.moving; funki = G.funki;
+    const tint = G.tint, warm = tint.id === 'warm';
+    LAMP_COL = warm ? [1.2, 0.95, 0.65] : tint.rgb.map((v) => v / 215);
+    lampGlow = warm ? [255, 205, 110] : tint.rgb;
     lamp = G.lamp; lampR = lamp.r; lampR2 = lampR * lampR; cosHalf = G.cosHalf; lampI = G.lampI; lightLvl = G.lightLvl; secret = G.secret;
   }
 
@@ -731,8 +778,9 @@ var Render2D = (function () {
     list.sort((a, b) => b.ty - a.ty);
     for (const s of list) {
       if (s.ty < (s.minTy || 0.2)) continue;
-      const sx = (W / 2) * (1 + s.tx / s.ty);
       const unit = H / s.ty;
+      /* side: im Bild nach rechts verschoben */
+      const sx = (W / 2) * (1 + s.tx / s.ty) + (s.side || 0) * unit;
       const hh = unit * s.scale, ww = hh * (s.spr.w / s.spr.h);
       const gy = H / 2 + unit * (0.5 - (s.lift || 0));
       const top = gy - hh;
@@ -785,7 +833,7 @@ var Render2D = (function () {
     const bob = moving ? Math.sin(walkPhase) * 2 : Math.sin(time * 2) * 1;
     const ox = W - 20 - spr.w * sc / 2 + Math.cos(walkPhase * 0.5) * (moving ? 2 : 0);
     const oy = H - 62 + bob;
-    addGlow(ox + spr.w * sc / 2, oy + 24, 70, [255, 205, 110], 0.55 * lampI, 0);
+    addGlow(ox + spr.w * sc / 2, oy + 24, 70, lampGlow, 0.55 * lampI, 0);
     for (let y = 0; y < spr.h; y++) for (let x = 0; x < spr.w; x++) {
       const i = (y * spr.w + x) * 4;
       if (spr.d[i + 3] < 128) continue;
@@ -804,6 +852,10 @@ var Render2D = (function () {
 
     const list = [];
     items.forEach(function (it, i) {
+      if (it.type === 'T') {
+        list.push({ x: it.x, y: it.y, spr: SPR.chest[it.taken ? 1 : 0], scale: it.taken ? 0.42 : 0.32, emit: 0.2, glow: [255, 210, 90], glowR: 1.2, glowI: it.taken ? 0.6 : 0.2, shadow: 0.8 });
+        return;
+      }
       if (it.taken) return;
       const sprite = it.type === 'K' ? SPR.key : it.type === 'O' ? SPR.oil : SPR.star;
       const col = it.type === 'K' ? [255, 210, 80] : it.type === 'O' ? [255, 150, 40] : [255, 235, 120];
@@ -826,10 +878,24 @@ var Render2D = (function () {
         shadow: g.hidden ? 0 : 0.6, wob: g.hidden ? 0 : (g.type === 2 ? 0.5 : 1.3), seed: g.seed
       });
     });
+    G.animals.forEach(function (a) {
+      const A = ANIMALS[a.kind], frames = SPR.animals[a.kind], left = Math.cos(a.dir) * -dirY + Math.sin(a.dir) * dirX < 0;
+      const step = !A.legs || a.moving ? Math.floor(a.phase / 2) % Math.min(2, frames.length) : 0, n = a.curl > 0.5 ? 2 : step;
+      const air = a.h > 0.3, near = air ? clamp(Math.hypot(a.x - cx, a.y - cy) / 1.1, 0.2, 1) : 1;
+      list.push({ x: a.x, y: a.y, spr: frames[n][left ? 1 : 0], scale: A.size * near, lift: a.h * 0.6, emit: 0.18, shadow: a.kind === 'spinne' ? 0 : 0.6 });
+    });
+    /* Nah an der Kamera kleiner, sonst verdeckt er das halbe Bild. */
+    const mood = funki.mood, sits = mood === 'kopf' || mood === 'schlaeft', fs = clamp(Math.hypot(funki.x - cx, funki.y - cy) / 1.1, 0.2, 1);
+    /* Auf dem Kopf ein Stück nach hinten zeichnen, damit ihn die Mütze nicht verdeckt. */
+    const fx = funki.x - (sits ? dirX * 0.03 : 0), fy = funki.y - (sits ? dirY * 0.03 : 0), fl = funki.h - (sits ? 0.11 : 0.17);
+    if (mood === 'schlaeft') for (let i = 0; i < 3; i++) {
+      const k = (time * 0.35 + i / 3) % 1;
+      list.push({ x: fx, y: fy, side: (0.08 + 0.16 * k) * fs, spr: SPR.zzz, scale: (0.05 + 0.05 * k) * fs, lift: fl + (0.2 + 0.3 * k) * fs, emit: 1 });
+    }
+    if (mood === 'schreck') list.push({ x: fx, y: fy, side: 0.12, spr: SPR.oh, scale: 0.16 * fs, lift: fl + 0.3 * fs, emit: 1 });
     list.push({
-      /* Nah an der Kamera kleiner, sonst verdeckt er das halbe Bild. */
-      x: funki.x, y: funki.y, spr: SPR.funki[Math.sin(time * 22) > 0 ? 1 : 0], scale: 0.3 * clamp(Math.hypot(funki.x - cx, funki.y - cy) / 1.1, 0.2, 1),
-      lift: 0.55 + 0.04 * Math.sin(time * 5), emit: 1, glow: [255, 235, 140], glowR: 1.8, glowI: 0.6
+      x: fx, y: fy, spr: SPR.funki[mood === 'schlaeft' ? 2 : sits ? 0 : Math.sin(time * 22) > 0 ? 1 : 0], scale: 0.3 * fs,
+      lift: fl + (sits ? 0.006 * Math.sin(time * 2) : 0.04 * Math.sin(time * 5)), side: mood === 'schreck' ? 0.03 * Math.sin(time * 50) : 0, emit: 1, glow: [255, 235, 140], glowR: 1.8, glowI: 0.6
     });
     if (camBack > 0.45) {
       list.push({
@@ -839,13 +905,28 @@ var Render2D = (function () {
       list.push({
         x: px - dirY * 0.2 + dirX * 0.05, y: py + dirX * 0.2 + dirY * 0.05, spr: SPR.lamp, scale: 0.16,
         lift: 0.26 + (moving ? Math.abs(Math.sin(walkPhase)) * 0.015 : 0), emit: 1.2,
-        glow: [255, 205, 110], glowR: 3.4 * (1.05 + lightLvl * 0.25), glowI: 0.8 * lampI
+        glow: lampGlow, glowR: 3.4 * (1.05 + lightLvl * 0.25), glowI: 0.8 * lampI
       });
     }
     drawSprites(cx, cy, list);
     drawDust(cx, cy);
     if (camBack < 0.3) drawEgoLantern();
     ctx.putImageData(img, 0, 0);
+  }
+
+  /* Malt einen Geist für die Galerie in ein kleines Canvas. known: bunt und fröhlich, sonst grau. */
+  function portrait(cv, type, known) {
+    const s = SPR.ghost[type][known ? 5 : 0];
+    cv.width = s.w; cv.height = s.h;
+    cv.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(s.d), s.w, s.h), 0, 0);
+  }
+
+  /* Wo im Bild liegt ein Punkt der Karte? x, y von 0 bis 1, size: Bildanteil von 1 Feld Höhe. null = hinter der Kamera. */
+  function project(x, y, h) {
+    sync();
+    const rx = x - px + dirX * camBack, ry = y - py + dirY * camBack, inv = 1 / (planeX * dirY - dirX * planeY);
+    const tx = inv * (dirY * rx - dirX * ry), ty = inv * (-planeY * rx + planeX * ry);
+    return ty < 0.2 ? null : { x: (1 + tx / ty) / 2, y: 0.5 + (0.5 - h) / ty, size: 1 / ty };
   }
 
   /* ---------- Staub ---------- */
@@ -883,7 +964,7 @@ var Render2D = (function () {
 
   buildSprites();
   buildTextures(theme);
-  return { load: load, tick: tick, render: render };
+  return { load: load, tick: tick, render: render, project: project, portrait: portrait };
   }
 
   return { create: create };

@@ -30,6 +30,8 @@
     boing: () => beep(260, 0.22, 'sine', 0.07, 700),
     giggle: () => { [880, 1040, 930].forEach((f, i) => setTimeout(() => beep(f, 0.09, 'sine', 0.03, f * 1.15), i * 110)); },
     startle: () => beep(520, 0.25, 'sine', 0.035, 880),
+    huch: () => { beep(980, 0.1, 'triangle', 0.03, 1500); setTimeout(() => beep(1300, 0.12, 'triangle', 0.025, 900), 110); },
+    chest: () => { beep(180, 0.2, 'square', 0.025, 260); [784, 988, 1175, 1568].forEach((f, i) => setTimeout(() => beep(f, 0.18, 'triangle', 0.05), 180 + i * 90)); },
     friend: () => { beep(523, 0.14, 'triangle', 0.06); setTimeout(() => beep(659, 0.14, 'triangle', 0.06), 120); setTimeout(() => beep(784, 0.25, 'triangle', 0.06), 240); },
     win: () => { [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => beep(f, 0.25, 'triangle', 0.06), i * 150)); }
   };
@@ -42,10 +44,82 @@
     sayEnd: function () { bubble.hidden = true; },
     sound: function (name) { sfx[name](); },
     exitKnown: function () { $('compass').hidden = false; },
+    friend: function (g) { if (meet(g.name)) newFriends.push(g.name); },
+    chest: openChest,
     win: finishLevel
   };
   const TOUCH = window.matchMedia('(pointer: coarse)').matches;
   const G = GameLogic.create(function (type, data) { on[type](data); });
+
+  /* ---------- Galerie: wen das Kind schon kennt ---------- */
+
+  let newFriends = [], metNow = {};
+  /* { Name: wie oft getroffen }. Ohne Speicher gilt es bis zum Schliessen der Seite. */
+  function met() {
+    try {
+      const o = JSON.parse(localStorage.getItem('lf_friends') || 'null');
+      if (o && typeof o === 'object' && !Array.isArray(o)) return o;
+    } catch (e) { /* egal */ }
+    return metNow;
+  }
+  function meet(name) {
+    const o = met(), isNew = !(o[name] > 0);
+    o[name] = isNew ? 1 : o[name] + 1; metNow = o;
+    try { localStorage.setItem('lf_friends', JSON.stringify(o)); } catch (e) { /* egal */ }
+    return isNew;
+  }
+  const known = () => { const o = met(); return GameLogic.FRIENDS.filter((f) => o[f.name] > 0).length; };
+  function renderGallery() {
+    const box = $('friendCards'), o = met();
+    box.textContent = '';
+    $('galleryCount').textContent = known() === GameLogic.FRIENDS.length ? 'Du kennst alle Geister im Schloss. Wunderbar!' :
+      'Du kennst ' + known() + ' von ' + GameLogic.FRIENDS.length + ' Geistern. Leuchte sie im Spiel an, dann kommen sie hierher.';
+    GameLogic.FRIENDS.forEach(function (f) {
+      const n = o[f.name] > 0 ? o[f.name] : 0, li = document.createElement('li'), cv = document.createElement('canvas');
+      li.className = n ? 'card' : 'card unknown';
+      cv.setAttribute('aria-hidden', 'true');
+      view2d.portrait(cv, f.type, n > 0);
+      const text = document.createElement('div'), h = document.createElement('h3'), p = document.createElement('p'), c = document.createElement('p');
+      h.textContent = n ? f.name : '???';
+      p.textContent = n ? '«' + f.story + '»' : 'Dieser Geist versteckt sich noch im Schloss.';
+      c.className = 'kind';
+      c.textContent = KIND[f.type] + (n > 1 ? ', ' + n + ' Mal getroffen' : n ? ', 1 Mal getroffen' : '');
+      text.append(h, c, p); li.append(cv, text); box.appendChild(li);
+    });
+  }
+  const KIND = { 1: 'Flüsterer', 2: 'Hüpfer', 3: 'Schüchterner' };
+
+  /* ---------- Truhen und Laternenfarben ---------- */
+
+  const TINTS = GameLogic.TINTS;
+  let tints = { have: [], use: 'warm' };
+  try {
+    const o = JSON.parse(localStorage.getItem('lf_tints') || 'null');
+    if (o && Array.isArray(o.have)) tints = { have: TINTS.slice(1).map((t) => t.id).filter((id) => o.have.indexOf(id) >= 0), use: o.use };
+    if (tints.have.indexOf(tints.use) < 0) tints.use = 'warm';
+  } catch (e) { /* egal */ }
+  function useTint(id) {
+    tints.use = id; G.setTint(id);
+    try { localStorage.setItem('lf_tints', JSON.stringify(tints)); } catch (e) { /* egal */ }
+    const t = TINTS.find((o) => o.id === id);
+    $('tintBtn').hidden = !tints.have.length;
+    $('tintName').textContent = t.name;
+    $('tintDot').style.background = id === 'regenbogen' ? 'conic-gradient(#ff7a7a,#ffe27a,#7af08a,#7ab8ff,#c07aff,#ff7a7a)' : 'rgb(' + t.rgb.join() + ')';
+  }
+  function cycleTint() {
+    if (!tints.have.length) { G.note('Andere Farben für die Laterne stecken in Schatztruhen.', 3000); return; }
+    const list = ['warm'].concat(tints.have);
+    useTint(list[(list.indexOf(tints.use) + 1) % list.length]);
+  }
+  /* Jedes Beispiel hat seine eigene Farbe. In eigenen Levels gibt es Glitzer und Öl. */
+  function openChest() {
+    const t = source === 'example' ? TINTS[sourceIndex + 1] : null;
+    if (!t || tints.have.indexOf(t.id) >= 0) { G.say('Funki', 'Eine Truhe voller Glitzer! Und etwas Öl ist auch dabei.', 4500); return; }
+    tints.have.push(t.id);
+    useTint(t.id);
+    G.say('Funki', 'Ein Schatz! Deine Laterne hat eine neue Farbe: ' + t.name + '. ' + (TOUCH ? 'Tipp oben auf den Farbknopf, um zu wechseln.' : 'Mit L wechselst du.'), 6500);
+  }
+  useTint(tints.use);
 
   /* ---------- Grafik: 3D, mit 2D als Rückfall ---------- */
 
@@ -89,7 +163,7 @@
     chosen = true;
     setQuality(list[(list.indexOf(quality) + 1) % list.length]);
     try { localStorage.setItem('lf_quality', quality); } catch (e) { /* egal */ }
-    G.say('Funki', view === view2d && quality !== 'niedrig' ? 'Hier gibt es nur die einfache Grafik.' : 'Grafik: ' + QUALITY[quality], 1800);
+    G.note(view === view2d && quality !== 'niedrig' ? 'Hier gibt es nur die einfache Grafik.' : 'Grafik: ' + QUALITY[quality]);
   }
   /* Ruckelt es, schaltet das Spiel selbst eine Stufe herunter. Eine eigene Wahl bleibt. */
   function watchSpeed(sec) {
@@ -103,7 +177,8 @@
   function loadLevel(parsed) {
     /* Beispiele werden von Level zu Level kniffliger, ausser sie nennen ihre Stufe selbst. Eigene Levels sind mittel. */
     const ex = source === 'example' ? LevelTools.EXAMPLES[sourceIndex] : null;
-    G.load(parsed, !ex ? 1 : ex.level === undefined ? sourceIndex : ex.level);
+    G.load(parsed, !ex ? 1 : ex.level === undefined ? sourceIndex : ex.level, ex ? sourceIndex : 0);
+    newFriends = [];
     current = parsed;
     showView();
     $('win').hidden = true;
@@ -121,7 +196,10 @@
     sfx.win();
     $('winTitle').textContent = 'Geschafft!';
     $('winText').textContent = 'Freunde: ' + G.friends + ' von ' + G.ghosts.length + '. Sterne: ' + G.stars + ' von ' + G.starTotal + '.' +
+      (G.chestTotal ? ' Truhen: ' + G.chests + ' von ' + G.chestTotal + '.' : '') +
       (G.slabs.length ? ' Geheimwände: ' + G.slabs.filter((s) => s.open >= 1).length + ' von ' + G.slabs.length + '.' : '');
+    $('winNew').hidden = !newFriends.length;
+    $('winNew').textContent = 'Neu in deiner Galerie: ' + newFriends.join(', ');
     const nextBtn = $('winNext');
     nextBtn.hidden = !(source === 'example' && sourceIndex < LevelTools.EXAMPLES.length - 1);
     $('winEdit').hidden = source !== 'custom';
@@ -178,7 +256,7 @@
 
   const keys = G.keys;
   function toggleCam() { G.third = !G.third; }
-  function cycleSpeed() { G.cycleSpeed(); updateHud(); G.say('Funki', 'Tempo: ' + G.speedName, 1800); }
+  function cycleSpeed() { G.cycleSpeed(); updateHud(); G.note('Tempo: ' + G.speedName); }
 
   window.addEventListener('keydown', function (e) {
     if (!playing) return;
@@ -191,6 +269,9 @@
     else if (e.key === 'v' || e.key === 'V') toggleCam();
     else if (e.key === 't' || e.key === 'T') cycleSpeed();
     else if (e.key === 'g' || e.key === 'G') cycleQuality();
+    else if (e.key === 'l' || e.key === 'L') cycleTint();
+    else if (e.key === 'h' || e.key === 'H') greet();
+    else if (e.key === 'r' || e.key === 'R') G.repeat();
     else if (e.key === 'f' || e.key === 'F') toggleFull();
     else if (e.key === 'm' || e.key === 'M') { muted = !muted; $('muteBtn').textContent = muted ? 'Ton aus' : 'Ton an'; }
     else if (e.key === 'Escape') backToMenu();
@@ -200,7 +281,31 @@
   window.addEventListener('keyup', function (e) { const k = KEYMAP[e.key]; if (k) keys[k] = false; });
   window.addEventListener('blur', function () { G.releaseKeys(); });
 
-  let drag = null, moved = 0, locked = false;
+  /* Wer steht an dieser Stelle im Bild? nx, ny von 0 bis 1. Liefert einen Geist, 'funki' oder null. */
+  function pick(nx, ny) {
+    let best = null, bestD = 1;
+    const test = function (who, x, y, h, r) {
+      const p = view.project(x, y, h);
+      if (!p || !G.sees(x, y)) return;
+      /* Auch weit entfernte Geister sollen sich mit einem Kinderfinger treffen lassen. */
+      const d = Math.hypot((nx - p.x) * 16 / 9, ny - p.y) / Math.max(0.07, p.size * r);
+      if (d < bestD) { bestD = d; best = who; }
+    };
+    G.ghosts.forEach((g) => test(g, g.x, g.y, 0.35 + g.hopH, 0.42));
+    if (!best) test('funki', G.funki.x, G.funki.y, G.funki.h, 0.2);
+    return best;
+  }
+  /* Antippen oder Klicken. Liefert true, wenn etwas getroffen wurde. */
+  function tap(e, canvas) {
+    const b = bubble.getBoundingClientRect(), r = canvas.getBoundingClientRect();
+    if (!bubble.hidden && e.clientX > b.left && e.clientX < b.right && e.clientY > b.top && e.clientY < b.bottom) { G.hush(); return true; }
+    const who = pick((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height);
+    if (who === 'funki') G.repeat(); else if (who) G.talk(who);
+    return !!who;
+  }
+  function greet() { const g = G.facing(); if (g) G.talk(g); else G.note('Hier ist gerade kein Geist vor dir.'); }
+
+  let drag = null, dragId = null, moved = 0, locked = false;
   function exitLock() { try { if (document.pointerLockElement) document.exitPointerLock(); } catch (x) { /* egal */ } }
   document.addEventListener('pointerlockchange', function () {
     locked = document.pointerLockElement === active;
@@ -215,20 +320,28 @@
   }
   [canvas, canvas3d].forEach(function (canvas) {
   canvas.addEventListener('pointerdown', function (e) {
-    drag = e.clientX; moved = 0;
+    /* Nur ein Finger dreht. Ein zweiter im Bild ändert nichts. */
+    if (drag !== null && e.pointerId !== dragId) return;
+    drag = e.clientX; dragId = e.pointerId; moved = 0;
     try { canvas.setPointerCapture(e.pointerId); } catch (x) { /* egal */ }
   });
   canvas.addEventListener('pointermove', function (e) {
     if (!playing) return;
     if (locked) { G.ang += e.movementX * 0.0022; return; }
-    if (drag === null) return;
-    G.ang += (e.clientX - drag) * 0.004;
+    if (drag === null || e.pointerId !== dragId) return;
+    /* Mit dem Finger: einmal über das ganze Bild wischen dreht einmal rundherum. */
+    G.ang += (e.clientX - drag) * (e.pointerType === 'mouse' ? 0.004 : 2 * Math.PI / canvas.clientWidth);
     moved += Math.abs(e.clientX - drag);
     drag = e.clientX;
   });
   canvas.addEventListener('pointerup', function (e) {
-    const wasClick = drag !== null && moved < 4;
+    if (e.pointerId !== dragId) return;
+    const wasClick = drag !== null && moved < (e.pointerType === 'mouse' ? 4 : 12);
     drag = null;
+    if (wasClick && playing) {
+      if (locked) { const g = G.facing(); if (g) G.talk(g); return; }
+      if (tap(e, canvas)) return;
+    }
     if (wasClick && e.pointerType === 'mouse' && playing && !locked) {
       try {
         const r = canvas.requestPointerLock();
@@ -236,7 +349,7 @@
       } catch (x) { /* egal */ }
     }
   });
-  canvas.addEventListener('pointercancel', function () { drag = null; });
+  canvas.addEventListener('pointercancel', function (e) { if (e.pointerId === dragId) drag = null; });
   });
 
   document.querySelectorAll('[data-k]').forEach(function (b) {
@@ -288,7 +401,8 @@
 
   function show(view) {
     $('menu').hidden = view !== 'menu';
-    if (view === 'menu') renderMine();
+    if (view === 'menu') { renderMine(); $('toGallery').textContent = 'Deine Geisterfreunde (' + known() + ' von ' + GameLogic.FRIENDS.length + ')'; }
+    $('gallery').hidden = view !== 'gallery';
     $('editor').hidden = view !== 'editor';
     $('game').hidden = view !== 'game';
   }
@@ -328,7 +442,7 @@
   let genToken = 0;
   const PREV_COL = {
     '#': '#4a4f78', B: '#8a5a30', '.': '#1a1a30', S: '#46c28a', E: '#ffd36b', K: '#f5c542', D: '#a0642d',
-    O: '#e08a1e', '*': '#ffe27a', '1': '#6fa8ff', '2': '#ff7ab8', '3': '#6fe0a0', '%': '#7a6fb0'
+    O: '#e08a1e', '*': '#ffe27a', '1': '#6fa8ff', '2': '#ff7ab8', '3': '#6fe0a0', T: '#b06a2c', '%': '#7a6fb0'
   };
 
   function activeText() { return edMode === 'saetze' ? st.value : ta.value; }
@@ -468,7 +582,7 @@
     const box = $('legend');
     const rows = [
       ['#', 'Wand'], ['B', 'Bücherregal'], ['%', 'Geheimwand'], ['.', 'Boden'], ['S', 'Start'], ['E', 'Ausgang'], ['K', 'Schlüssel'],
-      ['D', 'Tür'], ['O', 'Öl'], ['*', 'Stern'], ['1', 'Flüsterer'], ['2', 'Hüpfer'], ['3', 'Schüchterner']
+      ['D', 'Tür'], ['O', 'Öl'], ['*', 'Stern'], ['T', 'Truhe'], ['1', 'Flüsterer'], ['2', 'Hüpfer'], ['3', 'Schüchterner']
     ];
     rows.forEach(function (r) {
       const li = document.createElement('li');
@@ -504,6 +618,8 @@
       setMode(edMode);
       renderSaved();
     });
+    $('toGallery').addEventListener('click', function () { renderGallery(); show('gallery'); $('galBack').focus(); });
+    $('galBack').addEventListener('click', function () { show('menu'); $('toGallery').focus(); });
     $('modeS').addEventListener('click', function () { setMode('saetze'); });
     $('modeC').addEventListener('click', function () { setMode('zeichen'); });
     $('edBack').addEventListener('click', function () { show('menu'); });
@@ -535,6 +651,8 @@
       renderSaved();
     });
     $('menuBtn').addEventListener('click', backToMenu);
+    $('tintBtn').addEventListener('click', cycleTint);
+    $('again').addEventListener('click', G.repeat);
     $('camBtn').addEventListener('click', toggleCam);
     $('speedBtn').addEventListener('click', cycleSpeed);
     $('gfxBtn').addEventListener('click', cycleQuality);
@@ -564,10 +682,12 @@
     quality: function (q) { chosen = true; setQuality(q); },
     view: function () { return view; },
     step: function (dt) { if (playing) step(dt); },
+    frame: frame,
     set: function (o) { if (o.light !== undefined) G.lightLvl = o.light; ['px', 'py', 'ang', 'third'].forEach(function (k) { if (o[k] !== undefined) G[k] = o[k]; }); },
     ghosts: function () { return G.ghosts.map(function (g) { return { t: g.type, x: g.x, y: g.y, p: g.prog, f: g.friend, s: g.state }; }); },
     secret: function () { return G.secret; },
     slabs: function () { return G.slabs; },
-    keys: keys
+    keys: keys,
+    game: G
   };
 })();

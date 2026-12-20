@@ -48,7 +48,21 @@ async function scenario() {
     for (let i = 0; i < 6; i++) { lf.set({ ang: i * 1.05 }); lf.step(1 / 60); most = Math.max(most, lf.view().info().reflecting); }
     out.mirrors[q] = { is3d: lf.is3d(), colors: colors(), planes: lf.view().info().mirrors, most: most };
   }
-  lf.start(3); lf.step(1 / 60); out.garden = { is3d: lf.is3d(), colors: colors(), planes: lf.view().info().mirrors };
+  lf.start(3); lf.step(1 / 60); out.animals = [lf.view().info().animals, lf.game.animals.length];
+  out.garden = { is3d: lf.is3d(), colors: colors(), planes: lf.view().info().mirrors };
+  /* Ein Tipp auf einen Geist lässt ihn reden, daneben passiert nichts. Ein Tipp auf den Text schliesst ihn. */
+  const tapGhost = function (cv) {
+    const gh = lf.game.ghosts[0];
+    lf.set({ px: gh.x - 1.6, py: gh.y, ang: 0 }); lf.game.hush(); lf.step(1 / 60);
+    const p = lf.view().project(gh.x, gh.y, 0.35), r = cv.getBoundingClientRect(), res = [];
+    const hit = (nx, ny) => ['pointerdown', 'pointerup'].forEach((t) => cv.dispatchEvent(new PointerEvent(t, { clientX: r.left + nx * r.width, clientY: r.top + ny * r.height, pointerId: 9, pointerType: 'touch', bubbles: true })));
+    lf.game.hush(); hit(0.02, 0.05); res.push($('bubble').hidden);
+    hit(p.x, p.y); res.push(!$('bubble').hidden && $('bubbleText').textContent.includes(gh.name));
+    const b = $('bubble').getBoundingClientRect();
+    hit((b.left + 5 - r.left) / r.width, (b.top + 5 - r.top) / r.height); res.push($('bubble').hidden);
+    return res;
+  };
+  lf.start(4); lf.step(0.1); out.tap = tapGhost($('screen3d'));
   /* Geheimwand in jedem Thema und in 2D öffnen */
   out.slabs = [['mittel', 0], ['mittel', 1], ['mittel', 2], ['mittel', 3], ['niedrig', 1]].map(([q, i]) => {
     LevelTools.EXAMPLES[0].text = ['Thema: keller', '########', '#S..%.*#', '#...####', '#E..####', '########'].join('\n');
@@ -74,7 +88,9 @@ test('alle Themen in 3D, Umschalten, Spiegel nur auf «Hoch»', { skip }, async 
   assert.deepEqual([r.secret, r.low, r.back, r.sameState, r.library.is3d], [true, false, true, true, true]);
   assert.ok(r.mirrors.hoch.most >= 1 && r.mirrors.hoch.most <= 2, JSON.stringify(r.mirrors));
   assert.equal(r.mirrors.mittel.most, 0);
+  assert.ok(r.animals[0] >= 4); assert.equal(r.animals[0], r.animals[1]);
   for (const v of [r.mirrors.hoch, r.mirrors.mittel, r.garden]) { assert.equal(v.is3d, true); assert.ok(v.colors > 300, 'Bild fast leer: ' + JSON.stringify(v)); }
+  assert.deepEqual(r.tap, [true, true, true]);
   assert.deepEqual(r.slabs, [1, 1, 1, 1, 1]);
   assert.ok(r.mirrors.hoch.planes > 3); assert.equal(r.garden.planes, 0);
   assert.ok(r.library.colors > 300, 'Bibliothek fast leer, Farben: ' + r.library.colors);
@@ -112,10 +128,12 @@ test('kein schwarzes Bild beim Umsehen auf «Hoch»', { skip }, async () => {
 
 async function loading() {
   const lf = window.__lf, $ = (id) => document.getElementById(id), out = {};
-  const wait = async () => { for (let i = 0; i < 100 && !$('loading').hidden; i++) await new Promise((r) => setTimeout(r, 30)); return $('loading').hidden; };
+  /* Die Bilder selbst auslösen: Im Testbrowser läuft die Zeit schneller als die Grafikkarte. */
+  window.requestAnimationFrame = () => 0;
+  const wait = () => { for (let i = 1; i <= 5; i++) lf.frame(i * 16); return $('loading').hidden; };
   lf.quality('mittel'); lf.start(0);
   out.first = !$('loading').hidden;
-  out.done = await wait();
+  out.done = wait();
   lf.start(0); out.again = !$('loading').hidden;
   lf.quality('niedrig'); lf.start(2); out.flat = !$('loading').hidden;
   return out;
