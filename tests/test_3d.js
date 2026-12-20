@@ -68,7 +68,7 @@ async function scenario() {
   out.slabs = [['mittel', 0], ['mittel', 1], ['mittel', 2], ['mittel', 3], ['mittel', 5], ['mittel', 6], ['niedrig', 1]].map(([q, i]) => {
     LevelTools.EXAMPLES[0].text = ['Thema: keller', '########', '#S..%.*#', '#...####', '#E..####', '########'].join('\n');
     lf.quality(q); lf.start(i);
-    const s = lf.slabs()[0], flat = i === 0 || i === 1;
+    const s = lf.slabs().find((o) => !o.gap), flat = i === 0 || i === 1;
     put(s.x - (flat ? 0.8 : 0), s.y - (flat ? 0 : 0.8), flat ? 0 : Math.PI / 2);
     lf.keys.up = true;
     for (let n = 0; n < 7; n++) lf.step(0.5);
