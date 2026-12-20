@@ -22,6 +22,7 @@ Statische Seite ohne Build und Framework. `index.html` muss per Doppelklick lauf
 | `lobby.js` | `Lobby.create(app)`: Startseite, Umkleide, Einstellungen, Spielstände. Speichert nichts selbst. |
 | `game.js` | Oberfläche: Speicher (`store`), Editor, Eingabe, Ton, HUD, Grafikstufen, Test-API `window.__lf`. |
 | `bilder/`, `tools/` | Level-Bilder für die Lobby und das Skript, das sie aufnimmt. |
+| `icons/` | Icon für Tab und Startbildschirm. Quelle ist `icon.svg`, die PNGs macht `node tools/icons.js`. |
 | `vendor/` | Three.js 0.187.0 als globale Variable `THREE`. Neubau: `vendor/README.md`. |
 
 ## Architektur
