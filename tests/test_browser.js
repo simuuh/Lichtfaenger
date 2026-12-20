@@ -179,6 +179,19 @@ async function scenario() {
   await new Promise((r) => setTimeout(r, 50));
   out.chest.push(chest(), JSON.parse(localStorage.getItem('lf_tints')).have.length);
   localStorage.removeItem('lf_tints');
+
+  /* Fundstücke: alle fünf Kristalle geben die Krone. Absetzen geht, eigene Levels zählen nicht. */
+  const crystal = () => { const it = lf.game.items.find((o) => o.type === 'M'); lf.set({ px: it.x, py: it.y }); lf.step(1 / 60); };
+  $('lvltext').value = '######\n#S.M.#\n#...E#\n######'; $('edTest').click();
+  await new Promise((r) => setTimeout(r, 50));
+  crystal(); out.finds = [lf.game.finds, localStorage.getItem('lf_finds')];
+  for (let i = 0; i < 5; i++) { lf.start(i); crystal(); }
+  out.finds.push(lf.game.hat, $('bubbleText').textContent.includes('Kristallkrone'), $('hudFinds').textContent !== '');
+  $('menuBtn').click(); out.finds.push($('toFinds').textContent); $('toFinds').click();
+  out.finds.push($('findGroups').querySelectorAll('.card:not(.unknown)').length, $('findGroups').querySelectorAll('.card').length);
+  $('hat-krone').click(); out.finds.push(lf.game.hat, document.activeElement.id, $('hat-krone').textContent);
+  $('findsBack').click(); out.finds.push(!$('menu').hidden);
+  localStorage.removeItem('lf_finds');
   return out;
 }
 
@@ -192,6 +205,7 @@ test('Menü → Editor → Testen → Gewinnen, ohne WebGL in 2D', { skip }, asy
   assert.deepEqual(out.again, ['', 'Text B', 'Text A']);
   assert.deepEqual(out.gallery, [true, 1, 9, 'Deine Geisterfreunde (1 von 9)', true, true, 'toGallery']);
   assert.deepEqual(out.chest, [true, true, false, 'rosa', '{"have":["rosa"],"use":"rosa"}', 'warm', 'Rosa', true, 1]);
+  assert.deepEqual(out.finds, [1, null, 'krone', true, true, 'Deine Fundstücke (5 von 15)', 5, 15, null, 'hat-krone', 'Kristallkrone aufsetzen', true]);
   assert.deepEqual(out.tap, [true, true, true]);
   assert.deepEqual(out.turn, [1.57, 1.57, 0.4]);
   assert.equal(out.winTitle, 'Geschafft!');

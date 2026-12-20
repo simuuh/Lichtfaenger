@@ -43,7 +43,8 @@ button:hover{border-color:var(--gold)}button:focus-visible,textarea:focus-visibl
 <div id="mineBtns"></div>
 </div>
 <button id="toEditor" class="big accent">Eigenes Level bauen</button>
-<button id="toGallery" class="big" style="margin-bottom:0">Deine Geisterfreunde</button>
+<button id="toGallery" class="big">Deine Geisterfreunde</button>
+<button id="toFinds" class="big" style="margin-bottom:0">Deine Fundstücke</button>
 </div>
 <div class="box">
 <h2>Steuerung</h2>
@@ -64,26 +65,35 @@ button:hover{border-color:var(--gold)}button:focus-visible,textarea:focus-visibl
 <li>Goldene Schlüssel öffnen die leuchtenden Türen. Mit Öl kann die Laterne ganz hell leuchten.</li>
 <li>Manche Wände schimmern an den Kanten. Lauf dagegen, dahinter ist ein Geheimraum.</li>
 <li>In Geheimräumen stehen Schatztruhen. Jede Truhe im Schloss hat eine neue Farbe für deine Laterne.</li>
+<li>Sammle Fundstücke: Magiekristalle hebst du auf, Leuchtblumen blühen im Licht auf, Leuchtfalter fliegen zu deiner Laterne. Hast du alle von einer Sorte, bekommst du etwas für den Kopf.</li>
 <li>Das Tor mit dem hellen Licht ist der Ausgang. Fehlt noch etwas, fragt das Spiel, ob du schon gehen willst. Es gibt kein Game Over.</li>
 </ul>
 </div>
 </section>
 
-<section id="gallery" hidden>
+<section id="gallery" class="gallery" hidden>
 <style>
-#gallery ul{list-style:none;margin:14px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}
-#gallery .card{display:flex;gap:14px;align-items:center;background:var(--panel);border:1px solid var(--gold);border-radius:12px;padding:12px 14px}
-#gallery .unknown{border:1px dashed var(--line);color:var(--muted)}
-#gallery canvas{flex:none;width:78px;height:90px;image-rendering:pixelated}
-#gallery .unknown canvas{opacity:.35}
-#gallery h3{margin:0;font-size:18px}
-#gallery .card p{margin:2px 0 0}
-#gallery .kind{color:var(--muted);font-size:14px}
+.gallery ul{list-style:none;margin:14px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}
+.gallery .card{display:flex;gap:14px;align-items:center;background:var(--panel);border:1px solid var(--gold);border-radius:12px;padding:12px 14px}
+.gallery .unknown{border:1px dashed var(--line);color:var(--muted)}
+.gallery canvas{flex:none;width:78px;height:90px;image-rendering:pixelated}
+.gallery .unknown canvas{opacity:.35}
+.gallery h3,.gallery h4{margin:0;font-size:18px}
+.gallery .sort{margin:22px 0 4px;color:var(--gold)}
+.gallery .card p{margin:2px 0 0}
+.gallery .kind{color:var(--muted);font-size:14px}
 </style>
 <button id="galBack">Zurück</button>
 <h2 style="margin-top:14px">Deine Geisterfreunde</h2>
 <p id="galleryCount" style="margin:0;color:var(--muted)"></p>
 <ul id="friendCards"></ul>
+</section>
+
+<section id="finds" class="gallery" hidden>
+<button id="findsBack">Zurück</button>
+<h2 style="margin-top:14px">Deine Fundstücke</h2>
+<p id="findsCount" style="margin:0;color:var(--muted)"></p>
+<div id="findGroups"></div>
 </section>
 
 <section id="editor" hidden>
@@ -146,7 +156,7 @@ button:hover{border-color:var(--gold)}button:focus-visible,textarea:focus-visibl
 <li>Wo er liegt: <code>Raum Turm 5x5 unter Eingang.</code> Möglich sind <code>rechts von</code>, <code>links von</code>, <code>unter</code>, <code>über</code>. Ohne Angabe kommt er rechts vom letzten Raum.</li>
 <li>Verbinden: <code>Gang von Eingang nach Turm.</code> ist offen, <code>Tür von Eingang nach Turm.</code> braucht einen Schlüssel. <code>Geheimgang von Eingang nach Turm.</code> versteckt sich in der Wand.</li>
 <li>Dinge: <code>In Turm: Ausgang, 2 Sterne.</code> oder <code>Start in Eingang.</code></li>
-<li>Es gibt: Start, Ausgang, Schlüssel, Öl, Stern, Truhe, Flüsterer, Hüpfer, Schüchterner, Geist, Regal, Säule. Zahlen als 3 oder drei.</li>
+<li>Es gibt: Start, Ausgang, Schlüssel, Öl, Stern, Truhe, Kristall, Blume, Falter, Flüsterer, Hüpfer, Schüchterner, Geist, Regal, Säule. Zahlen als 3 oder drei.</li>
 <li>Wo im Raum: <code>in der Ecke</code>, <code>in der Mitte</code>, <code>oben links</code>, <code>links</code>, <code>rechts</code>, <code>oben</code>, <code>unten</code>. Ohne Angabe verteilt das Spiel die Dinge selbst.</li>
 <li>Optional: <code>Name: Mein Schloss</code> und <code>Thema: keller</code> (oder bibliothek, spiegelsaal, schlossgarten) in eigene Zeilen.</li>
 </ul>
@@ -218,6 +228,7 @@ body:has(#game.full){overflow:hidden}
 <span class="chip">Schlüssel <b id="hudKeys">0</b></span>
 <span class="chip">Freunde <b id="hudFriends">0/0</b></span>
 <span class="chip">Sterne <b id="hudStars">0/0</b></span>
+<span class="chip" id="hudFindBox" hidden>Funde <b id="hudFinds">0/0</b></span>
 </div>
 <div class="stage">
 <canvas id="screen" width="320" height="180" aria-label="Spielansicht"></canvas>

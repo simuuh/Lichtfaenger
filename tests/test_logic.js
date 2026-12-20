@@ -203,6 +203,49 @@ test('wegschauen öffnet nichts', () => {
   assert.equal(g.G.map[1][6], 'D');
 });
 
+test('Fundstücke: Kristall aufheben, Blume und Falter nur mit Licht', () => {
+  const g = start('###########', '#S..M.....#', '#.........#', '#...L....F#', '#........E#', '###########');
+  const [m, l, f] = ['M', 'L', 'F'].map((c) => g.G.items.find((i) => i.type === c));
+  assert.equal(g.G.findTotal, 3);
+  put(g.G, 4, 1, 0); g.run(0.1); assert.deepEqual([m.taken, g.G.finds], [true, 1]);
+  put(g.G, 2, 3, Math.PI); g.run(3); assert.deepEqual([l.prog, l.taken], [0, false], 'ohne Licht bleibt die Knospe zu');
+  g.G.ang = 0; g.run(3); assert.deepEqual([l.prog, l.taken], [1, true]);
+  put(g.G, 6, 3, Math.PI); g.run(3); assert.ok(Math.hypot(f.x - f.hx, f.y - f.hy) < 0.01, 'im Dunkeln bleibt der Falter da');
+  g.G.ang = 0; g.run(4); assert.equal(f.taken, true);
+  assert.deepEqual(g.events.filter((e) => e[0] === 'find').map((e) => e[1].find.kind), ['kristall', 'blume', 'falter']);
+});
+
+test('Fundstücke: in den Beispielen gibt es jedes genau einmal, und der Falter fliegt nie in eine Wand', () => {
+  const seen = [];
+  L.EXAMPLES.forEach((ex, i) => {
+    const G = GameLogic.create(() => {}); G.load(L.parse(ex.text), 1, i);
+    const f = G.items.find((o) => o.type === 'F');
+    seen.push(...G.items.filter((o) => o.find).map((o) => o.find.name));
+    for (let n = 0; n < 1200; n++) {
+      if (n % 60 === 0) { const a = n; G.px = f.hx + [0, -1, 0, 1][(a / 60) % 4]; G.py = f.hy + [1, 0, -1, 0][(a / 60) % 4]; if (G.isSolid(Math.floor(G.px), Math.floor(G.py))) { G.px = f.hx; G.py = f.hy; } }
+      f.taken = false; G.ang = n % 120 < 60 ? Math.atan2(f.y - G.py, f.x - G.px) : 0; G.update(1 / 60);
+      assert.equal(G.isSolid(Math.floor(f.x), Math.floor(f.y)), false, ex.id);
+    }
+  });
+  assert.equal(seen.length, 15);
+  assert.deepEqual([...seen].sort(), GameLogic.FINDS.map((o) => o.name).sort());
+});
+
+test('Fundstück wartet, bis der Geist fertig erzählt hat', () => {
+  const g = start('#########', '#S1.M..E#', '#.......#', '#########'), m = g.G.items[0];
+  g.G.ghosts[0].prog = 1.1; put(g.G, 4, 1); g.run(1);
+  assert.deepEqual([g.has('friend'), m.taken], [true, false]);
+  g.run(5); assert.equal(m.taken, true);
+});
+
+test('neuer Freund feiert zuerst an Ort und Stelle', () => {
+  const g = start('##########', '#S....1.E#', '#........#', '##########'), gh = g.G.ghosts[0];
+  assert.equal(gh.joy, 1);
+  gh.prog = 1.1; g.run(0.05); const x = gh.x;
+  g.run(1); assert.ok(gh.joy > 0.3 && gh.joy < 1); assert.equal(gh.x, x);
+  g.run(3); assert.equal(gh.joy, 1); assert.notEqual(gh.x, x, 'danach kommt er mit');
+});
+
 test('Ausgang meldet den Sieg', () => {
   const g = start('#####', '#S.E#', '#...#', '#####');
   put(g.G, 2, 1); g.run(0.02);
@@ -213,7 +256,7 @@ test('Ausgang fragt, solange noch etwas fehlt', () => {
   const g = start('#########', '#S.*...E#', '#.......#', '#########'), count = (t) => g.events.filter((e) => e[0] === t).length;
   put(g.G, 6, 1); g.run(1);
   assert.deepEqual([count('leave'), count('win')], [1, 0], 'fragt einmal, nicht dauernd');
-  assert.deepEqual(g.events.find((e) => e[0] === 'leave')[1], { ghosts: 0, stars: 1, chests: 0 });
+  assert.deepEqual(g.events.find((e) => e[0] === 'leave')[1], { ghosts: 0, stars: 1, chests: 0, finds: 0 });
   put(g.G, 4, 2); g.run(0.02); put(g.G, 6, 1); g.run(0.02);
   assert.deepEqual([count('leave'), count('win')], [2, 0], 'fragt nach dem Weggehen wieder');
   put(g.G, 3, 1); g.run(0.02); put(g.G, 6, 1); g.G.update(1 / 60);

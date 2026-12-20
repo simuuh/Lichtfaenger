@@ -457,7 +457,33 @@ var Render2D = (function () {
     });
   }
 
-  function heroSprite(frame) {
+  /* Kopfschmuck von hinten, über die Mütze gemalt */
+  function paintHat(g, hat) {
+    if (hat === 'krone') {
+      rect(g, '#f5c542', 6, 4, 13, 2);
+      [['#ff8a98', 6], ['#8ac8ff', 9], ['#c79aff', 12], ['#8af0a0', 15], ['#ffe08a', 18]].forEach((o, i) => rect(g, o[0], o[1], i % 2 ? 0 : 1, i === 4 ? 1 : 2, i % 2 ? 4 : 3));
+    } else if (hat === 'kranz') {
+      rect(g, '#3f8a42', 5, 5, 15, 3);
+      ['#ff8ac0', '#ffffff', '#ffd36b', '#8ac8ff'].forEach((c, i) => { rect(g, c, 5 + i * 4, 5 + (i % 2), 3, 2); rect(g, '#fff2a8', 6 + i * 4, 5 + (i % 2), 1, 1); });
+    } else if (hat === 'schleife') {
+      blob(g, '#b9a5ff', 13, 3, 2); blob(g, '#b9a5ff', 20, 3, 2); rect(g, '#8ce1eb', 13, 3, 1, 1); rect(g, '#8ce1eb', 20, 3, 1, 1);
+      rect(g, '#7a5ad0', 16, 2, 2, 4);
+    }
+  }
+  /* Fundstücke: zwei Bilder pro Stück (Blume: Knospe und Blüte, Falter: Flügelschlag) */
+  function findSprites(f) {
+    const a = rgb(f.rgb), hi = rgb(mix(f.rgb, [255, 255, 255], 0.6)), lo = rgb(mix(f.rgb, [30, 20, 70], 0.45));
+    if (f.kind === 'falter') return ANIMALS.schmetterling.art.map((rows) => mkSprite(rows[0].length, rows.length, (g) => pat(g, rows, { a: a, b: hi, k: '#8a7ab0' }, 0, 0)));
+    if (f.kind === 'kristall') {
+      const s = mkSprite(13, 14, (g) => pat(g, ['......h......', '.....hha.....', '.....haa.....', '....hhaao....', '....hhaao....', '....hhaao..h.', '.h..hhaao.ha.', 'hha.hhaao.hao', 'hao.hhaao.hao', 'haoohhaaoohao', 'haoohhaaoohao', '.aoohhaaooao.', '..oohhaaooo..', '....ooooo....'], { h: hi, a: a, o: lo }, 0, 0));
+      return [s, s];
+    }
+    const pot = ['...ggsgg...', '.....s.....', '..ppppppp..', '..pqqqqqp..', '...ppppp...', '...ppppp...'], col = { a: a, h: hi, y: '#ffe27a', s: '#4c9a48', g: '#6fc05c', p: '#a8582c', q: '#c87a44' };
+    return [['...........', '...........', '...........', '....gag....', '....gag....', '.....s.....', '.....s.....'], ['...aa.aa...', '..ahaaaha..', '..aayyyaa..', '.ahayyyaha.', '..aayyyaa..', '..ahaaaha..', '...aasaa...']]
+      .map((top) => mkSprite(11, 13, (g) => { pat(g, top, col, 0, 0); pat(g, pot, col, 0, 7); }));
+  }
+
+  function heroSprite(frame, hat) {
     return mkSprite(24, 32, function (g) {
       if (frame === 0) {
         rect(g, '#14142a', 5, 29, 6, 3); rect(g, '#14142a', 13, 29, 6, 3);
@@ -476,6 +502,7 @@ var Render2D = (function () {
       rect(g, '#f5c542', 7, 6, 11, 2);
       rect(g, '#d85a30', 5, 7, 4, 3); rect(g, '#d85a30', 3, 9, 3, 3); rect(g, '#d85a30', 1, 11, 3, 3);
       blob(g, '#ffffff', 2, 16, 2);
+      paintHat(g, hat);
       rect(g, '#1d9e75', 19, 15, 4, 3);
       rect(g, '#e8b894', 21, 17, 2, 2);
     });
@@ -539,7 +566,8 @@ var Render2D = (function () {
 
   const SPR = {};
   function buildSprites() {
-    SPR.hero = [heroSprite(0), heroSprite(1)];
+    SPR.hero = {};
+    [''].concat(GameLogic.HATS.map((h) => h.id)).forEach((h) => { SPR.hero[h] = [heroSprite(0, h), heroSprite(1, h)]; });
     SPR.funki = [funkiSprite(0), funkiSprite(1), funkiSprite(2)];
     SPR.zzz = mkSprite(5, 5, (g) => pat(g, ['#####', '...#.', '..#..', '.#...', '#####'], { '#': '#e8f0ff' }, 0, 0));
     SPR.oh = mkSprite(5, 7, (g) => pat(g, ['.##..', '.##..', '.##..', '.##..', '.....', '.##..', '.##..'], { '#': '#ffe27a' }, 0, 0));
@@ -547,6 +575,8 @@ var Render2D = (function () {
     SPR.ghostB = { 1: [], 2: [], 3: [] };
     for (let t = 1; t <= 3; t++) for (let k = 0; k <= 5; k++) { SPR.ghost[t].push(ghostSprite(t, k, false)); SPR.ghostB[t].push(ghostSprite(t, k, true)); }
     SPR.animals = animalSprites();
+    SPR.finds = {};
+    GameLogic.FINDS.forEach((f) => { SPR.finds[f.name] = findSprites(f); });
     SPR.eyes = eyesSprite();
     SPR.key = mkSprite(14, 14, function (g) {
       blob(g, '#f5c542', 4, 7, 3);
@@ -781,7 +811,7 @@ var Render2D = (function () {
       const unit = H / s.ty;
       /* side: im Bild nach rechts verschoben */
       const sx = (W / 2) * (1 + s.tx / s.ty) + (s.side || 0) * unit;
-      const hh = unit * s.scale, ww = hh * (s.spr.w / s.spr.h);
+      const hh = unit * s.scale, ww = hh * (s.spr.w / s.spr.h) * (s.wide || 1);
       const gy = H / 2 + unit * (0.5 - (s.lift || 0));
       const top = gy - hh;
       const x0 = Math.floor(sx - ww / 2), x1 = Math.floor(sx + ww / 2);
@@ -856,7 +886,20 @@ var Render2D = (function () {
         list.push({ x: it.x, y: it.y, spr: SPR.chest[it.taken ? 1 : 0], scale: it.taken ? 0.42 : 0.32, emit: 0.2, glow: [255, 210, 90], glowR: 1.2, glowI: it.taken ? 0.6 : 0.2, shadow: 0.8 });
         return;
       }
+      if (it.type === 'L') {
+        const k = it.prog;
+        list.push({ x: it.x, y: it.y, spr: SPR.finds[it.find.name][k > 0.6 ? 1 : 0], scale: 0.36 + 0.1 * k, emit: 0.2 + 0.5 * k, glow: it.find.rgb, glowR: 1.2, glowI: 0.15 + 0.6 * k, shadow: 0.6 });
+        return;
+      }
       if (it.taken) return;
+      if (it.type === 'F') {
+        list.push({ x: it.x + 0.12 * Math.sin(time * 1.7 + it.seed), y: it.y + 0.12 * Math.cos(time * 2.1 + it.seed), spr: SPR.finds[it.find.name][Math.floor(time * 7 + it.seed) % 2], scale: 0.17, lift: 0.5 + 0.06 * Math.sin(time * 3 + it.seed), emit: 0.8, glow: it.find.rgb, glowR: 2, glowI: 0.6, shadow: 0.6 });
+        return;
+      }
+      if (it.type === 'M') {
+        list.push({ x: it.x, y: it.y, spr: SPR.finds[it.find.name][0], scale: 0.3, lift: 0.1 + 0.03 * Math.sin(time * 2 + it.seed), emit: 0.5, glow: it.find.rgb, glowR: 1.4, glowI: 0.55 + 0.2 * Math.sin(time * 3 + it.seed), shadow: 0.7 });
+        return;
+      }
       const sprite = it.type === 'K' ? SPR.key : it.type === 'O' ? SPR.oil : SPR.star;
       const col = it.type === 'K' ? [255, 210, 80] : it.type === 'O' ? [255, 150, 40] : [255, 235, 120];
       list.push({
@@ -870,10 +913,17 @@ var Render2D = (function () {
       if (g.friend) stage = 5;
       if (g.hidden) sprite = SPR.eyes;
       else sprite = (((time * 0.6 + g.seed) % 4) < 0.1 ? SPR.ghostB : SPR.ghost)[g.type][stage];
+      /* Neuer Freund: Er hüpft hoch und dreht sich, Sterne fliegen heraus. */
+      const j = g.joy, up = j < 1 ? Math.sin(Math.PI * j) : 0;
+      if (j < 1) for (let i = 0; i < 10; i++) {
+        const a = i * 0.628 + 0.3, r = 0.75 * (1 - (1 - j) * (1 - j));
+        list.push({ x: g.x, y: g.y, side: Math.cos(a) * r, spr: SPR.star, scale: 0.13 * (1 - j) + 0.02, lift: 0.4 + Math.sin(a) * r * 0.6, emit: 1, glow: GHOST_COL[g.type], glowR: 1.2, glowI: 0.5 * (1 - j) });
+      }
       const col = mix([120, 130, 160], GHOST_COL[g.type], g.friend ? 1 : Math.min(1, g.prog * 1.2));
       list.push({
-        x: g.x, y: g.y, spr: sprite, scale: g.type === 2 ? 0.7 : g.type === 3 ? 0.55 : 0.75,
-        lift: 0.05 + (g.hopH || 0) + 0.04 * Math.sin(time * 2 + g.seed), emit: 0.35 + g.prog * 0.5,
+        x: g.x, y: g.y, spr: sprite, scale: (g.type === 2 ? 0.7 : g.type === 3 ? 0.55 : 0.75) * (1 + 0.15 * up),
+        wide: j < 1 ? Math.max(0.15, Math.abs(Math.cos(4 * Math.PI * (1 - Math.pow(1 - j, 3))))) : 1,
+        lift: 0.05 + 0.2 * up + (g.hopH || 0) + 0.04 * Math.sin(time * 2 + g.seed), emit: 0.35 + g.prog * 0.5,
         glow: col, glowR: 1.1, glowI: g.hidden ? (g.giggle > 0 ? 0.35 : 0.1) : 0.45 + g.prog * 0.5,
         shadow: g.hidden ? 0 : 0.6, wob: g.hidden ? 0 : (g.type === 2 ? 0.5 : 1.3), seed: g.seed
       });
@@ -899,7 +949,7 @@ var Render2D = (function () {
     });
     if (camBack > 0.45) {
       list.push({
-        x: px, y: py, spr: SPR.hero[moving && Math.sin(walkPhase) > 0 ? 1 : 0], scale: 0.6,
+        x: px, y: py, spr: SPR.hero[G.hat || ''][moving && Math.sin(walkPhase) > 0 ? 1 : 0], scale: 0.6,
         lift: moving ? Math.abs(Math.sin(walkPhase)) * 0.015 : 0, emit: 0.1, shadow: 0.55
       });
       list.push({
@@ -919,6 +969,15 @@ var Render2D = (function () {
     const s = SPR.ghost[type][known ? 5 : 0];
     cv.width = s.w; cv.height = s.h;
     cv.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(s.d), s.w, s.h), 0, 0);
+  }
+
+  /* Fundstück für die Sammlung, unbekannte grau */
+  function findPicture(cv, f, known) {
+    const s = SPR.finds[f.name][f.kind === 'blume' && known ? 1 : 0], d = new Uint8ClampedArray(s.d), pad = 2;
+    if (!known) for (let i = 0; i < d.length; i += 4) d[i] = d[i + 1] = d[i + 2] = (d[i] + d[i + 1] + d[i + 2]) / 3;
+    /* Gleiches Seitenverhältnis wie die Karte, damit nichts verzerrt. */
+    const h = Math.max(s.h + pad, Math.ceil((s.w + pad) * 90 / 78)); cv.height = h; cv.width = Math.round(h * 78 / 90);
+    cv.getContext('2d').putImageData(new ImageData(d, s.w, s.h), (cv.width - s.w) >> 1, (h - s.h) >> 1);
   }
 
   /* Wo im Bild liegt ein Punkt der Karte? x, y von 0 bis 1, size: Bildanteil von 1 Feld Höhe. null = hinter der Kamera. */
@@ -964,7 +1023,7 @@ var Render2D = (function () {
 
   buildSprites();
   buildTextures(theme);
-  return { load: load, tick: tick, render: render, project: project, portrait: portrait };
+  return { load: load, tick: tick, render: render, project: project, portrait: portrait, findPicture: findPicture };
   }
 
   return { create: create };

@@ -335,8 +335,29 @@ var Render3D = (function () {
       const armL = mesh(cyl(0.024, 0.03, 0.16, 8), coat, g, 0, 0.28, -0.115); armL.rotation.x = 0.35;
       const armR = mesh(cyl(0.024, 0.03, 0.18, 8), coat, g, 0.07, 0.325, 0.12); armR.rotation.z = 1.25;
       mesh(ballGeo, skin, g, 0.165, 0.35, 0.125, 0.026);
+      /* Kopfschmuck: einer davon ist sichtbar, je nach G.hat */
+      const hats = { krone: new T.Group(), kranz: new T.Group(), schleife: new T.Group() };
+      const lit = (c, k) => toon(c, { emissive: c, emissiveIntensity: k });
+      const band = mesh(new T.TorusGeometry(0.092, 0.014, 8, 20), M.gold, hats.krone, -0.008, 0.56, 0); band.rotation.x = Math.PI / 2;
+      const jewel = new T.OctahedronGeometry(1), jewels = [0xff6e78, 0x6eb9ff, 0xbe82ff, 0x6ee68c, 0xffcd5a].map((c) => lit(c, 0.45));
+      for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5; mesh(jewel, jewels[i % 5], hats.krone, -0.008 + Math.cos(a) * 0.092, i % 2 ? 0.59 : 0.605, Math.sin(a) * 0.092, 0.018, i % 2 ? 0.032 : 0.05, 0.018); }
+      const leaves = mesh(new T.TorusGeometry(0.104, 0.018, 8, 20), toon(0x3f8a42), hats.kranz, -0.008, 0.545, 0); leaves.rotation.x = Math.PI / 2;
+      const blooms = [0xff82be, 0xffffff, 0xffcd5a, 0x82beff].map((c) => lit(c, 0.25));
+      for (let i = 0; i < 8; i++) {
+        const a = i * Math.PI / 4, fl = new T.Group(); fl.position.set(-0.008 + Math.cos(a) * 0.118, 0.552, Math.sin(a) * 0.118); fl.rotation.y = -a; hats.kranz.add(fl);
+        for (let j = 0; j < 5; j++) mesh(ballGeo, blooms[i % 4], fl, 0, Math.cos(j * 1.257) * 0.019, Math.sin(j * 1.257) * 0.019, 0.008, 0.014, 0.014);
+        mesh(ballGeo, M.star, fl, 0.008, 0, 0, 0.009);
+      }
+      hats.schleife.position.set(-0.05, 0.59, 0.085); hats.schleife.rotation.x = 0.35;
+      const silk = lit(0xb9a5ff, 0.3), dots = lit(0x8ce1eb, 0.5);
+      [-1, 1].forEach(function (s) {
+        mesh(ballGeo, silk, hats.schleife, 0, 0.026, s * 0.05, 0.012, 0.036, 0.044); mesh(ballGeo, silk, hats.schleife, 0, -0.022, s * 0.038, 0.012, 0.026, 0.03);
+        mesh(ballGeo, dots, hats.schleife, -0.01, 0.028, s * 0.056, 0.006, 0.013, 0.015);
+      });
+      mesh(ballGeo, toon(0x6a4ab8), hats.schleife, -0.004, 0, 0, 0.016, 0.034, 0.014);
+      Object.keys(hats).forEach((k) => { hats[k].visible = false; g.add(hats[k]); });
       scene.add(g);
-      return { g: g, legs: legs, armL: armL, bob: bob, tail: tail };
+      return { g: g, hats: hats, legs: legs, armL: armL, bob: bob, tail: tail };
     })();
 
     const lamp = (function () {
@@ -1111,7 +1132,81 @@ var Render3D = (function () {
       o.halo.material.opacity = 0.18 + 0.08 * Math.sin(t * 2.5) + 0.4 * e;
     }
 
+    /* ---------- Fundstücke ---------- */
+
+    const gemGeo = new T.OctahedronGeometry(1), potGeo = cyl(0.075, 0.052, 0.1, 12);
+    function addFind(it) {
+      const g = new T.Group(), hex = (it.find.rgb[0] << 16) | (it.find.rgb[1] << 8) | it.find.rgb[2]; g.position.set(it.x, 0, it.y); level.add(g);
+      const mat = own(toon(hex, { emissive: hex, emissiveIntensity: 0.45 })), h = halo(hex, 0.7, 0.4), o = { it: it, g: g };
+      if (it.type === 'M') {
+        [[0, 0.16, 0, 0.055, 0.15], [0.07, 0.09, 0.03, 0.034, 0.09], [-0.055, 0.08, 0.05, 0.03, 0.08], [0.01, 0.07, -0.07, 0.03, 0.07]].forEach(function (c, i) {
+          const m = mesh(gemGeo, mat, g, c[0], c[1], c[2], c[3], c[4], c[3]); m.rotation.z = -c[0] * 4; m.rotation.x = c[2] * 4;
+        });
+        h.position.y = 0.16; g.add(h);
+        o.pose = function (t) { g.visible = !it.taken; g.rotation.y = t * 0.5 + it.seed; g.position.y = 0.05 + 0.02 * Math.sin(t * 2 + it.seed); mat.emissiveIntensity = 0.45 + 0.2 * Math.sin(t * 3 + it.seed); };
+      } else if (it.type === 'L') {
+        const stem = own(toon(0x4c9a48)), clay = own(toon(0xa8582c)), top = new T.Group(); top.position.y = 0.27; g.add(top);
+        mesh(potGeo, clay, g, 0, 0.05, 0); mesh(potGeo, clay, g, 0, 0.1, 0, 1.12, 0.2, 1.12); mesh(shaftGeo, stem, g, 0, 0.185, 0, 0.7, 1.15, 0.7);
+        [-1, 1].forEach((s) => { const l = mesh(ballGeo, stem, g, s * 0.04, 0.16, 0, 0.04, 0.008, 0.018); l.rotation.z = s * 0.5; });
+        const petals = [];
+        for (let i = 0; i < 7; i++) {
+          const turn = new T.Group(), leaf = new T.Group(); turn.rotation.y = i * Math.PI * 2 / 7; top.add(turn); turn.add(leaf); petals.push(leaf);
+          mesh(ballGeo, mat, leaf, 0, 0.05, 0, 0.012, 0.055, 0.03);
+        }
+        mesh(ballGeo, M.star, top, 0, 0.012, 0, 0.026, 0.02, 0.026);
+        h.position.y = 0.3; g.add(h);
+        o.pose = function (t) {
+          const k = it.prog, e = k * k * (3 - 2 * k);
+          petals.forEach((l) => { l.rotation.z = -0.02 - 1.15 * e; });
+          top.scale.setScalar(0.7 + 0.6 * e); top.rotation.z = 0.08 * Math.sin(t * 1.4 + it.seed);
+          mat.emissiveIntensity = 0.12 + 0.5 * e; h.material.opacity = 0.08 + 0.5 * e; h.scale.setScalar(0.5 + 0.6 * e);
+        };
+      } else {
+        const fly = new T.Group(), pale = own(toon(hex, { emissive: 0xffffff, emissiveIntensity: 0.3 })); g.add(fly); fly.add(h); h.scale.setScalar(0.5);
+        mesh(ballGeo, M.dark, fly, 0, 0, 0, 0.05, 0.011, 0.011);
+        const wings = [-1, 1].map(function (s) {
+          const w = new T.Group(); fly.add(w);
+          mesh(ballGeo, mat, w, 0.018, 0, s * 0.05, 0.042, 0.005, 0.048); mesh(ballGeo, mat, w, -0.028, 0, s * 0.036, 0.03, 0.005, 0.034);
+          mesh(ballGeo, pale, w, 0.02, 0.003, s * 0.058, 0.016, 0.005, 0.018);
+          return w;
+        });
+        o.pose = function (t) {
+          const s = t + it.seed;
+          g.visible = !it.taken; g.position.set(it.x + 0.12 * Math.sin(s * 1.7), 0.6 + 0.06 * Math.sin(s * 3), it.y + 0.12 * Math.cos(s * 2.1));
+          fly.rotation.y = s * 0.8; fly.rotation.z = 0.35;
+          wings.forEach((w, i) => { w.rotation.x = (i ? -1 : 1) * (0.25 + 0.75 * Math.sin(s * 11)); });
+        };
+      }
+      g.traverse((m) => { if (m.isMesh) m.castShadow = true; });
+      itemObjs.push(o);
+    }
+
+    /* Feier für einen neuen Freund: ein Lichtring am Boden und Sterne, die herausfliegen. Immer dieselben Teile. */
+    const party = (function () {
+      const g = new T.Group(); g.visible = false; scene.add(g);
+      const mat = glow(0xffffff, { transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false });
+      const ring = mesh(new T.TorusGeometry(1, 0.035, 8, 40), mat, g); ring.rotation.x = Math.PI / 2;
+      const sparks = [];
+      for (let i = 0; i < 16; i++) sparks.push(mesh(starGeo, M.star, g));
+      return { g: g, ring: ring, mat: mat, sparks: sparks };
+    })();
+    function poseParty(t) {
+      const gh = G.ghosts.reduce((a, b) => (b.joy < (a ? a.joy : 1) ? b : a), null);
+      party.g.visible = !!gh;
+      if (!gh) return;
+      const j = gh.joy, out = 1 - (1 - j) * (1 - j);
+      party.g.position.set(gh.x, 0, gh.y);
+      party.ring.position.y = 0.04 + 0.3 * out; party.ring.scale.set(0.2 + 0.75 * out, 0.2 + 0.75 * out, 1);
+      party.mat.color.setHex(GHOST_COL[gh.type]); party.mat.opacity = 0.8 * (1 - j);
+      party.sparks.forEach(function (m, i) {
+        const a = i * 2.4, r = (0.35 + 0.4 * hash(i, 1, 5)) * out;
+        m.position.set(Math.cos(a) * r, 0.35 + (0.5 + 0.6 * hash(i, 2, 5)) * Math.sin(Math.PI * Math.min(1, j * 0.85)), Math.sin(a) * r);
+        m.rotation.set(0, t * 3 + i, t * 2 + i); m.scale.setScalar(0.045 * (1 - j * j) + 0.001);
+      });
+    }
+
     function addItem(it) {
+      if (it.find) { addFind(it); return; }
       if (it.type === 'T') { addChest(it); return; }
       const g = new T.Group(); g.position.set(it.x, 0.24, it.y); level.add(g);
       const s = new T.Group(); g.add(s);
@@ -1267,6 +1362,7 @@ var Render3D = (function () {
       poseTint();
       const dx = G.dirX, dy = G.dirY, third = G.camBack > 0.45, L = G.lamp, I = G.lampI;
       const walk = G.moving ? Math.sin(G.walkPhase) : 0, hop = G.moving ? Math.abs(Math.cos(G.walkPhase)) * 0.015 : 0;
+      for (const k in hero.hats) hero.hats[k].visible = G.hat === k;
       hero.g.visible = third; shadowDisc.visible = third;
       hero.g.position.set(G.px, hop, G.py); hero.g.rotation.y = -G.ang;
       shadowDisc.position.set(G.px, 0.008, G.py);
@@ -1313,6 +1409,7 @@ var Render3D = (function () {
       }
       for (const o of itemObjs) {
         if (o.lid) { poseChest(o, t); continue; }
+        if (o.pose) { o.pose(t); continue; }
         o.g.visible = !o.it.taken;
         o.g.position.y = 0.26 + 0.04 * Math.sin(t * 3 + o.it.seed); o.s.rotation.y = t * 1.6 + o.it.seed;
       }
@@ -1348,11 +1445,13 @@ var Render3D = (function () {
 
     function poseGhost(o, t) {
       const g = o.gh, k = g.friend ? 1 : clamp(g.prog * 1.15, 0, 1), happy = g.friend || g.prog > 0.5, s = t + g.seed;
-      o.g.position.set(g.x, 0.05 + g.hopH + 0.03 * Math.sin(t * 2 + g.seed), g.y);
-      o.inner.rotation.y = o.yaw;
+      /* Neuer Freund: Er hüpft hoch und dreht sich zweimal. */
+      const j = g.joy, up = j < 1 ? Math.sin(Math.PI * j) : 0;
+      o.g.position.set(g.x, 0.05 + g.hopH + 0.03 * Math.sin(t * 2 + g.seed) + 0.25 * up, g.y);
+      o.inner.rotation.y = o.yaw + (j < 1 ? 4 * Math.PI * (1 - Math.pow(1 - j, 3)) : 0);
       o.inner.rotation.z = 0.05 * Math.sin(s * 1.7); o.inner.rotation.x = 0.06 * Math.sin(s * 2.3);
       const sq = g.type === 2 ? (g.grounded && !g.friend ? 0.93 + 0.04 * Math.sin(s * 9) : 1.05) : 1 + 0.025 * Math.sin(s * 3);
-      o.inner.scale.set(1 / Math.sqrt(sq), sq, 1 / Math.sqrt(sq));
+      o.inner.scale.set(1 / Math.sqrt(sq), sq, 1 / Math.sqrt(sq)).multiplyScalar(1 + 0.15 * up); o.halo.scale.setScalar(1.1 + 0.9 * up);
       o.books.visible = g.giggle > 0 && !!g.shelf;
       if (o.books.visible) {
         o.books.position.set(g.shelf[0] + 0.5, 0, g.shelf[1] + 0.5);
@@ -1378,6 +1477,7 @@ var Render3D = (function () {
       poseHero(t);
       poseRoom(t);
       for (const o of ghostObjs) poseGhost(o, t);
+      poseParty(t);
       /* Bunte Geister färben den Raum ein. */
       const lit = ghostObjs.filter((o) => o.gh.prog > 0.05).sort((a, b) => dist(a) - dist(b));
       ghostLights.forEach(function (l, i) {

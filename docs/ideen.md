@@ -22,21 +22,19 @@ Nicht alles muss eine Aufgabe sein. Tiere beobachten, mit Geistern spielen, Blum
 
 ## Geister, Tiere und Belohnungen
 
-Schon gebaut: Geister verstecken sich, erschrecken, werden zutraulich und laufen als Freunde kurz mit. Tiere leben in allen Welten, Truhen in Geheimräumen schalten Laternenfarben frei.
+Schon gebaut: Geister verstecken sich, erschrecken, werden zutraulich und feiern, wenn sie Freunde werden, und laufen dann kurz mit. Tiere leben in allen Welten, Truhen in Geheimräumen schalten Laternenfarben frei. Kristalle, Leuchtblumen und Falter kommen in eine Sammlung und geben Kopfschmuck.
 
 - **Patrouillen:** Bisher schwebt nur der Flüsterer in einfachen Levels hin und her. Auch in schwierigeren Levels und für andere Geister.
 - **Geister als Begleiter:** Freunde laufen länger als ein kurzes Stück mit, machen kleine Animationen und geben gelegentlich Hinweise.
-- **Befreiungsanimation:** Ein eigener kleiner Moment, wenn ein Geist zum Freund wird.
 - **Tierinteraktionen:** Tiere füttern und ihnen bei kleinen Problemen helfen. Bisher kann man sie nur beobachten.
-- **Sammelobjekte erweitern:** Magiekristalle, Schmetterlinge und besondere Blumen als optionale Belohnungen.
 - **Nebenaufgaben:** Kleine freiwillige Aufgaben mit Tieren und Geistern (z. B. verlorene Äpfel suchen, einen Geisterhut finden oder magische Blumen sammeln).
-- **Kosmetik und Belohnungen:** Mützen, Kleidung und kleine Lichteffekte durch Sammelobjekte freischalten.
+- **Kosmetik und Belohnungen:** Kleidung, weitere Kopfbedeckungen und kleine Lichteffekte freischalten.
 - **Schneckenrennen:** Kleine optionale Wettrennen im Schlossgarten. Schnecken können Namen bekommen und an verschiedenen Stellen wieder auftauchen.
 - **Musikdosen:** Versteckte Musikdosen sammeln und damit ein besonderes Lied im Schloss freischalten.
 
 ## Umgebung
 
-- **Interaktive Umgebung:** Blumen zum Leuchten bringen, Pilze als Sprungflächen, Glocken aktivieren, Wasserpfützen, bewegliche Objekte und wackelige Brücken.
+- **Interaktive Umgebung:** Pilze als Sprungflächen, Glocken aktivieren, Wasserpfützen, bewegliche Objekte und wackelige Brücken.
 - **Dynamische Umgebung:** Blätter, Gras und Blumen bewegen sich, Nebel zieht vorbei. Staub im Licht und Glühwürmchen gibt es schon.
 - **Tages- und Wettereffekte:** Leichter Regen, Wind, Nebel und unterschiedliche Lichtstimmungen als optische Abwechslung.
 

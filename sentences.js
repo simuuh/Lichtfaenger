@@ -5,6 +5,7 @@ var SentenceLang = (function () {
 
   var NUM = { ein: 1, eine: 1, einen: 1, einem: 1, eins: 1, zwei: 2, drei: 3, vier: 4, fuenf: 5, sechs: 6, sieben: 7, acht: 8, neun: 9, zehn: 10 };
   var VOCAB = ['raum', 'zimmer', 'gang', 'durchgang', 'tuer', 'verbindung', 'schluessel', 'oel', 'oelflasche', 'stern', 'sterne', 'truhe', 'truhen', 'schatztruhe',
+    'kristall', 'kristalle', 'magiekristall', 'blume', 'blumen', 'leuchtblume', 'falter', 'leuchtfalter',
     'fluesterer', 'huepfer', 'schuechterner', 'geist', 'geister', 'regal', 'regale', 'saeule', 'saeulen', 'ausgang', 'start',
     'geheimgang', 'geheimtuer', 'geheimwand', 'ecke', 'mitte', 'links', 'rechts', 'oben', 'unten'];
 
@@ -96,11 +97,13 @@ var SentenceLang = (function () {
   var DEF_N = defRe('a-z0-9_-'), DEF_O = defRe('a-z0-9_äöüß-');
   var REL_RE = /\b(links|rechts|unter|unterhalb|ueber|oberhalb)\s+(?:von\s+|vom\s+)?(?:(?:dem|der|den|die|das)\s+)?(?:"([^"]+)"|([a-z0-9_-]+))/;
   var REL_DIR = { links: 'left', rechts: 'right', unter: 'below', unterhalb: 'below', ueber: 'above', oberhalb: 'above' };
-  var ITEM_RE = /(?:(\d+|ein|eine|einen|einem|zwei|drei|vier|fuenf|sechs|sieben|acht|neun|zehn)\s+)?(start|ausgang|ziel|schluessel|oelflaschen?|oel|sterne?|schatztruhen?|truhen?|fluesterer|huepfer|schuechterne[rn]?|geister|geist|regale?|saeulen|saeule)\b/g;
+  var ITEM_RE = /(?:(\d+|ein|eine|einen|einem|zwei|drei|vier|fuenf|sechs|sieben|acht|neun|zehn)\s+)?(start|ausgang|ziel|schluessel|oelflaschen?|oel|sterne?|schatztruhen?|truhen?|fluesterer|huepfer|schuechterne[rn]?|geister|geist|regale?|saeulen|saeule|(?:magie)?kristalle?|(?:leucht)?blumen?|(?:leucht)?falter|schmetterlinge?)\b/g;
   var ITEM_KIND = {
     start: 'S', ausgang: 'E', ziel: 'E', schluessel: 'K', oelflasche: 'O', oelflaschen: 'O', oel: 'O', stern: '*', sterne: '*',
     truhe: 'T', truhen: 'T', schatztruhe: 'T', schatztruhen: 'T',
     fluesterer: '1', huepfer: '2', schuechterner: '3', schuechterne: '3', schuechternen: '3', geist: 'G', geister: 'G',
+    kristall: 'M', kristalle: 'M', magiekristall: 'M', magiekristalle: 'M', blume: 'L', blumen: 'L', leuchtblume: 'L', leuchtblumen: 'L',
+    falter: 'F', leuchtfalter: 'F', schmetterling: 'F', schmetterlinge: 'F',
     regal: 'B', regale: 'B', saeule: '#', saeulen: '#'
   };
   var POS = [
@@ -115,7 +118,7 @@ var SentenceLang = (function () {
   }
 
   function friendly(msg, mode) {
-    var m = msg.replace(/ \((?:S|E|K|D|O|T|\*|1|2|3|%)\)/g, '');
+    var m = msg.replace(/ \((?:S|E|K|D|O|T|M|L|F|\*|1|2|3|%)\)/g, '');
     if (/^Der Ausgang .*eingemauert/.test(m)) m = 'Der Ausgang ist nicht erreichbar. Verbinde die Räume mit einem Gang oder einer Tür, zum Beispiel: Gang von Eingang nach Turm.';
     if (/^Es fehlt ein Start/.test(m)) m += ' Schreib zum Beispiel: Start in Eingang.';
     if (/^Es fehlt ein Ausgang/.test(m)) m += ' Schreib zum Beispiel: Ausgang in Turm.';

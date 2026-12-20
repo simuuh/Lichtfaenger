@@ -32,7 +32,8 @@
     startle: () => beep(520, 0.25, 'sine', 0.035, 880),
     huch: () => { beep(980, 0.1, 'triangle', 0.03, 1500); setTimeout(() => beep(1300, 0.12, 'triangle', 0.025, 900), 110); },
     chest: () => { beep(180, 0.2, 'square', 0.025, 260); [784, 988, 1175, 1568].forEach((f, i) => setTimeout(() => beep(f, 0.18, 'triangle', 0.05), 180 + i * 90)); },
-    friend: () => { beep(523, 0.14, 'triangle', 0.06); setTimeout(() => beep(659, 0.14, 'triangle', 0.06), 120); setTimeout(() => beep(784, 0.25, 'triangle', 0.06), 240); },
+    friend: () => { beep(523, 0.14, 'triangle', 0.06); setTimeout(() => beep(659, 0.14, 'triangle', 0.06), 120); setTimeout(() => beep(784, 0.25, 'triangle', 0.06), 240); [1047, 1319, 1568, 2093].forEach((f, i) => setTimeout(() => beep(f, 0.22, 'sine', 0.025), 480 + i * 130)); },
+    find: () => { [1047, 1319, 1760].forEach((f, i) => setTimeout(() => beep(f, 0.3, 'sine', 0.045), i * 90)); },
     win: () => { [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => beep(f, 0.25, 'triangle', 0.06), i * 150)); }
   };
 
@@ -46,6 +47,7 @@
     exitKnown: function () { $('compass').hidden = false; },
     friend: function (g) { if (meet(g.name)) newFriends.push(g.name); },
     chest: openChest,
+    find: foundThing,
     leave: askLeave,
     win: finishLevel
   };
@@ -122,6 +124,58 @@
   }
   useTint(tints.use);
 
+  /* ---------- Fundstücke und Kopfschmuck ---------- */
+
+  const FINDS = GameLogic.FINDS, HATS = GameLogic.HATS;
+  const SORT = { kristall: ['Magiekristall', 'Magiekristalle'], blume: ['Leuchtblume', 'Leuchtblumen'], falter: ['Leuchtfalter', 'Leuchtfalter'] };
+  let newFinds = [], box = { have: [], hat: null };
+  const ofKind = (kind) => FINDS.filter((f) => f.kind === kind), has = (f) => box.have.indexOf(f.name) >= 0;
+  const complete = (kind) => ofKind(kind).every(has);
+  function useHat(id) {
+    box.hat = id; G.setHat(id);
+    try { localStorage.setItem('lf_finds', JSON.stringify(box)); } catch (e) { /* egal */ }
+  }
+  try {
+    const o = JSON.parse(localStorage.getItem('lf_finds') || 'null');
+    if (o && Array.isArray(o.have)) box.have = FINDS.map((f) => f.name).filter((n) => o.have.indexOf(n) >= 0);
+    const h = o && HATS.find((t) => t.id === o.hat);
+    if (h && complete(h.kind)) box.hat = h.id;
+  } catch (e) { /* egal */ }
+  G.setHat(box.hat);
+  /* In die Sammlung kommen nur Fundstücke aus den Beispielen, wie bei den Laternenfarben. */
+  function foundThing(it) {
+    const f = it.find, isNew = source === 'example' && !has(f);
+    if (isNew) { box.have.push(f.name); newFinds.push(f.name); useHat(box.hat); }
+    if (isNew && complete(f.kind)) {
+      const h = HATS.find((o) => o.kind === f.kind);
+      useHat(h.id);
+      G.say('Funki', f.name + '! Jetzt hast du alle ' + SORT[f.kind][1] + '. Dafür bekommst du etwas für den Kopf: ' + h.name + '!', 7000);
+    } else G.say('Funki', SORT[f.kind][0] + ' «' + f.name + '»! ' + f.text, 5500);
+  }
+  function renderFinds() {
+    const all = $('findGroups');
+    all.textContent = '';
+    $('findsCount').textContent = box.have.length === FINDS.length ? 'Du hast alle Fundstücke im Schloss entdeckt. Wunderbar!' :
+      'Du hast ' + box.have.length + ' von ' + FINDS.length + ' Fundstücken. In jedem Level vom Schloss warten drei. Eigene Levels zählen hier nicht.';
+    const el = (tag, text, cls) => { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; return e; };
+    HATS.forEach(function (hat) {
+      const kind = hat.kind, n = ofKind(kind).filter(has).length, ul = el('ul');
+      all.append(el('h3', SORT[kind][1] + ' (' + n + ' von ' + ofKind(kind).length + ')', 'sort'));
+      if (n === ofKind(kind).length) {
+        const b = el('button', hat.name + (box.hat === hat.id ? ' absetzen' : ' aufsetzen')); b.id = 'hat-' + hat.id;
+        b.addEventListener('click', function () { useHat(box.hat === hat.id ? null : hat.id); renderFinds(); $(b.id).focus(); });
+        all.append(b);
+      } else all.append(el('p', 'Hast du alle, bekommst du etwas für den Kopf: ' + hat.name + '.', 'kind'));
+      ofKind(kind).forEach(function (f) {
+        const li = el('li', '', has(f) ? 'card' : 'card unknown'), cv = el('canvas'), text = el('div');
+        cv.setAttribute('aria-hidden', 'true'); view2d.findPicture(cv, f, has(f));
+        text.append(el('h4', has(f) ? f.name : '???'), el('p', has(f) ? f.text : 'Wartet noch in: ' + LevelTools.EXAMPLES[ofKind(kind).indexOf(f)].title));
+        li.append(cv, text); ul.append(li);
+      });
+      all.append(ul);
+    });
+  }
+
   /* ---------- Grafik: 3D, mit 2D als Rückfall ---------- */
 
   const QUALITY = { hoch: 'Hoch', mittel: 'Mittel', niedrig: 'Niedrig' };
@@ -179,7 +233,7 @@
     /* Beispiele werden von Level zu Level kniffliger, ausser sie nennen ihre Stufe selbst. Eigene Levels sind mittel. */
     const ex = source === 'example' ? LevelTools.EXAMPLES[sourceIndex] : null;
     G.load(parsed, !ex ? 1 : ex.level === undefined ? sourceIndex : ex.level, ex ? sourceIndex : 0);
-    newFriends = [];
+    newFriends = []; newFinds = [];
     current = parsed;
     showView();
     $('win').hidden = true;
@@ -198,7 +252,7 @@
     exitLock();
     G.releaseKeys();
     const n = (count, one, many) => (count ? [count === 1 ? one : count + ' ' + many] : []);
-    const list = [].concat(n(open.ghosts, 'ein Geist', 'Geister'), n(open.stars, 'ein Stern', 'Sterne'), n(open.chests, 'eine Truhe', 'Truhen'));
+    const list = [].concat(n(open.ghosts, 'ein Geist', 'Geister'), n(open.stars, 'ein Stern', 'Sterne'), n(open.chests, 'eine Truhe', 'Truhen'), n(open.finds, 'ein Fundstück', 'Fundstücke'));
     const end = list.pop();
     $('askText').textContent = 'Im Dunkeln wartet noch etwas auf dich: ' + (list.length ? list.join(', ') + ' und ' : '') + end + '.';
     updateHud();
@@ -220,9 +274,11 @@
     $('winTitle').textContent = 'Geschafft!';
     $('winText').textContent = 'Freunde: ' + G.friends + ' von ' + G.ghosts.length + '. Sterne: ' + G.stars + ' von ' + G.starTotal + '.' +
       (G.chestTotal ? ' Truhen: ' + G.chests + ' von ' + G.chestTotal + '.' : '') +
+      (G.findTotal ? ' Fundstücke: ' + G.finds + ' von ' + G.findTotal + '.' : '') +
       (G.slabs.length ? ' Geheimwände: ' + G.slabs.filter((s) => s.open >= 1).length + ' von ' + G.slabs.length + '.' : '');
-    $('winNew').hidden = !newFriends.length;
-    $('winNew').textContent = 'Neu in deiner Galerie: ' + newFriends.join(', ');
+    const fresh = newFriends.concat(newFinds);
+    $('winNew').hidden = !fresh.length;
+    $('winNew').textContent = 'Neu in deiner Sammlung: ' + fresh.join(', ');
     const nextBtn = $('winNext');
     nextBtn.hidden = !(source === 'example' && sourceIndex < LevelTools.EXAMPLES.length - 1);
     $('winEdit').hidden = source !== 'custom';
@@ -234,6 +290,8 @@
     $('hudKeys').textContent = String(G.keyCount);
     $('hudFriends').textContent = G.friends + '/' + G.ghosts.length;
     $('hudStars').textContent = G.stars + '/' + G.starTotal;
+    $('hudFindBox').hidden = !G.findTotal;
+    $('hudFinds').textContent = G.finds + '/' + G.findTotal;
     for (let i = 0; i < 2; i++) $('lamp' + (i + 1)).setAttribute('aria-pressed', String(G.lightLvl === i));
     $('camBtn').textContent = G.third ? 'Schulterblick' : 'Ego-Sicht';
     $('speedBtn').textContent = 'Tempo: ' + G.speedName;
@@ -425,8 +483,9 @@
 
   function show(view) {
     $('menu').hidden = view !== 'menu';
-    if (view === 'menu') { renderMine(); $('toGallery').textContent = 'Deine Geisterfreunde (' + known() + ' von ' + GameLogic.FRIENDS.length + ')'; }
+    if (view === 'menu') { renderMine(); $('toFinds').textContent = 'Deine Fundstücke (' + box.have.length + ' von ' + FINDS.length + ')'; $('toGallery').textContent = 'Deine Geisterfreunde (' + known() + ' von ' + GameLogic.FRIENDS.length + ')'; }
     $('gallery').hidden = view !== 'gallery';
+    $('finds').hidden = view !== 'finds';
     $('editor').hidden = view !== 'editor';
     $('game').hidden = view !== 'game';
   }
@@ -466,7 +525,7 @@
   let genToken = 0;
   const PREV_COL = {
     '#': '#4a4f78', B: '#8a5a30', '.': '#1a1a30', S: '#46c28a', E: '#ffd36b', K: '#f5c542', D: '#a0642d',
-    O: '#e08a1e', '*': '#ffe27a', '1': '#6fa8ff', '2': '#ff7ab8', '3': '#6fe0a0', T: '#b06a2c', '%': '#7a6fb0'
+    O: '#e08a1e', '*': '#ffe27a', '1': '#6fa8ff', '2': '#ff7ab8', '3': '#6fe0a0', T: '#b06a2c', M: '#7a5ad0', L: '#b04a80', F: '#2f7f8a', '%': '#7a6fb0'
   };
 
   function activeText() { return edMode === 'saetze' ? st.value : ta.value; }
@@ -606,7 +665,7 @@
     const box = $('legend');
     const rows = [
       ['#', 'Wand'], ['B', 'Bücherregal'], ['%', 'Geheimwand'], ['.', 'Boden'], ['S', 'Start'], ['E', 'Ausgang'], ['K', 'Schlüssel'],
-      ['D', 'Tür'], ['O', 'Öl'], ['*', 'Stern'], ['T', 'Truhe'], ['1', 'Flüsterer'], ['2', 'Hüpfer'], ['3', 'Schüchterner']
+      ['D', 'Tür'], ['O', 'Öl'], ['*', 'Stern'], ['T', 'Truhe'], ['M', 'Magiekristall'], ['L', 'Leuchtblume'], ['F', 'Leuchtfalter'], ['1', 'Flüsterer'], ['2', 'Hüpfer'], ['3', 'Schüchterner']
     ];
     rows.forEach(function (r) {
       const li = document.createElement('li');
@@ -644,6 +703,8 @@
     });
     $('toGallery').addEventListener('click', function () { renderGallery(); show('gallery'); $('galBack').focus(); });
     $('galBack').addEventListener('click', function () { show('menu'); $('toGallery').focus(); });
+    $('toFinds').addEventListener('click', function () { renderFinds(); show('finds'); $('findsBack').focus(); });
+    $('findsBack').addEventListener('click', function () { show('menu'); $('toFinds').focus(); });
     $('modeS').addEventListener('click', function () { setMode('saetze'); });
     $('modeC').addEventListener('click', function () { setMode('zeichen'); });
     $('edBack').addEventListener('click', function () { show('menu'); });

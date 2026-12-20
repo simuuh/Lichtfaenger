@@ -31,6 +31,11 @@ test('Truhen in Sätzen', () => {
   assert.deepEqual([r.ok, r.warnings, r.parsed.counts.T], [true, [], 3]);
 });
 
+test('Fundstücke in Sätzen', () => {
+  const r = S.compile(BASE + 'In B: 2 Kristalle, eine Leuchtblume, ein Falter und ein Schmetterling.');
+  assert.deepEqual([r.ok, r.warnings, ['M', 'L', 'F'].map((c) => count(r, c))], [true, [], [2, 1, 2]]);
+});
+
 test('Geheimgang wird zur Geheimwand', () => {
   const r = S.compile('Raum A 4x4. Raum B 4x4 rechts von A. Raum C 3x4 rechts von B. Gang von A nach B. Geheimgang von B nach C. Start in A. Ausgang in B. Stern in C.');
   assert.deepEqual([r.ok, r.errors, r.warnings], [true, [], []]);

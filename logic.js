@@ -2,8 +2,8 @@
 
 /* Spiellogik ohne DOM und Canvas. Läuft auch in Node.
    create(emit) liefert den Spielzustand G. Ereignisse: emit('say', {who, text}), 'sayEnd',
-   'sound' (pickup, door, boing, friend, giggle, startle, huch, chest), 'exitKnown', 'friend' (Geist), 'chest' (Truhe),
-   'leave' (am Ausgang, aber es fehlt noch etwas: {ghosts, stars, chests}), 'win'. */
+   'sound' (pickup, door, boing, friend, giggle, startle, huch, chest, find), 'exitKnown', 'friend' (Geist), 'chest' (Truhe), 'find' (Fundstück),
+   'leave' (am Ausgang, aber es fehlt noch etwas: {ghosts, stars, chests, finds}), 'win'. */
 var GameLogic = (function () {
   const Fauna = typeof Critters !== 'undefined' ? Critters : require('./critters.js');
   const NAMES = { 1: ['Wisper', 'Flüsti', 'Raschel'], 2: ['Hopsi', 'Boing', 'Hüpfi'], 3: ['Mimo', 'Schüchti', 'Pünktli'] };
@@ -21,6 +21,31 @@ var GameLogic = (function () {
     { id: 'warm', name: 'Warm', rgb: [255, 198, 122] }, { id: 'rosa', name: 'Rosa', rgb: [255, 120, 190] },
     { id: 'blau', name: 'Himmelblau', rgb: [110, 180, 255] }, { id: 'gruen', name: 'Grün', rgb: [120, 240, 130] },
     { id: 'violett', name: 'Violett', rgb: [185, 125, 255] }, { id: 'regenbogen', name: 'Regenbogen', rgb: [255, 160, 160] }
+  ];
+
+  /* Fundstücke: fünf pro Sorte. Jedes Beispiel hat von jeder Sorte eines (gleiche Reihenfolge). */
+  const FIND_KIND = { M: 'kristall', L: 'blume', F: 'falter' };
+  const FINDS = [
+    ['kristall', 'Morgenrot', [255, 110, 120], 'Er leuchtet wie der Himmel, kurz bevor die Sonne kommt.'],
+    ['kristall', 'Himmelstropfen', [110, 185, 255], 'Ein Stück Himmel, das ins Schloss gefallen ist.'],
+    ['kristall', 'Veilchenstein', [190, 130, 255], 'Er summt ganz leise, wenn man ihn ans Ohr hält.'],
+    ['kristall', 'Moosglas', [110, 230, 140], 'Es riecht ein bisschen nach Wald.'],
+    ['kristall', 'Sonnensplitter', [255, 205, 90], 'Er bleibt auch im Winter warm.'],
+    ['blume', 'Kellerglöckchen', [130, 190, 255], 'Es blüht nur, wenn jemand freundlich leuchtet.'],
+    ['blume', 'Buchblüte', [255, 160, 90], 'Sie wächst zwischen alten Büchern und kennt viele Geschichten.'],
+    ['blume', 'Silberlilie', [225, 230, 255], 'Sie schaut sich gern im Spiegel an.'],
+    ['blume', 'Mondrose', [255, 130, 190], 'Sie ist nachts wach und schläft am Tag.'],
+    ['blume', 'Wiesensternchen', [255, 225, 110], 'Es kitzelt in der Nase, wenn man daran riecht.'],
+    ['falter', 'Kerzenfalter', [255, 180, 90], 'Er wärmt sich am liebsten an einer Laterne.'],
+    ['falter', 'Seitenflatterer', [240, 220, 180], 'Seine Flügel rascheln wie Buchseiten.'],
+    ['falter', 'Spiegelfalter', [140, 225, 235], 'Er hält sein Spiegelbild für seinen Bruder.'],
+    ['falter', 'Mondfalter', [185, 165, 255], 'Er trinkt am liebsten Mondlicht.'],
+    ['falter', 'Tautänzer', [150, 240, 150], 'Er tanzt im Gras, bevor die Tropfen trocknen.']
+  ].map((f) => ({ kind: f[0], name: f[1], rgb: f[2], text: f[3] }));
+  /* Wer eine Sorte ganz hat, bekommt etwas für den Kopf. */
+  const HATS = [
+    { id: 'krone', kind: 'kristall', name: 'Kristallkrone' }, { id: 'kranz', kind: 'blume', name: 'Blumenkranz' },
+    { id: 'schleife', kind: 'falter', name: 'Falterschleife' }
   ];
 
   function create(emit) {
@@ -45,6 +70,7 @@ var GameLogic = (function () {
     { hide: true, flee: { 1: 1, 2: 1, 3: 1 }, far: 6, wait: 4 },
     { hide: true, flee: { 1: 1, 2: 2, 3: 2 }, far: 10, wait: 7 }
   ];
+  const JOY = 2.2; /* So viele Sekunden feiert ein neuer Freund. */
   const SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 
   let map = [], MW = 0, MH = 0;
@@ -52,7 +78,7 @@ var GameLogic = (function () {
   let px = 1.5, py = 1.5, ang = 0, dirX = 1, dirY = 0;
   let third = true, camBack = 2;
   let oil = OIL_MAX, lightLvl = 0, keyCount = 0, stars = 0, starTotal = 0;
-  let tint = TINTS[0], chests = 0, chestTotal = 0;
+  let tint = TINTS[0], hat = null, chests = 0, chestTotal = 0, finds = 0, findTotal = 0, findHint = {};
   let items = [], ghosts = [], friends = 0, showExit = false;
   let exitPos = [0, 0], asked = false;
   let time = 0, walkPhase = 0, moving = false;
@@ -203,9 +229,9 @@ var GameLogic = (function () {
     tricky = TRICKY[difficulty === undefined ? 1 : Math.max(0, Math.min(TRICKY.length - 1, difficulty))];
     map = parsed.rows.map((r) => r.split(''));
     MH = map.length; MW = map[0].length;
-    items = []; ghosts = []; slabs = []; starTotal = 0; chests = 0; chestTotal = 0;
+    items = []; ghosts = []; slabs = []; starTotal = 0; chests = 0; chestTotal = 0; finds = 0; findTotal = 0; findHint = {};
     let sx = 1.5, sy = 1.5;
-    const n0 = first || 0, names = { 1: n0, 2: n0, 3: n0 };
+    const n0 = first || 0, names = { 1: n0, 2: n0, 3: n0, M: n0, L: n0, F: n0 };
     for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
       const c = map[y][x];
       if (c === 'S') { sx = x + 0.5; sy = y + 0.5; map[y][x] = '.'; }
@@ -214,10 +240,15 @@ var GameLogic = (function () {
         if (c === '*') starTotal++;
         if (c === 'T') chestTotal++;
         map[y][x] = '.';
+      } else if (FIND_KIND[c]) {
+        /* hx, hy: Platz des Falters. prog: wie weit die Blume offen ist. */
+        items.push({ type: c, x: x + 0.5, y: y + 0.5, hx: x + 0.5, hy: y + 0.5, taken: false, prog: 0, seed: Math.random() * 6, find: FINDS.filter((f) => f.kind === FIND_KIND[c])[names[c]++ % 5] });
+        findTotal++;
+        map[y][x] = '.';
       } else if (c === '1' || c === '2' || c === '3') {
         const type = +c;
         const g = {
-          type: type, x: x + 0.5, y: y + 0.5, prog: 0, friend: false, seed: Math.random() * 6,
+          type: type, x: x + 0.5, y: y + 0.5, prog: 0, friend: false, joy: 1, seed: Math.random() * 6,
           hopH: 0, grounded: true, hidden: false, state: 'neugierig', nest: [x, y], home: [x, y], path: [], dir: 0,
           fled: 0, wait: tricky.wait, think: 0, away: 0, scare: 0, giggle: 0, giggleIn: 1.5 + type * 0.5, shelf: null, play: false, follow: 0, beat: null, name: NAMES[type][names[type] % 3],
           story: STORY[type][names[type] % 3], rate: type === 1 ? 0.8 : type === 2 ? 1.4 : 0.7
@@ -294,7 +325,7 @@ var GameLogic = (function () {
   function progress() { lastProgress = time; }
 
   function befriend(g) {
-    g.friend = true; g.prog = 1; g.hidden = false; g.state = 'freund'; g.follow = 14; g.path = []; g.think = 0; g.giggle = 0;
+    g.friend = true; g.prog = 1; g.hidden = false; g.state = 'freund'; g.joy = 0; g.follow = 14; g.path = []; g.think = 0; g.giggle = 0;
     friends++;
     progress();
     emit('sound', 'friend');
@@ -323,10 +354,37 @@ var GameLogic = (function () {
     return best;
   }
 
+  /* Leuchtet die Laterne gerade auf diesen Punkt? */
+  function lights(x, y) {
+    const dx = x - px, dy = y - py, d = Math.hypot(dx, dy);
+    return d < 0.35 || (d < lampR * 0.9 && (dx * dirX + dy * dirY) / d > cosHalf && los(px, py, x, y));
+  }
+  /* Kristalle hebt man auf, Blumen blühen im Licht auf, Falter fliegen zum Licht. */
+  function updateFind(it, dt) {
+    const lit = it.type !== 'M' && lights(it.x, it.y), d = Math.hypot(it.x - px, it.y - py);
+    if (it.type !== 'M' && !findHint[it.type] && bubbleTimer <= 0 && d < 3 && los(px, py, it.x, it.y)) {
+      findHint[it.type] = true;
+      say('Funki', it.type === 'L' ? 'Schau, eine Knospe! Leuchte sie an, dann blüht sie auf.' : 'Da flattert ein Leuchtfalter! Leuchte ihn an, dann kommt er zu dir.', 4500);
+    }
+    if (it.type === 'M') { if (d >= 0.55) return; }
+    else if (it.type === 'L') {
+      if (it.prog < 1) it.prog = lit ? Math.min(1, it.prog + dt * lamp.chg * 0.6) : Math.max(0, it.prog - dt * 0.2);
+      if (it.prog < 1) return;
+    } else {
+      const tx = lit ? px : it.hx, ty = lit ? py : it.hy, gap = Math.hypot(tx - it.x, ty - it.y), go = Math.min(gap, dt * (lit ? 1.1 : 0.5));
+      if (gap > 0.01 && !(lit && d < 0.4)) { const p = fly(it.x, it.y, it.x + (tx - it.x) / gap * go, it.y + (ty - it.y) / gap * go); it.x = p[0]; it.y = p[1]; }
+      if (d >= 0.5) return;
+    }
+    /* Erzählt gerade ein Geist, wartet das Fundstück. */
+    if (hold > 0) return;
+    it.taken = true; it.opened = time; finds++; progress();
+    emit('sound', 'find'); emit('find', it);
+  }
+
   /* Was im Level noch offen ist, oder null. Geheimwände zählen nicht, sie bleiben geheim. */
   function missing() {
-    const m = { ghosts: ghosts.length - friends, stars: starTotal - stars, chests: chestTotal - chests };
-    return m.ghosts || m.stars || m.chests ? m : null;
+    const m = { ghosts: ghosts.length - friends, stars: starTotal - stars, chests: chestTotal - chests, finds: findTotal - finds };
+    return m.ghosts || m.stars || m.chests || m.finds ? m : null;
   }
   /* Am Ausgang: Fehlt noch etwas, fragt das Spiel zuerst. Erst wer weggeht und wiederkommt, wird nochmals gefragt.
      Liefert true, wenn das Spiel anhält. */
@@ -385,6 +443,7 @@ var GameLogic = (function () {
     for (const g of ghosts) {
       behave(g, dt);
       const dx = g.x - px, dy = g.y - py, d = Math.hypot(dx, dy);
+      if (g.joy < 1) g.joy = Math.min(1, g.joy + dt / JOY);
       if (g.friend) {
         g.hopH = (g.type === 2 ? 0.14 * Math.abs(Math.sin(time * 4 + g.seed)) : 0.05 + 0.04 * Math.sin(time * 3 + g.seed));
         continue;
@@ -423,6 +482,7 @@ var GameLogic = (function () {
 
     for (const it of items) {
       if (it.taken) continue;
+      if (it.find) { updateFind(it, dt); continue; }
       if (it.type === 'T') {
         /* Die Truhe geht auf, bleibt aber stehen. Was darin ist, entscheidet game.js. */
         if (Math.hypot(it.x - px, it.y - py) > 0.8 || !los(px, py, it.x, it.y)) continue;
@@ -663,7 +723,7 @@ var GameLogic = (function () {
 
   /* Ein neuer Freund läuft ein Stück mit und bleibt dann stehen. */
   function follow(g, d, dt) {
-    if (g.follow <= 0) return;
+    if (g.joy < 1 || g.follow <= 0) return;
     g.follow -= dt;
     if (d < 1.4) { g.path = []; return; }
     if (g.think <= 0) { g.think = 0.4; const p = pathToChild(g, 20); setPath(g, p ? p.slice(0, -1) : []); }
@@ -794,6 +854,10 @@ var GameLogic = (function () {
     setTint: function (id) { tint = TINTS.find((o) => o.id === id) || TINTS[0]; },
     get chests() { return chests; },
     get chestTotal() { return chestTotal; },
+    get finds() { return finds; },
+    get findTotal() { return findTotal; },
+    get hat() { return hat; },
+    setHat: function (id) { hat = HATS.some((o) => o.id === id) ? id : null; },
     get items() { return items; },
     get ghosts() { return ghosts; },
     get animals() { return fauna.list; },
@@ -829,7 +893,7 @@ var GameLogic = (function () {
   };
   }
 
-  return { create: create, FRIENDS: FRIENDS, TINTS: TINTS };
+  return { create: create, FRIENDS: FRIENDS, TINTS: TINTS, FINDS: FINDS, HATS: HATS };
 })();
 
 if (typeof module !== 'undefined') module.exports = GameLogic;
