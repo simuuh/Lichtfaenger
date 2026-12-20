@@ -22,6 +22,7 @@ async function play(scenario, flags) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lf-test-'));
   try {
     for (const f of fs.readdirSync(ROOT)) if (f.endsWith('.js')) fs.copyFileSync(path.join(ROOT, f), path.join(dir, f));
+    fs.cpSync(path.join(ROOT, 'bilder'), path.join(dir, 'bilder'), { recursive: true });
     fs.cpSync(path.join(ROOT, 'vendor'), path.join(dir, 'vendor'), { recursive: true });
     const before = '<script>window.__errs=[];addEventListener("error",e=>__errs.push(e.message));console.error=(...a)=>__errs.push(a.join(" "));</script>';
     const after = '<script>(async()=>{let r=null;try{r=await (' + scenario + ')();}catch(e){__errs.push(String(e.stack||e));}' +

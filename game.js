@@ -19,12 +19,15 @@
   }
   const music = Music.create(audio);
   function playMusic() { if (sound === 'alles' && current && !$('game').hidden) music.play(current.theme); else music.stop(); }
-  function cycleSound() {
-    const list = Object.keys(SOUND);
-    sound = list[(list.indexOf(sound) + 1) % list.length];
-    $('muteBtn').textContent = SOUND[sound];
+  function setSound(s) {
+    sound = s;
+    $('muteBtn').textContent = $('soundBtn').textContent = SOUND[sound];
     try { localStorage.setItem('lf_sound', sound); } catch (e) { /* egal */ }
     playMusic();
+  }
+  function cycleSound() {
+    const list = Object.keys(SOUND);
+    setSound(list[(list.indexOf(sound) + 1) % list.length]);
     G.note({ alles: 'Musik und Geräusche sind an.', geraeusche: 'Nur Geräusche, keine Musik.', aus: 'Der Ton ist aus.' }[sound]);
   }
   /* Im Hintergrund schweigt das Spiel. */
@@ -78,24 +81,59 @@
   const PHONE = UPRIGHT.matches || window.matchMedia('(pointer: coarse) and (max-height: 500px)').matches;
   const G = GameLogic.create(function (type, data) { on[type](data); });
 
+  /* ---------- Spielstände ---------- */
+
+  /* Drei Spielstände pro Gerät, jeder mit eigener Sammlung und eigenem Weg. Der erste benutzt die Schlüssel
+     ohne Zusatz, so bleibt alles erhalten, was vorher schon gespeichert war.
+     Eigene Levels (lf_levels) und Einstellungen gehören dem ganzen Gerät. */
+  const PLAYERS = [{ name: 'Blauer Geist', type: 1 }, { name: 'Rosa Geist', type: 2 }, { name: 'Grüner Geist', type: 3 }];
+  const OWN = ['lf_friends', 'lf_tints', 'lf_finds', 'lf_progress'];
+  let player = 0;
+  try { const p = Number(localStorage.getItem('lf_player')) - 1; if (PLAYERS[p]) player = p; } catch (e) { /* egal */ }
+  /* mem: Ohne Speicher im Browser gilt alles bis zum Schliessen der Seite. */
+  const store = {
+    mem: {},
+    key: (name, who) => name + (who ? '_' + (who + 1) : ''),
+    get: function (name, who) {
+      const k = store.key(name, who === undefined ? player : who);
+      try {
+        const o = JSON.parse(localStorage.getItem(k) || 'null');
+        if (o && typeof o === 'object' && !Array.isArray(o)) return o;
+      } catch (e) { /* egal */ }
+      return store.mem[k] || null;
+    },
+    set: function (name, value) {
+      const k = store.key(name, player), text = JSON.stringify(value);
+      store.mem[k] = JSON.parse(text);
+      try { localStorage.setItem(k, text); } catch (e) { /* egal */ }
+    },
+    clear: function (who) {
+      OWN.forEach(function (name) {
+        const k = store.key(name, who);
+        delete store.mem[k];
+        try { localStorage.removeItem(k); } catch (e) { /* egal */ }
+      });
+    }
+  };
+  function choosePlayer(i) {
+    player = i;
+    try { localStorage.setItem('lf_player', String(i + 1)); } catch (e) { /* egal */ }
+    loadPlayer();
+  }
+  function loadPlayer() { loadTints(); loadFinds(); }
+
   /* ---------- Galerie: wen das Kind schon kennt ---------- */
 
-  let newFriends = [], metNow = {};
-  /* { Name: wie oft getroffen }. Ohne Speicher gilt es bis zum Schliessen der Seite. */
-  function met() {
-    try {
-      const o = JSON.parse(localStorage.getItem('lf_friends') || 'null');
-      if (o && typeof o === 'object' && !Array.isArray(o)) return o;
-    } catch (e) { /* egal */ }
-    return metNow;
-  }
+  let newFriends = [];
+  /* { Name: wie oft getroffen } */
+  const met = (who) => store.get('lf_friends', who) || {};
   function meet(name) {
     const o = met(), isNew = !(o[name] > 0);
-    o[name] = isNew ? 1 : o[name] + 1; metNow = o;
-    try { localStorage.setItem('lf_friends', JSON.stringify(o)); } catch (e) { /* egal */ }
+    o[name] = isNew ? 1 : o[name] + 1;
+    store.set('lf_friends', o);
     return isNew;
   }
-  const known = () => { const o = met(); return GameLogic.FRIENDS.filter((f) => o[f.name] > 0).length; };
+  const known = (who) => { const o = met(who); return GameLogic.FRIENDS.filter((f) => o[f.name] > 0).length; };
   function renderGallery() {
     const box = $('friendCards'), o = met();
     box.textContent = '';
@@ -120,18 +158,24 @@
 
   const TINTS = GameLogic.TINTS;
   let tints = { have: [], use: 'warm' };
-  try {
-    const o = JSON.parse(localStorage.getItem('lf_tints') || 'null');
-    if (o && Array.isArray(o.have)) tints = { have: TINTS.slice(1).map((t) => t.id).filter((id) => o.have.indexOf(id) >= 0), use: o.use };
-    if (tints.have.indexOf(tints.use) < 0) tints.use = 'warm';
-  } catch (e) { /* egal */ }
-  function useTint(id) {
-    tints.use = id; G.setTint(id);
-    try { localStorage.setItem('lf_tints', JSON.stringify(tints)); } catch (e) { /* egal */ }
-    const t = TINTS.find((o) => o.id === id);
+  const tintCss = (t) => (t.id === 'regenbogen' ? 'conic-gradient(#ff7a7a,#ffe27a,#7af08a,#7ab8ff,#c07aff,#ff7a7a)' : 'rgb(' + t.rgb.join() + ')');
+  function tintsOf(who) {
+    const o = store.get('lf_tints', who);
+    return o && Array.isArray(o.have) ? TINTS.slice(1).map((t) => t.id).filter((id) => o.have.indexOf(id) >= 0) : [];
+  }
+  function loadTints() {
+    const o = store.get('lf_tints');
+    tints = { have: tintsOf(), use: 'warm' };
+    if (o && tints.have.indexOf(o.use) >= 0) tints.use = o.use;
+    showTint();
+  }
+  function useTint(id) { tints.use = id; store.set('lf_tints', tints); showTint(); }
+  function showTint() {
+    const t = TINTS.find((o) => o.id === tints.use);
+    G.setTint(t.id);
     $('tintBtn').hidden = !tints.have.length;
     $('tintName').textContent = t.name;
-    $('tintDot').style.background = id === 'regenbogen' ? 'conic-gradient(#ff7a7a,#ffe27a,#7af08a,#7ab8ff,#c07aff,#ff7a7a)' : 'rgb(' + t.rgb.join() + ')';
+    $('tintDot').style.background = tintCss(t);
   }
   function cycleTint() {
     if (!tints.have.length) { G.note('Andere Farben für die Laterne stecken in Schatztruhen.', 3000); return; }
@@ -147,7 +191,6 @@
     useTint(t.id);
     G.say('Funki', 'Ein Schatz! Deine Laterne hat eine neue Farbe: ' + t.name + '. ' + (TOUCH ? 'Tipp auf den Farbpunkt bei der Laterne, um zu wechseln.' : 'Mit L wechselst du.'), 6500);
   }
-  useTint(tints.use);
 
   /* ---------- Fundstücke und Kopfschmuck ---------- */
 
@@ -160,17 +203,22 @@
   const earned = (hat) => box.hats.indexOf(hat.id) >= 0;
   function useHat(id) {
     box.hat = id; G.setHat(id);
-    try { localStorage.setItem('lf_finds', JSON.stringify(box)); } catch (e) { /* egal */ }
+    store.set('lf_finds', box);
   }
-  try {
-    const o = JSON.parse(localStorage.getItem('lf_finds') || 'null');
-    if (o && Array.isArray(o.have)) box.have = FINDS.map((f) => f.name).filter((n) => o.have.indexOf(n) >= 0);
+  function findsOf(who) {
+    const o = store.get('lf_finds', who);
+    return o && Array.isArray(o.have) ? FINDS.map((f) => f.name).filter((n) => o.have.indexOf(n) >= 0) : [];
+  }
+  function loadFinds() {
+    const o = store.get('lf_finds');
+    box = { have: findsOf(), hats: [], hat: null };
     /* Ältere Spielstände kennen «hats» nicht. Damals gab es fünf Fundstücke pro Sorte. */
     box.hats = HATS.filter((h) => (o && Array.isArray(o.hats) ? o.hats.indexOf(h.id) >= 0 : ofKind(h.kind).slice(0, 5).every(has))).map((h) => h.id);
     const h = o && HATS.find((t) => t.id === o.hat);
     if (h && earned(h)) box.hat = h.id;
-  } catch (e) { /* egal */ }
-  G.setHat(box.hat);
+    G.setHat(box.hat);
+  }
+  loadPlayer();
   /* In die Sammlung kommen nur Fundstücke aus den Beispielen, wie bei den Laternenfarben. */
   function foundThing(it) {
     const f = it.find, isNew = source === 'example' && !has(f);
@@ -205,6 +253,31 @@
     });
   }
 
+  /* ---------- Fortschritt ---------- */
+
+  const LEVELS = LevelTools.EXAMPLES.map(function (e) {
+    const parsed = LevelTools.parse(e.text);
+    return { id: e.id, title: e.title, parsed: parsed, total: Progress.totals(parsed) };
+  });
+  /* Auch was gesammelt wurde, bevor es den Fortschritt gab, zählt mit. */
+  function entriesOf(who) {
+    const saved = store.get('lf_progress', who) || {}, have = findsOf(who), colors = tintsOf(who);
+    return LEVELS.map((l, i) => Progress.merge(saved[l.id], {
+      finds: HATS.filter((h) => have.indexOf(ofKind(h.kind)[i].name) >= 0).length,
+      chests: colors.indexOf(TINTS[i + 1].id) >= 0 ? 1 : 0
+    }));
+  }
+  /* Beim Gewinnen, beim Verlassen und beim Schliessen der Seite. Eigene Levels zählen nicht. */
+  function keepProgress(done) {
+    if (source !== 'example' || !current) return;
+    const now = { done: done, friends: G.friends, stars: G.stars, chests: G.chests, finds: G.finds };
+    if (!done && !Progress.found(now)) return;
+    const all = store.get('lf_progress') || {}, id = LEVELS[sourceIndex].id;
+    all[id] = Progress.merge(all[id], now);
+    store.set('lf_progress', all);
+  }
+  window.addEventListener('pagehide', function () { if (!$('game').hidden) keepProgress(false); });
+
   /* ---------- Grafik: 3D, mit 2D als Rückfall ---------- */
 
   const QUALITY = { hoch: 'Hoch', mittel: 'Mittel', niedrig: 'Niedrig' };
@@ -214,11 +287,27 @@
   const warmed = {};
   try { const q = localStorage.getItem('lf_quality'); if (QUALITY[q]) { quality = q; chosen = true; } } catch (e) { /* egal */ }
 
+  /* Ein 3D-Renderer für Spiel und Lobby, sonst bräuchte es zwei Grafikspeicher. actor zeigt auf das, was gerade dran ist.
+     In der Lobby steht die Kamera näher, damit man Laterne und Kopfschmuck gut sieht. */
+  let guest = null, guestKey = '';
+  const actor = new Proxy({}, { get: function (o, k) { return !guest ? G[k] : k === 'camBack' ? Math.min(1.35, guest.camBack) : guest[k]; } });
+  const in2d = () => quality === 'niedrig' || no3d;
+  /* take: Nummer der Aufnahme. Neue Aufnahme oder Stufe, oder das Spiel war dazwischen dran: neu laden. */
+  function drawLobby(world, parsed, take, dt) {
+    const v = in2d() || Render3D.THEMES.indexOf(parsed.theme) < 0 ? null : get3d(), key = take + quality;
+    if (!v) return null;
+    guest = world;
+    try {
+      if (guestKey !== key) { v.setQuality(quality); v.load(parsed); guestKey = key; warmed[parsed.theme + quality] = true; }
+      v.tick(dt); v.render();
+      return canvas3d;
+    } catch (e) { console.error(e); no3d = true; view3d = null; return null; } finally { guest = null; }
+  }
   function get3d() {
     if (view3d || no3d) return view3d;
     try {
-      view3d = Render3D.create(canvas3d, G, quality);
-      canvas3d.addEventListener('webglcontextlost', function () { no3d = true; view3d = null; if (current) showView(); });
+      view3d = Render3D.create(canvas3d, actor, quality);
+      canvas3d.addEventListener('webglcontextlost', function () { no3d = true; view3d = null; if (!$('game').hidden) showView(); });
     } catch (e) { no3d = true; }
     return view3d;
   }
@@ -229,6 +318,7 @@
     showView();
   }
   function showView() {
+    guestKey = '';
     const want = quality !== 'niedrig' && Render3D.THEMES.indexOf(current.theme) >= 0 ? get3d() : null;
     if (active !== (want ? canvas3d : canvas)) exitLock();
     view = want || view2d;
@@ -252,18 +342,20 @@
   function setQuality(q) {
     quality = q;
     $('gfxBtn').textContent = 'Grafik: ' + QUALITY[q];
-    if (current) showView();
+    if (current && !$('game').hidden) showView();
+  }
+  function keepQuality(q) {
+    chosen = true; setQuality(q);
+    try { localStorage.setItem('lf_quality', q); } catch (e) { /* egal */ }
   }
   function cycleQuality() {
     const list = Object.keys(QUALITY);
-    chosen = true;
-    setQuality(list[(list.indexOf(quality) + 1) % list.length]);
-    try { localStorage.setItem('lf_quality', quality); } catch (e) { /* egal */ }
+    keepQuality(list[(list.indexOf(quality) + 1) % list.length]);
     G.note(view === view2d && quality !== 'niedrig' ? 'Hier gibt es nur die einfache Grafik.' : 'Grafik: ' + QUALITY[quality]);
   }
   /* Ruckelt es, schaltet das Spiel selbst eine Stufe herunter. Eine eigene Wahl bleibt. */
   function watchSpeed(sec) {
-    if (chosen || view === view2d || sec > 0.5) return;
+    if (chosen || (playing ? view === view2d : in2d()) || sec > 0.5) return;
     slow += sec;
     if (++frames < 90) return;
     if (slow / frames > 1 / 24) setQuality(quality === 'hoch' ? 'mittel' : 'niedrig');
@@ -313,6 +405,7 @@
 
   function finishLevel() {
     playing = false;
+    keepProgress(true);
     $('ask').hidden = true;
     exitLock();
     music.quiet();
@@ -359,11 +452,12 @@
   /* Ein Fehler in einem Bild darf die Schleife nicht anhalten, sonst bleibt das Bild bis zum Neuladen schwarz. */
   function frame(ts) {
     requestAnimationFrame(frame);
+    lobby.tick(ts);
     try { drawFrame(ts); } catch (e) { if (view === view2d) console.error(e); else drop3d(e); }
   }
   function drawFrame(ts) {
     const dt = Math.min(0.05, (ts - last) / 1000 || 0.016);
-    if (playing) watchSpeed((ts - last) / 1000);
+    if (playing || lobby.open()) watchSpeed((ts - last) / 1000);
     last = ts;
     if (waitFrames > 0 && !$('game').hidden) {
       /* Erst muss die Anzeige auf dem Bildschirm sein, dann wird vorbereitet. */
@@ -388,8 +482,16 @@
   };
 
   const keys = G.keys;
-  function toggleCam() { G.third = !G.third; }
-  function cycleSpeed() { G.cycleSpeed(); updateHud(); G.note('Tempo: ' + G.speedName); }
+  /* Tempo und Blick gelten wie Ton und Grafik für das ganze Gerät. */
+  try {
+    const s = localStorage.getItem('lf_speed');
+    if (/^[0-2]$/.test(s)) G.speed = Number(s);
+    if (localStorage.getItem('lf_cam') === 'ego') G.third = false;
+  } catch (e) { /* egal */ }
+  function setCam(third) { G.third = third; try { localStorage.setItem('lf_cam', third ? 'schulter' : 'ego'); } catch (e) { /* egal */ } }
+  function setSpeed(i) { G.speed = i; try { localStorage.setItem('lf_speed', String(i)); } catch (e) { /* egal */ } }
+  function toggleCam() { setCam(!G.third); }
+  function cycleSpeed() { setSpeed((G.speed + 1) % G.SPEEDS.length); updateHud(); G.note('Tempo: ' + G.speedName); }
 
   window.addEventListener('keydown', function (e) {
     if (e.key === 'Escape' && !$('game').hidden && !$('ask').hidden) { stay(); e.preventDefault(); return; }
@@ -563,13 +665,12 @@
 
   /* ---------- Menü und Editor ---------- */
 
+  const VIEWS = ['menu', 'dress', 'settings', 'players', 'collection', 'mine', 'help', 'editor', 'game'];
   function show(view) {
-    $('menu').hidden = view !== 'menu';
-    if (view === 'menu') { renderMine(); $('toFinds').textContent = 'Deine Fundstücke (' + box.have.length + ' von ' + FINDS.length + ')'; $('toGallery').textContent = 'Deine Geisterfreunde (' + known() + ' von ' + GameLogic.FRIENDS.length + ')'; }
-    $('gallery').hidden = view !== 'gallery';
-    $('finds').hidden = view !== 'finds';
-    $('editor').hidden = view !== 'editor';
-    $('game').hidden = view !== 'game';
+    VIEWS.forEach((v) => { $(v).hidden = v !== view; });
+    if (view === 'menu') $('toCollection').textContent = 'Deine Sammlung (' + (known() + box.have.length) + ' von ' + (GameLogic.FRIENDS.length + FINDS.length) + ')';
+    if (view === 'mine') renderMine();
+    lobby.refresh(view);
     /* Ein ausgeblendetes Spiel im Vollbild schluckt jeden Klick. Darum endet beides hier. */
     if (view !== 'game') { setFull(false); music.stop(); }
   }
@@ -590,7 +691,8 @@
     playing = false;
     exitLock();
     G.releaseKeys();
-    show(source === 'custom' ? 'editor' : 'menu');
+    keepProgress(false);
+    show(source === 'custom' ? 'editor' : source === 'mine' ? 'mine' : 'menu');
     if (source === 'custom') refreshEditor();
   }
 
@@ -598,6 +700,36 @@
     const parsed = LevelTools.parse(LevelTools.EXAMPLES[i].text);
     startParsed(parsed, 'example', i);
   }
+
+  function summary(who) {
+    const done = entriesOf(who).filter((e) => e.done).length, n = known(who) + findsOf(who).length;
+    return done || n ? done + ' von ' + LEVELS.length + ' Levels geschafft, ' + n + ' in der Sammlung' : 'Noch ganz neu';
+  }
+  const lobby = Lobby.create({
+    start: startExample,
+    home: function () { show('menu'); $('playerBtn').focus(); },
+    portrait: view2d.portrait, draw3d: drawLobby,
+    levels: function () { const e = entriesOf(); return LEVELS.map((l, i) => Object.assign({ entry: e[i] }, l)); },
+    look: () => ({ tint: tints.use, hat: box.hat }),
+    tints: () => TINTS.map((t, i) => ({
+      name: t.name, css: tintCss(t), have: !i || tints.have.indexOf(t.id) >= 0, on: tints.use === t.id, use: () => useTint(t.id),
+      hint: i ? 'Truhe in «' + LEVELS[i - 1].parsed.name + '»' : ''
+    })),
+    hats: () => [{ name: 'Nur die Mütze', have: true, on: !box.hat, use: () => useHat(null) }].concat(HATS.map((h) => ({
+      name: h.name, have: earned(h), on: box.hat === h.id, use: () => useHat(h.id),
+      hint: 'Finde alle ' + SORT[h.kind][1] + ' (' + ofKind(h.kind).filter(has).length + ' von ' + ofKind(h.kind).length + ')'
+    }))),
+    settings: () => [
+      { name: 'Ton', options: Object.keys(SOUND).map((s) => ({ text: SOUND[s], on: sound === s, use: () => setSound(s) })) },
+      { name: 'Grafik', options: Object.keys(QUALITY).map((q) => ({ text: QUALITY[q], on: quality === q, use: () => keepQuality(q) })) },
+      { name: 'Tempo', options: G.SPEEDS.map((s, i) => ({ text: s, on: G.speed === i, use: () => setSpeed(i) })) },
+      { name: 'Blick', options: [true, false].map((t) => ({ text: t ? 'Schulterblick' : 'Ego-Sicht', on: G.third === t, use: () => setCam(t) })) }
+    ],
+    players: () => PLAYERS.map((p, i) => ({
+      name: p.name, type: p.type, on: i === player, text: summary(i), empty: !OWN.some((k) => store.get(k, i)),
+      use: () => choosePlayer(i), clear: function () { store.clear(i); if (i === player) loadPlayer(); }
+    }))
+  });
 
   const ta = $('lvltext');
   const st = $('senttext');
@@ -769,14 +901,27 @@
     } catch (e) { fallback(); }
   }
 
+  const PAGES = { dress: 'toDress', settings: 'toSettings', players: 'playerBtn', collection: 'toCollection', mine: 'toMine', help: 'toHelp' };
+  function tab(finds) {
+    $('gallery').hidden = finds; $('finds').hidden = !finds;
+    $('tabFriends').setAttribute('aria-pressed', String(!finds)); $('tabFinds').setAttribute('aria-pressed', String(finds));
+    if (finds) renderFinds(); else renderGallery();
+  }
   function wireUi() {
-    const ex = $('exampleBtns');
-    LevelTools.EXAMPLES.forEach(function (e, i) {
-      const b = document.createElement('button');
-      b.className = 'big'; b.textContent = e.title;
-      b.addEventListener('click', function () { startExample(i); });
-      ex.appendChild(b);
+    document.body.classList.toggle('touch', TOUCH);
+    /* Seiten der Lobby: zurück mit «Zurück» oder Esc, der Fokus kommt wieder auf den Knopf. */
+    Object.keys(PAGES).forEach(function (view) {
+      $(PAGES[view]).addEventListener('click', function () { if (view === 'collection') tab(false); show(view); $(view + 'Back').focus(); window.scrollTo(0, 0); });
+      $(view + 'Back').addEventListener('click', function () { show('menu'); $(PAGES[view]).focus(); });
     });
+    window.addEventListener('keydown', function (e) {
+      const view = e.key === 'Escape' && Object.keys(PAGES).find((v) => !$(v).hidden);
+      if (view && !e.defaultPrevented) { e.preventDefault(); $(view + 'Back').click(); }
+    });
+    $('soundBtn').addEventListener('click', cycleSound);
+    $('soundBtn').textContent = SOUND[sound];
+    $('tabFriends').addEventListener('click', () => tab(false));
+    $('tabFinds').addEventListener('click', () => tab(true));
     $('toEditor').addEventListener('click', function () {
       source = 'custom';
       show('editor');
@@ -785,13 +930,9 @@
       setMode(edMode);
       renderSaved();
     });
-    $('toGallery').addEventListener('click', function () { renderGallery(); show('gallery'); $('galBack').focus(); });
-    $('galBack').addEventListener('click', function () { show('menu'); $('toGallery').focus(); });
-    $('toFinds').addEventListener('click', function () { renderFinds(); show('finds'); $('findsBack').focus(); });
-    $('findsBack').addEventListener('click', function () { show('menu'); $('toFinds').focus(); });
     $('modeS').addEventListener('click', function () { setMode('saetze'); });
     $('modeC').addEventListener('click', function () { setMode('zeichen'); });
-    $('edBack').addEventListener('click', function () { show('menu'); });
+    $('edBack').addEventListener('click', function () { show('mine'); $('toEditor').focus(); });
     $('edTest').addEventListener('click', function () {
       refreshEditor().then(function (r) {
         if (r.ok && r.parsed) startParsed(r.parsed, 'custom', 0);
@@ -839,7 +980,7 @@
     });
     $('winNext').addEventListener('click', function () { startExample(sourceIndex + 1); });
     $('winEdit').addEventListener('click', function () { backToMenu(); });
-    $('winMenu').addEventListener('click', function () { source = 'example'; show('menu'); });
+    $('winMenu').addEventListener('click', function () { show(source === 'mine' ? 'mine' : 'menu'); });
     legend();
   }
 

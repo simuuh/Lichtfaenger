@@ -2,7 +2,7 @@
 
 Gewaltfreies Doom-artiges Browserspiel für Kinder ab 8. Das Laternenkind und Funki (Glühwurm) laufen durch ein dunkles Schloss und machen Geister durch Anleuchten zu Freunden. Kein Schiessen, kein Tod, kein Game Over.
 
-Offene Aufgaben: `TODO.md`. Anforderung Geister-Designer: `docs/geister-designer.md`. Vorschlag Lobby: `docs/lobby.md`.
+Offene Aufgaben: `TODO.md`. Anforderung Geister-Designer: `docs/geister-designer.md`. Grundsätze der Lobby: `docs/lobby.md`.
 
 ## Projektstruktur
 
@@ -10,7 +10,7 @@ Statische Seite ohne Build und Framework. `index.html` muss per Doppelklick lauf
 
 | Datei | Inhalt |
 |---|---|
-| `index.html` | Menü, Editor, Spiel. Lädt alle Skripte. |
+| `index.html` | Lobby mit ihren Seiten, Editor, Spiel. Lädt alle Skripte. |
 | `levels.js` | `LevelTools`: `parse(text)`, `EXAMPLES`, `TEMPLATE`, `THEMES`. Zeichen-Format, Prüfung, Solver. |
 | `sentences.js` | `SentenceLang`: übersetzt deutsche Sätze ins Zeichen-Format (`compile`, `describe`). |
 | `logic.js` | `GameLogic.create(emit)`: Zustand und Ablauf ohne DOM, läuft in Node. Meldet Text, Ton und Sieg als Ereignisse. |
@@ -18,12 +18,17 @@ Statische Seite ohne Build und Framework. `index.html` muss per Doppelklick lauf
 | `music.js` | `Music`: ein Lied pro Thema als Noten (`SONGS`), im Browser erzeugt. `bar(theme, n)` läuft in Node. |
 | `render2d.js` | `Render2D.create(canvas, G)`: Raycaster 320x180, Rückfall und Stufe «Niedrig». |
 | `render3d.js` | `Render3D.create(canvas, G, quality)`: Three.js. `STYLES` beschreibt die Themen, `THEMES` nennt die in 3D fertigen. |
-| `game.js` | Oberfläche: Menü, Editor, Eingabe, Ton, HUD, Grafikstufen, Test-API `window.__lf`. |
+| `progress.js` | `Progress`: Fortschritt pro Level und Ziel von «Weiterspielen», ohne DOM, läuft in Node. |
+| `lobby.js` | `Lobby.create(app)`: Startseite, Umkleide, Einstellungen, Spielstände. Speichert nichts selbst. |
+| `game.js` | Oberfläche: Speicher (`store`), Editor, Eingabe, Ton, HUD, Grafikstufen, Test-API `window.__lf`. |
+| `bilder/`, `tools/` | Level-Bilder für die Lobby und das Skript, das sie aufnimmt. |
 | `vendor/` | Three.js 0.187.0 als globale Variable `THREE`. Neubau: `vendor/README.md`. |
 
 ## Architektur
 
 - Spielregeln gehören in `logic.js`. Renderer lesen den Zustand `G` nur und liefern `load`, `tick`, `render` und `project` (Kartenpunkt → Stelle im Bild, für das Antippen).
+- Lobby: Die Figur ist ein zweites, stilles Spiel, live in 3D. Lobby und Spiel teilen sich einen 3D-Renderer (`actor`, `drawLobby`), bei «Niedrig» oder ohne WebGL zeichnet `Render2D`. Die Level-Bilder in `bilder/` sind fertige Aufnahmen: nach neuen Levels oder Grafikänderungen `node tools/bilder.js` (`photo` in `EXAMPLES` ist der Kamerastandort).
+- Speicher: Drei Spielstände (`lf_player`). `lf_friends`, `lf_tints`, `lf_finds`, `lf_progress` gehören dem Spielstand, ab dem zweiten mit `_2` und `_3`, und laufen nur über `store`. `lf_levels`, `lf_sound`, `lf_quality`, `lf_speed`, `lf_cam` gelten für das ganze Gerät.
 - Spiegelsaal: echte Spiegel (`Reflector`) nur auf «Hoch», höchstens zwei zugleich, sonst `M.mirror` mit einem Rundbild des Saals.
 - Grafikstufen (Taste G, `lf_quality`): Hoch (Bloom, feine Schatten), Mittel, Niedrig (2D). Ohne WebGL oder bei einem Fehler in 3D automatisch 2D (`drop3d`). Ruckelt es, schaltet das Spiel herunter, ausser die Stufe wurde selbst gewählt.
 - 3D: Die Anzahl Lichter bleibt fest, sonst übersetzt die Grafikkarte alle Shader neu. Wandlichter rechnen ihre Schatten nur bei Änderungen neu (`shadow.needsUpdate`).
@@ -62,7 +67,7 @@ Verbindungen: `Gang` (offen), `Tür` (Schlüssel), `Geheimgang` (Geheimwand).
 - Anzeige oben links im Bild: Laterne (Antippen schaltet hell/normal, Ring zeigt das Öl), dann Schlüssel, Freunde, Sterne, Fundstücke. Auf Touchgeräten steuert ein Joystick (`G.stick`). Auf dem Handy nur quer und gleich im Vollbild, im Hochformat pausiert das Spiel (`UPRIGHT`).
 - Truhen öffnen sich, wenn man davorsteht, und sind danach leer. Jedes Beispiel schaltet seine Laternenfarbe frei (`GameLogic.TINTS`, `lf_tints`, Taste L), eigene Levels geben nur Glitzer und Öl. Die Farbe ändert nur das Aussehen.
 - Fundstücke (`GameLogic.FINDS`, `lf_finds`): Kristalle hebt man auf, Blumen blühen im Licht auf, Falter fliegen zum Licht. Jedes Beispiel hat von jeder Sorte genau eines, eigene Levels zählen nicht für die Sammlung. Eine volle Sorte gibt Kopfschmuck (`GameLogic.HATS`, `G.hat`), nur fürs Aussehen. Verdienter Kopfschmuck bleibt (`hats` in `lf_finds`), auch wenn neue Fundstücke dazukommen.
-- Neues Beispiel: immer hinten an `EXAMPLES` anhängen, dazu je ein Kristall, eine Blume und ein Falter in `FINDS` und eine Farbe in `TINTS`, gleiche Reihenfolge.
+- Neues Beispiel: immer hinten an `EXAMPLES` anhängen, mit `photo` und Bild, dazu je ein Kristall, eine Blume und ein Falter in `FINDS` und eine Farbe in `TINTS`, gleiche Reihenfolge.
 - Neuer Freund: `g.joy` läuft von 0 bis 1, solange feiert er an Ort und Stelle (Drehung, Lichtring, Sterne). Danach läuft er mit.
 - Tiere haben keinen Einfluss auf das Spiel: Niemand stösst an sie.
 - Funki (`G.funki.mood`): jagt Schmetterlinge, erschrickt vor Tieren, sitzt bei Stillstand auf dem Kopf (Ego-Sicht: auf der Laterne) und schläft ein. Seine Suchhilfe geht immer vor.
@@ -83,6 +88,7 @@ Nach jeder Änderung: `node --check` für geänderte JS-Dateien und `node --test
 - `test_music.js`: Takte gehen auf, Töne passen zur Tonlage.
 - `test_ghosts.js`: Verhalten der Geister. Ein Bot befreundet in jedem Beispiel auf jeder Stufe alle.
 - `test_critters.js`: Tiere bleiben auf freiem Boden, drinnen andere als draussen.
+- `test_progress.js`, `test_lobby.js`: Fortschritt, Seiten der Lobby, getrennte Spielstände.
 - `test_browser.js`: Menü → Editor → Testen → Gewinnen, ohne WebGL in 2D.
 - `test_3d.js`: 3D mit Software-WebGL, dazu Suche nach schwarzen Bildern auf der echten Grafikkarte.
 

@@ -12,9 +12,11 @@ var LevelTools = (function () {
     '1': 'Flüsterer (1)', '2': 'Hüpfer (2)', '3': 'Schüchterner (3)'
   };
 
+  /* photo: Standort und Blickrichtung für das Bild in der Lobby */
   var EXAMPLES = [
     {
       id: 'keller',
+      photo: [6.5, 3.5, 0],
       title: 'Level 1: Der Keller',
       text: [
         'Name: Der Keller',
@@ -34,6 +36,7 @@ var LevelTools = (function () {
     },
     {
       id: 'bibliothek',
+      photo: [12.6, 3.6, 0.45],
       title: 'Level 2: Die Bibliothek',
       text: [
         'Name: Die Bibliothek',
@@ -55,6 +58,7 @@ var LevelTools = (function () {
     },
     {
       id: 'spiegelsaal',
+      photo: [11.5, 9.5, -1.57],
       title: 'Level 3: Der Spiegelsaal',
       text: [
         'Name: Der Spiegelsaal',
@@ -78,6 +82,7 @@ var LevelTools = (function () {
     },
     {
       id: 'schlossgarten',
+      photo: [6.5, 5.5, -0.5],
       title: 'Level 4: Der Schlossgarten',
       text: [
         'Name: Der Schlossgarten',
@@ -100,6 +105,7 @@ var LevelTools = (function () {
     },
     {
       id: 'blumenwiese',
+      photo: [2.5, 6.5, -0.4],
       title: 'Ausflug: Die Blumenwiese (einfach)',
       level: 0, /* so leicht wie Level 1 */
       text: [
@@ -121,6 +127,7 @@ var LevelTools = (function () {
     },
     {
       id: 'kueche',
+      photo: [2.5, 2.5, 0.9],
       title: 'Level 5: Die Schlossküche',
       text: [
         'Name: Die Schlossküche',
@@ -144,6 +151,7 @@ var LevelTools = (function () {
     },
     {
       id: 'kristallhoehle',
+      photo: [5.5, 11.5, 3.6],
       title: 'Level 6: Die Kristallhöhle',
       text: [
         'Name: Die Kristallhöhle',
@@ -168,6 +176,7 @@ var LevelTools = (function () {
     },
     {
       id: 'backstube',
+      photo: [2.5, 6.5, -0.5],
       title: 'Ausflug: Die Backstube (einfach)',
       level: 0,
       text: [

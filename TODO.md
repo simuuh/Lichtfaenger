@@ -4,7 +4,11 @@ Offene Punkte nach aktuellem Stand. Erledigtes steht in der Git-Historie und nic
 
 ## Als Nächstes, in dieser Reihenfolge
 
-- **Spieler-Lobby:** Startseite mit «Weiterspielen», Fortschritt und Einstellungen. Vorschlag: `docs/lobby.md`, wartet auf Freigabe.
+- **Levels austauschen:** Eigene Levels einfach auf ein anderes Gerät bringen. Auf der Seite «Eigene Levels» zwei Knöpfe: «Alle speichern» legt eine Datei ab, «Aus Datei holen» liest sie ein. Ohne Netzwerk.
+  - Datei `lichtfaenger-levels.json`: `{ "app": "lichtfaenger", "version": 1, "levels": [{ "name", "text", "mode" }] }`. Die Einträge sind gleich wie in `lf_levels`.
+  - Beim Einlesen jeden Eintrag prüfen (Textlänge, `mode`) und nur übernehmen, was passt. Gleicher Name: nichts überschreiben, sondern «Name (2)».
+  - Vorher klären: Beim Speichern im Editor bleiben heute nur die neusten 20 Levels, ältere verschwinden ohne Hinweis.
+- **Lobby mit Kindern testen:** Abnahme in `docs/lobby.md`.
 - **Geister-Designer:** Kinder gestalten eigene Geister und setzen sie in ihre Levels. Anforderung: `docs/geister-designer.md`.
 - **Ton:** Bessere Effekte. Zusätzliche Geräusche für Tiere, Geister und Umgebungsobjekte.
 

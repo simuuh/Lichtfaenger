@@ -893,6 +893,8 @@ var GameLogic = (function () {
     get ang() { return ang; }, set ang(v) { ang = v; },
     get third() { return third; }, set third(v) { third = v; },
     get lightLvl() { return lightLvl; }, set lightLvl(v) { lightLvl = v; },
+    SPEEDS: SPEEDS.map((s) => s.name),
+    get speed() { return speedIdx; }, set speed(i) { if (SPEEDS[i]) speedIdx = i; },
     get speedName() { return SPEEDS[speedIdx].name; },
     OIL_MAX: OIL_MAX, keys: keys, stick: stick,
     load: loadLevel, update: update, say: say, note: note, repeat: repeat, hush: hush, talk: talk, facing: facing, isSolid: isSolid, sees: (x, y) => los(px, py, x, y),
@@ -901,8 +903,7 @@ var GameLogic = (function () {
     setLight: function (i) {
       if (i && oil <= 0) { say('Funki', NO_OIL, 5000); return; }
       lightLvl = i; progress();
-    },
-    cycleSpeed: function () { speedIdx = (speedIdx + 1) % SPEEDS.length; }
+    }
   };
   }
 

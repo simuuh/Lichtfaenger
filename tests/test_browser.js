@@ -178,7 +178,7 @@ async function scenario() {
     $('winAgain').click();
     const again = lf.state().playing;
     $('menuBtn').click();
-    return ok && again && !$('menu').hidden;
+    return ok && again && !$('mine').hidden;
   });
   mine()[2].click();
   out.brokenInEditor = !$('editor').hidden && $('lvltext').value === '####';
@@ -188,20 +188,20 @@ async function scenario() {
 
   /* Galerie: leer, nach einem neuen Freund mit Bild und Geschichte. Kaputter Speicher stört nicht. */
   localStorage.setItem('lf_friends', '[1'); lf.start(1); $('menuBtn').click();
-  const names = () => { $('toGallery').click(); const l = [...$('friendCards').querySelectorAll('h3')].map((h) => h.textContent); $('galBack').click(); return l.filter((n) => n !== '???'); };
+  const names = () => { $('toCollection').click(); const l = [...$('friendCards').querySelectorAll('h3')].map((h) => h.textContent); $('collectionBack').click(); return l.filter((n) => n !== '???'); };
   localStorage.removeItem('lf_friends');
   const friend = () => { lf.start(1); const g = lf.game.ghosts[0]; g.prog = 1.1; lf.step(1 / 60); return g; };
   friend(); $('menuBtn').click();
   const once = names(); const g = friend(); $('menuBtn').click();
-  $('toGallery').click();
-  out.gallery = [once.includes(g.name), names().length, $('friendCards').children.length, $('toGallery').textContent,
+  $('toCollection').click();
+  out.gallery = [once.includes(g.name), names().length, $('friendCards').children.length, $('toCollection').textContent,
     $('friendCards').textContent.includes(g.story), $('friendCards').textContent.includes('2 Mal getroffen'), document.activeElement.id];
   localStorage.removeItem('lf_friends');
 
   /* Truhe im ersten Level: Rosa wird frei, bleibt gespeichert, L wechselt. In eigenen Levels gibt es keine Farbe. */
   const chest = () => { const it = lf.game.items.find((o) => o.type === 'T'); lf.set({ px: it.x - 0.6, py: it.y }); lf.step(1 / 60); return it.taken; };
   const key = (k) => window.dispatchEvent(new KeyboardEvent('keydown', { key: k }));
-  $('galBack').click(); lf.start(0);
+  $('collectionBack').click(); lf.start(0);
   out.chest = [$('tintBtn').hidden, chest(), $('tintBtn').hidden, lf.game.tint.id, localStorage.getItem('lf_tints')];
   key('l'); out.chest.push(lf.game.tint.id); $('tintBtn').click(); out.chest.push($('tintName').textContent);
   $('menuBtn').click(); $('toEditor').click(); $('modeC').click();
@@ -217,10 +217,10 @@ async function scenario() {
   crystal(); out.finds = [lf.game.finds, localStorage.getItem('lf_finds')];
   for (let i = 0; i < LevelTools.EXAMPLES.length; i++) { lf.start(i); crystal(); if (i === 6) out.early = lf.game.hat; }
   out.finds.push(lf.game.hat, $('bubbleText').textContent.includes('Kristallkrone'), $('hudFinds').textContent !== '');
-  $('menuBtn').click(); out.finds.push($('toFinds').textContent); $('toFinds').click();
+  $('menuBtn').click(); out.finds.push($('toCollection').textContent); $('toCollection').click(); $('tabFinds').click();
   out.finds.push($('findGroups').querySelectorAll('.card:not(.unknown)').length, $('findGroups').querySelectorAll('.card').length);
   $('hat-krone').click(); out.finds.push(lf.game.hat, document.activeElement.id, $('hat-krone').textContent);
-  $('findsBack').click(); out.finds.push(!$('menu').hidden);
+  $('collectionBack').click(); out.finds.push(!$('menu').hidden);
   out.saved = JSON.parse(localStorage.getItem('lf_finds')).hats;
   localStorage.removeItem('lf_finds');
   return out;
@@ -233,7 +233,7 @@ async function oldSave() {
     localStorage.setItem('lf_finds', JSON.stringify({ have: five, hat: 'krone' }));
     location.reload(); await new Promise(() => 0);
   }
-  document.getElementById('toFinds').click();
+  document.getElementById('toCollection').click(); document.getElementById('tabFinds').click();
   return [window.__lf.game.hat, document.getElementById('hat-krone').textContent, !!document.getElementById('hat-kranz')];
 }
 
@@ -253,9 +253,9 @@ test('Menü → Editor → Testen → Gewinnen, ohne WebGL in 2D', { skip }, asy
   assert.deepEqual(out.lamp, ['1true', '0false']);
   assert.deepEqual(out.music, [true, ['Ohne Musik', false], ['Ton aus', false], ['Ton an', true], null]);
   assert.deepEqual(out.again, ['', 'Text B', 'Text A']);
-  assert.deepEqual(out.gallery, [true, 1, 9, 'Deine Geisterfreunde (1 von 9)', true, true, 'toGallery']);
+  assert.deepEqual(out.gallery, [true, 1, 9, 'Deine Sammlung (1 von 33)', true, true, 'toCollection']);
   assert.deepEqual(out.chest, [true, true, false, 'rosa', '{"have":["rosa"],"use":"rosa"}', 'warm', 'Rosa', true, 1]);
-  assert.deepEqual(out.finds, [1, null, 'krone', true, true, 'Deine Fundstücke (8 von 24)', 8, 24, null, 'hat-krone', 'Kristallkrone aufsetzen', true]);
+  assert.deepEqual(out.finds, [1, null, 'krone', true, true, 'Deine Sammlung (9 von 33)', 8, 24, null, 'hat-krone', 'Kristallkrone aufsetzen', true]);
   assert.deepEqual([out.early, out.saved], [null, ['krone']]);
   assert.deepEqual(out.tap, [true, true, true]);
   assert.deepEqual(out.turn, [1.57, 1.57, 0.4]);
