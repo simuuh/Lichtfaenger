@@ -462,6 +462,7 @@
   function unpause() { $('pause').hidden = true; G.releaseKeys(); playing = true; }
 
   function finishLevel() {
+    const walls = G.slabs.filter((s) => !s.gap);
     playing = false;
     keepProgress(true);
     over = true;
@@ -474,7 +475,7 @@
     $('winText').textContent = 'Freunde: ' + G.friends + ' von ' + G.ghosts.length + '. Sterne: ' + G.stars + ' von ' + G.starTotal + '.' +
       (G.chestTotal ? ' Truhen: ' + G.chests + ' von ' + G.chestTotal + '.' : '') +
       (G.findTotal ? ' Fundstücke: ' + G.finds + ' von ' + G.findTotal + '.' : '') +
-      (G.slabs.length ? ' Geheimwände: ' + G.slabs.filter((s) => s.open >= 1).length + ' von ' + G.slabs.length + '.' : '');
+      (walls.length ? ' Geheimwände: ' + walls.filter((s) => s.open >= 1).length + ' von ' + walls.length + '.' : '');
     const fresh = newFriends.concat(newFinds);
     $('winNew').hidden = !fresh.length;
     $('winNew').textContent = 'Neu in deiner Sammlung: ' + fresh.join(', ');
@@ -492,6 +493,7 @@
   }
 
   function updateHud() {
+    showHelper();
     const oil = Math.round(G.oil / G.OIL_MAX * 100), label = 'Helles Licht, Öl ' + Math.ceil(oil / 10) * 10 + ' Prozent';
     $('oilRing').setAttribute('stroke-dasharray', oil + ' 100');
     $('lampBtn').setAttribute('aria-pressed', String(G.lightLvl === 1));
@@ -508,6 +510,18 @@
       $('compassArrow').style.transform = 'rotate(' + (rel * 180 / Math.PI).toFixed(0) + 'deg)';
     }
   }
+
+  /* Der Begleiter steht mit Bild und Namen oben. Antippen oder Taste B ruft den nächsten Freund. */
+  let shown = null;
+  function showHelper() {
+    const g = G.helper;
+    if (g === shown) return;
+    shown = g; $('helperBtn').hidden = !g;
+    if (!g) return;
+    view2d.portrait($('helperPic'), g.type, true); $('helperName').textContent = g.name;
+    $('helperBtn').setAttribute('aria-label', 'Begleiter: ' + g.name + ', ' + KIND[g.type] + '. Nächsten Freund rufen');
+  }
+  function callHelper() { G.nextHelper(); showHelper(); }
 
   /* ---------- Schleife ---------- */
 
@@ -576,6 +590,7 @@
     else if (e.key === 'l' || e.key === 'L') cycleTint();
     else if (e.key === 'h' || e.key === 'H') greet();
     else if (e.key === 'r' || e.key === 'R') G.repeat();
+    else if (e.key === 'b' || e.key === 'B') callHelper();
     else if (e.key === 'f' || e.key === 'F') toggleFull();
     else if (e.key === 'm' || e.key === 'M') cycleSound();
     else if (e.key === 'Escape') pause();
@@ -827,7 +842,7 @@
   let genToken = 0;
   const PREV_COL = {
     '#': '#4a4f78', B: '#8a5a30', '.': '#1a1a30', S: '#46c28a', E: '#ffd36b', K: '#f5c542', D: '#a0642d',
-    O: '#e08a1e', '*': '#ffe27a', '1': '#6fa8ff', '2': '#ff7ab8', '3': '#6fe0a0', T: '#b06a2c', M: '#7a5ad0', L: '#b04a80', F: '#2f7f8a', '%': '#7a6fb0', Q: '#8fa8e0', R: '#5f9fc0', Z: '#c9a640', '4': '#4aa8c8', '5': '#8a60c8', '6': '#c85a9a', X: '#3f78b8'
+    O: '#e08a1e', '*': '#ffe27a', '1': '#6fa8ff', '2': '#ff7ab8', '3': '#6fe0a0', T: '#b06a2c', M: '#7a5ad0', L: '#b04a80', F: '#2f7f8a', '%': '#7a6fb0', Q: '#8fa8e0', R: '#5f9fc0', Z: '#c9a640', '4': '#4aa8c8', '5': '#8a60c8', '6': '#c85a9a', X: '#3f78b8', G: '#9a7a20', P: '#2f7f58'
   };
 
   function activeText() { return edMode === 'saetze' ? st.value : ta.value; }
@@ -968,7 +983,8 @@
     const rows = [
       ['#', 'Wand'], ['B', 'Regal'], ['%', 'Geheimwand'], ['.', 'Boden'], ['S', 'Start'], ['E', 'Ausgang'], ['K', 'Schlüssel'],
       ['D', 'Tür'], ['O', 'Öl'], ['*', 'Stern'], ['T', 'Truhe'], ['M', 'Magiekristall'], ['L', 'Leuchtblume'], ['F', 'Leuchtfalter'], ['1', 'Flüsterer'], ['2', 'Hüpfer'], ['3', 'Schüchterner'],
-      ['X', 'Lichttor'], ['4', 'Klangkristall klein'], ['5', 'Klangkristall mittel'], ['6', 'Klangkristall gross'], ['Q', 'Mondlampe'], ['R', 'Drehspiegel'], ['Z', 'Lichtkristall']
+      ['X', 'Lichttor'], ['4', 'Klangkristall klein'], ['5', 'Klangkristall mittel'], ['6', 'Klangkristall gross'], ['Q', 'Mondlampe'], ['R', 'Drehspiegel'], ['Z', 'Lichtkristall'],
+      ['G', 'Gitter'], ['P', 'Spalt']
     ];
     rows.forEach(function (r) {
       const li = document.createElement('li');
@@ -1057,6 +1073,7 @@
     $('gfxBtn').textContent = 'Grafik: ' + QUALITY[quality];
     $('muteBtn').addEventListener('click', cycleSound);
     $('muteBtn').textContent = SOUND[sound];
+    $('helperBtn').addEventListener('click', callHelper);
     $('lampBtn').addEventListener('click', function () { G.setLight(G.lightLvl ? 0 : 1); updateHud(); });
     $('askStay').addEventListener('click', stay);
     $('askLeave').addEventListener('click', finishLevel);

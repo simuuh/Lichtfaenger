@@ -85,6 +85,9 @@ var GameLogic = (function () {
   /* Jeder Typ will anders angeleuchtet werden. Im einfachen Level (hide: false) gelten nur die freundlichen Seiten davon.
      Flüsterer: ruhig stehen bleiben. Hüpfer: CATCHES-mal nach dem Landen erwischen. Schüchterner: normales Licht und Abstand. */
   const CATCHES = 3, CATCH_TIME = 0.2, CALM = 1.25, RESTLESS = 0.4, GLARE = 1.2, SHY_NEAR = 1.5;
+  /* Was ein Freund als Begleiter kann, pro Typ */
+  const CAN = { 1: 'Er spürt Geheimwände und fliegt voraus.', 2: 'Er springt über Gitter und holt, was dahinter liegt.', 3: 'Er schlüpft durch schmale Spalten und öffnet sie von innen.' };
+  const HELP_NEAR = 2.2; /* So nah muss das Kind bei Gitter oder Spalt stehen. */
   const JOY = 2.2; /* So viele Sekunden feiert ein neuer Freund. */
   const SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 
@@ -103,7 +106,7 @@ var GameLogic = (function () {
   let lastProgress = 0, hintIdx = 0;
   let lamp = LAMP[1], lampR = 5.6, cosHalf = 0.85, lampI = 1;
   let bubbleTimer = 0, heard = [], heardAt = 0, hold = 0;
-  let secret = null, slabs = [];
+  let secret = null, slabs = [], fences = [], helper = null, spotT = 0;
   let pushCd = 0, shove = null, fauna = { list: [] };
   /* Lichträtsel: siehe lightPlan in levels.js. chimes sind nach Grösse geordnet. */
   let light = null, feast = null;
@@ -121,8 +124,10 @@ var GameLogic = (function () {
   function isSolid(cx, cy) {
     if (cx < 0 || cy < 0 || cx >= MW || cy >= MH) return true;
     const c = map[cy][cx];
-    return c === '#' || c === 'B' || c === 'D' || c === 'E' || c === '%' || c === 'X' || Levels.POSTS.indexOf(c) >= 0;
+    return c === '#' || c === 'B' || c === 'D' || c === 'E' || c === '%' || c === 'X' || c === 'G' || Levels.POSTS.indexOf(c) >= 0;
   }
+  /* Über das Gitter (G) sieht und leuchtet man hinweg, nur laufen geht nicht. */
+  function isOpaque(cx, cy) { return isSolid(cx, cy) && !(map[cy] && map[cy][cx] === 'G'); }
   const slabAt = (x, y) => slabs.find((s) => s.x === x && s.y === y);
   function isSolidR(x, y, r) {
     return isSolid(Math.floor(x - r), Math.floor(y - r)) || isSolid(Math.floor(x + r), Math.floor(y - r)) ||
@@ -132,7 +137,7 @@ var GameLogic = (function () {
     const d = Math.hypot(x1 - x0, y1 - y0), n = Math.ceil(d / 0.15);
     for (let i = 1; i < n; i++) {
       const t = i / n;
-      if (isSolid(Math.floor(x0 + (x1 - x0) * t), Math.floor(y0 + (y1 - y0) * t))) return false;
+      if (isOpaque(Math.floor(x0 + (x1 - x0) * t), Math.floor(y0 + (y1 - y0) * t))) return false;
     }
     return true;
   }
@@ -255,7 +260,7 @@ var GameLogic = (function () {
     tricky = TRICKY[difficulty === undefined ? 1 : Math.max(0, Math.min(TRICKY.length - 1, difficulty))];
     start = parsed.rows; map = parsed.rows.map((r) => r.split(''));
     MH = map.length; MW = map[0].length;
-    items = []; ghosts = []; slabs = []; starTotal = 0; chests = 0; chestTotal = 0; finds = 0; findTotal = 0; findHint = {};
+    items = []; ghosts = []; slabs = []; fences = []; helper = null; spotT = 0; starTotal = 0; chests = 0; chestTotal = 0; finds = 0; findTotal = 0; findHint = {};
     let sx = 1.5, sy = 1.5;
     const n0 = first || 0, names = { 1: n0, 2: n0, 3: n0, M: n0, L: n0, F: n0 };
     for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
@@ -276,16 +281,20 @@ var GameLogic = (function () {
         const g = {
           type: type, x: x + 0.5, y: y + 0.5, prog: 0, friend: false, joy: 1, seed: Math.random() * 6,
           hopH: 0, grounded: true, hidden: false, state: 'neugierig', nest: [x, y], home: [x, y], path: [], dir: 0,
-          fled: 0, trust: 0, catches: 0, caught: false, litFor: 0, glare: 0, dazzled: false, wait: tricky.wait, think: 0, away: 0, scare: 0, giggle: 0, giggleIn: 1.5 + type * 0.5, shelf: null, play: false, follow: 0, beat: null, name: NAMES[type][names[type] % 3],
+          fled: 0, trust: 0, catches: 0, caught: false, litFor: 0, glare: 0, dazzled: false, wait: tricky.wait, think: 0, away: 0, scare: 0, giggle: 0, giggleIn: 1.5 + type * 0.5, shelf: null, play: false, follow: 0, job: null, spot: null, sense: 0, leap: 0, hears: false, beat: null, name: NAMES[type][names[type] % 3],
           story: STORY[type][names[type] % 3], rate: type === 1 ? 0.8 : type === 2 ? 1.4 : 0.7
         };
         names[type]++;
         ghosts.push(g);
         map[y][x] = '.';
-      } else if (c === '%') {
+      } else if (c === 'G') {
+        fences.push({ x: x, y: y, alongY: isSolid(x, y - 1) && isSolid(x, y + 1) });
+      } else if (c === '%' || c === 'P') {
         /* look: sieht aus wie ein Regal, wenn eines daneben steht, sonst wie die Wand */
         const shelf = SIDES.some((d) => (parsed.rows[y + d[1]] || '').charAt(x + d[0]) === 'B');
-        slabs.push({ x: x, y: y, look: shelf ? 'B' : '#', push: 0, near: 0, moving: false, open: 0 });
+        /* Ein Spalt (gap) geht nur von innen auf, sonst ist er gebaut wie eine Geheimwand. */
+        slabs.push({ x: x, y: y, look: shelf ? 'B' : '#', gap: c === 'P', push: 0, near: 0, moving: false, open: 0 });
+        map[y][x] = '%';
       } else if (c === 'E') { exitPos = [x + 0.5, y + 0.5]; }
     }
     light = makeLight(parsed); feast = null; shove = null;
@@ -354,6 +363,7 @@ var GameLogic = (function () {
   function befriend(g) {
     g.friend = true; g.prog = 1; g.hidden = false; g.dazzled = false; g.state = 'freund'; g.joy = 0; g.follow = 14; g.path = []; g.think = 0; g.giggle = 0;
     friends++;
+    if (!helper) helper = g;
     progress();
     emit('sound', 'friend');
     emit('friend', g);
@@ -364,9 +374,25 @@ var GameLogic = (function () {
     oil = Math.min(OIL_MAX, oil + 8);
   }
 
-  /* Antippen: Freunde erzählen ihre Geschichte nochmals, bei den anderen hilft Funki. */
+  /* Immer nur ein Freund ist Begleiter. Er kommt von überall her, das Kind muss ihn nicht abholen. */
+  function choose(g) {
+    if (!g.friend || feast) return;
+    if (helper && helper !== g) { helper.follow = 0; helper.hears = false; helper.spot = null; }
+    helper = g;
+  }
+  function nextHelper() {
+    const list = ghosts.filter((g) => g.friend);
+    if (feast) return;
+    if (!list.length) { note('Dein erster Freund kommt als Begleiter mit. Such einen Geist!', 3000); return; }
+    choose(list[(list.indexOf(helper) + 1) % list.length]);
+    said['can' + helper.type] = time || 0.01;
+    note((list.length > 1 ? helper.name + ' kommt jetzt mit. ' : helper.name + ' ist bei dir. ') + CAN[helper.type], 3800);
+  }
+
+  /* Antippen: Freunde erzählen ihre Geschichte nochmals und kommen mit, bei den anderen hilft Funki. */
   function talk(g) {
-    if (g.friend) { emit('sound', 'giggle'); say(g.name, g.story, 7000); hold = 5000; }
+    if (g.friend) {
+      choose(g); emit('sound', 'giggle'); say(g.name, g.story, 7000); hold = 5000; }
     else if (g.hidden) say('Funki', 'Da schauen zwei Augen aus dem Dunkeln! Leuchte sie an.', 4000);
     else if (g.type === 2) say('Funki', 'Das ist ' + g.name + '. Er spielt gern Fangen! Erwische ihn dreimal mit dem Licht, wenn er gelandet ist.', 5000);
     else if (g.type === 1) say('Funki', 'Das ist ' + g.name + '. Er mag es ruhig. Bleib stehen und leuchte ihn an.', 4500);
@@ -405,8 +431,7 @@ var GameLogic = (function () {
     }
     /* Erzählt gerade ein Geist, wartet das Fundstück. */
     if (hold > 0) return;
-    it.taken = true; it.opened = time; finds++; progress();
-    emit('sound', 'find'); emit('find', it);
+    collect(it);
   }
 
   /* Was im Level noch offen ist, oder null. Geheimwände zählen nicht, sie bleiben geheim. */
@@ -439,6 +464,19 @@ var GameLogic = (function () {
     if (!isSolidR(nx, py, 0.22)) px = nx;
     if (!isSolidR(px, ny, 0.22)) py = ny;
     if (shove.t >= SHOVE) shove = null;
+  }
+
+  /* Einsammeln, vom Kind oder vom Hüpfer. Was in der Truhe ist, entscheidet game.js. */
+  function collect(it) {
+    it.taken = true; it.opened = time; progress();
+    if (it.find) { it.prog = 1; finds++; emit('sound', 'find'); emit('find', it); }
+    else if (it.type === 'T') { chests++; oil = Math.min(OIL_MAX, oil + 30); emit('sound', 'chest'); emit('chest', it); }
+    else {
+      emit('sound', 'pickup');
+      if (it.type === 'K') { keyCount++; say('Funki', 'Ein Schlüssel! Damit kannst du eine Tür öffnen.', 4000); }
+      else if (it.type === 'O') { oil = Math.min(OIL_MAX, oil + 50); say('Funki', 'Öl! Tipp auf die Laterne oder drück 2, dann leuchtet sie ganz hell.', 3500); }
+      else { stars++; say('Funki', 'Ein Stern! ' + stars + ' von ' + starTotal + '.', 2500); }
+    }
   }
 
   function update(dt) {
@@ -488,7 +526,7 @@ var GameLogic = (function () {
       const dx = g.x - px, dy = g.y - py, d = Math.hypot(dx, dy);
       if (g.joy < 1) g.joy = Math.min(1, g.joy + dt / JOY);
       if (g.friend) {
-        g.hopH = (g.type === 2 ? 0.14 * Math.abs(Math.sin(time * 4 + g.seed)) : 0.05 + 0.04 * Math.sin(time * 3 + g.seed));
+        g.hopH = (g.type === 2 ? 0.14 * Math.abs(Math.sin(time * 4 + g.seed)) : 0.05 + 0.04 * Math.sin(time * 3 + g.seed)) + g.leap;
         continue;
       }
       if (g.type === 2) {
@@ -526,25 +564,19 @@ var GameLogic = (function () {
 
     if (secret) updateSecret(dt);
     updateSlabs(dt);
+    if (!feast) updateSpots(dt);
     if (light) updateLight(dt);
 
     for (const it of items) {
       if (it.taken) continue;
       if (it.find) { updateFind(it, dt); continue; }
       if (it.type === 'T') {
-        /* Die Truhe geht auf, bleibt aber stehen. Was darin ist, entscheidet game.js. */
+        /* Die Truhe geht auf, bleibt aber stehen. */
         if (Math.hypot(it.x - px, it.y - py) > 0.8 || !los(px, py, it.x, it.y)) continue;
-        it.taken = true; it.opened = time; chests++; progress();
-        oil = Math.min(OIL_MAX, oil + 30);
-        emit('sound', 'chest'); emit('chest', it);
+        collect(it);
         continue;
       }
-      if (Math.hypot(it.x - px, it.y - py) < 0.55) {
-        it.taken = true; progress(); emit('sound', 'pickup');
-        if (it.type === 'K') { keyCount++; say('Funki', 'Ein Schlüssel! Damit kannst du eine Tür öffnen.', 4000); }
-        else if (it.type === 'O') { oil = Math.min(OIL_MAX, oil + 50); say('Funki', 'Öl! Tipp auf die Laterne oder drück 2, dann leuchtet sie ganz hell.', 3500); }
-        else { stars++; say('Funki', 'Ein Stern! ' + stars + ' von ' + starTotal + '.', 2500); }
-      }
+      if (Math.hypot(it.x - px, it.y - py) < 0.55) collect(it);
     }
 
     if (asked && Math.hypot(exitPos[0] - px, exitPos[1] - py) > 1.8) asked = false;
@@ -629,7 +661,7 @@ var GameLogic = (function () {
 
   /* Wie gut versteckt ein Feld? Nischen und Sackgassen zählen am meisten, Regale helfen. 0 = kein Versteck. */
   function nook(x, y) {
-    const c = SIDES.map((d) => (isSolid(x + d[0], y + d[1]) ? map[y + d[1]][x + d[0]] : ''));
+    const c = SIDES.map((d) => (isOpaque(x + d[0], y + d[1]) ? map[y + d[1]][x + d[0]] : ''));
     const n = c.filter(Boolean).length;
     if (c.indexOf('D') >= 0 || c.indexOf('E') >= 0 || items.some((it) => !it.taken && Math.floor(it.x) === x && Math.floor(it.y) === y)) return 0;
     if (n === 2 && !!c[0] === !!c[1]) return 0; /* Durchgang */
@@ -815,11 +847,107 @@ var GameLogic = (function () {
 
   /* Ein neuer Freund läuft ein Stück mit und bleibt dann stehen. */
   function follow(g, d, dt) {
-    if (g.joy < 1 || g.follow <= 0) return;
+    if (g.joy < 1) return;
+    if (g.job) { runJob(g, dt); return; }
+    const mine = g === helper;
+    if (mine && assist(g, dt)) return;
+    if (!mine && g.follow <= 0) return;
     g.follow -= dt;
     if (d < 1.4) { g.path = []; return; }
-    if (g.think <= 0) { g.think = 0.4; const p = pathToChild(g, 20); setPath(g, p ? p.slice(0, -1) : []); }
-    walk(g, 1.7, dt);
+    if (g.think <= 0) { g.think = 0.4; const p = pathToChild(g, mine ? 9999 : 20); setPath(g, p ? p.slice(0, -1) : []); }
+    walk(g, mine && d > 3 ? 3 : 1.7, dt);
+  }
+
+  /* ---------- Freunde als Helfer ---------- */
+
+  /* Das nächste Feld neben x, y, das in area liegt */
+  function besideOf(x, y, area) {
+    return SIDES.map((d) => [x + d[0], y + d[1]]).filter((c) => area.has(c[0], c[1])).sort((a, b) => area.dist(a[0], a[1]) - area.dist(b[0], b[1]))[0] || null;
+  }
+  /* Was liegt hinter dem Gitter, wo das Kind nicht hinkommt? { item, front: Feld davor, way: Weg ab dem Gitter } oder null */
+  function loot(f) {
+    const area = reachable(), front = besideOf(f.x, f.y, area);
+    let best = null;
+    if (front) for (const d of SIDES) {
+      const x = f.x + d[0], y = f.y + d[1];
+      if (isSolid(x, y) || area.has(x, y)) continue;
+      const back = flood(x, y);
+      for (const it of items) {
+        const c = cellOf(it);
+        if (it.taken || !back.has(c[0], c[1]) || (best && back.dist(c[0], c[1]) >= best.way.length - 2)) continue;
+        best = { item: it, front: front, way: [[f.x, f.y], [x, y]].concat(back.path(c[0], c[1])) };
+      }
+    }
+    return best;
+  }
+  const near = (o, r) => Math.hypot(o.x + 0.5 - px, o.y + 0.5 - py) < r;
+
+  /* Der Begleiter schaut, ob er gerade helfen kann. Liefert true, wenn er beschäftigt ist. */
+  function assist(g, dt) {
+    if ((g.sense -= dt) <= 0) {
+      g.sense = 0.4; g.spot = null;
+      const c = cellOf(g), walkable = flood(c[0], c[1]), area = reachable();
+      if (g.type === 1) {
+        for (const s of slabs) {
+          const p = !s.gap && !s.moving && besideOf(s.x, s.y, area);
+          if (p && area.dist(p[0], p[1]) <= 6 && (!g.spot || area.dist(p[0], p[1]) < g.spot.d)) g.spot = { slab: s, cell: p, d: area.dist(p[0], p[1]) };
+        }
+        const way = g.spot && walkable.path(g.spot.cell[0], g.spot.cell[1]);
+        if (way) setPath(g, way); else g.spot = null;
+      } else if (hold <= 0) {
+        for (const o of g.type === 2 ? fences : slabs) {
+          if (!near(o, HELP_NEAR) || (g.type === 3 && (!o.gap || o.moving))) continue;
+          const job = g.type === 2 ? loot(o) : { slab: o, front: besideOf(o.x, o.y, area), way: [[o.x, o.y]] };
+          const way = job && job.front && walkable.path(job.front[0], job.front[1]);
+          if (!way) continue;
+          job.back = job.way.slice(0, -1).reverse().concat([job.front]); job.post = o;
+          setPath(g, way.concat(job.way)); g.job = job; g.think = 0;
+          progress();
+          return true;
+        }
+      }
+    }
+    g.hears = !!g.spot && !g.spot.slab.moving && Math.hypot(g.spot.cell[0] + 0.5 - g.x, g.spot.cell[1] + 0.5 - g.y) < 0.1;
+    if (!g.spot) return false;
+    if (g.hears && !g.spot.slab.told && hold <= 0) { g.spot.slab.told = true; emit('sound', 'giggle'); say(g.name, 'Psst! Hinter dieser Wand zieht es. Lauf dagegen!', 4500); }
+    walk(g, 2.2, dt);
+    return true;
+  }
+
+  function runJob(g, dt) {
+    const j = g.job, was = g.leap;
+    walk(g, 2.4, dt);
+    if (j.slab) {
+      /* Der Schüchterne ist im Spalt und macht ihn von innen auf. */
+      if (g.path.length) return;
+      if (!j.slab.moving) { j.slab.moving = true; progress(); emit('sound', 'door'); }
+      if (j.slab.open >= 1) g.job = null;
+      return;
+    }
+    const far = Math.hypot(j.post.x + 0.5 - g.x, j.post.y + 0.5 - g.y);
+    g.leap = far < 1 ? 0.5 * Math.cos(far * Math.PI / 2) : 0;
+    if (g.leap && !was) emit('sound', 'boing');
+    if (g.path.length) return;
+    if (!j.item) { g.job = null; g.leap = 0; return; }
+    if (hold > 0) return; /* Erzählt gerade ein Geist, wartet er. */
+    if (!j.item.taken) collect(j.item);
+    j.item = null; setPath(g, j.back);
+  }
+
+  /* Wer ohne passenden Freund vor Gitter oder Spalt steht, erfährt, wer hier hilft. */
+  function updateSpots(dt) {
+    if ((spotT -= dt) > 0 || hold > 0 || bubbleTimer > 0) return;
+    spotT = 0.4;
+    if (helper && helper.joy >= 1 && !said['can' + helper.type]) {
+      said['can' + helper.type] = time || 0.01;
+      say('Funki', helper.name + ' kommt mit dir. ' + CAN[helper.type], 5000);
+      return;
+    }
+    const f = fences.find((o) => near(o, 1.7)), s = slabs.find((o) => o.gap && !o.moving && near(o, 1.7));
+    const type = f && loot(f) ? 2 : s ? 3 : 0, who = type && ghosts.filter((g) => g.type === type);
+    if (!type || !who.length || (helper && helper.type === type)) return;
+    const pal = who.find((g) => g.friend), what = type === 2 ? 'Über das Gitter springt nur ein Hüpfer.' : 'Durch den Spalt passt nur ein Schüchterner.';
+    sayOnce('spot' + type, 'Funki', what + (pal ? ' Ruf ' + pal.name + '! Tipp oben auf deinen Begleiter oder drück B.' : ' Such einen und werde sein Freund!'), 6000);
   }
 
   /* Findet das Kind lange nichts, hört Funki etwas und fliegt ein Stück voraus. */
@@ -842,12 +970,18 @@ var GameLogic = (function () {
     const wall = !best;
     if (wall) for (const s of slabs) for (const d of SIDES) {
       const c = [s.x + d[0], s.y + d[1]];
-      if (s.moving || !area.has(c[0], c[1])) continue;
+      if (s.moving || s.gap || !area.has(c[0], c[1])) continue;
       if (!best || area.dist(c[0], c[1]) < area.dist(best[0], best[1])) best = c;
+    }
+    /* Sonst wartet vielleicht noch etwas hinter einem Gitter oder Spalt. */
+    const spot = !best;
+    if (spot) for (const o of fences.filter(loot).concat(slabs.filter((s) => s.gap && !s.moving))) {
+      const c = besideOf(o.x, o.y, area);
+      if (c && (!best || area.dist(c[0], c[1]) < area.dist(best[0], best[1]))) best = c;
     }
     const path = best && area.path(best[0], best[1]);
     if (start) helpAt = time;
-    if (start && wall && path && path.length < 2) say('Funki', SLAB_HINT, 6000);
+    if (start && wall && !spot && path && path.length < 2) say('Funki', SLAB_HINT, 6000);
     if (!path || path.length < 2) { helpT = 0; helpGoal = null; return; }
     const to = path[Math.min(1, path.length - 1)], aim = path[Math.min(2, path.length - 1)];
     helpGoal = [to[0] + 0.5, to[1] + 0.5];
@@ -855,7 +989,7 @@ var GameLogic = (function () {
     helpT = 6;
     const a = Math.atan2(aim[1] + 0.5 - py, aim[0] + 0.5 - px) - ang, rel = Math.atan2(Math.sin(a), Math.cos(a));
     const where = Math.abs(rel) < 0.8 ? 'vor dir' : Math.abs(rel) > 2.35 ? 'hinter dir' : rel > 0 ? 'rechts' : 'links';
-    say('Funki', wall ? 'Psst! Ich spüre einen Luftzug. Such eine Wand, die schimmert, ' + where + '!' : 'Psst! Ich höre einen Geist. Such ' + where + '!', 5500);
+    say('Funki', spot ? 'Da ist noch etwas, das nur ein Freund erreicht. Schau ' + where + '!' : wall ? 'Psst! Ich spüre einen Luftzug. Such eine Wand, die schimmert, ' + where + '!' : 'Psst! Ich höre einen Geist. Such ' + where + '!', 5500);
   }
 
   /* ---------- Geheimstein ---------- */
@@ -919,9 +1053,10 @@ var GameLogic = (function () {
         if (s.open < 1) continue;
         map[s.y][s.x] = '.';
         progress();
-        say('Funki', 'Ein Geheimgang! Schau nach, was dahinter ist.', 4500);
+        say('Funki', (s.gap ? 'Der Spalt ist offen!' : 'Ein Geheimgang!') + ' Schau nach, was dahinter ist.', 4500);
         continue;
       }
+      if (s.gap) continue;
       s.push = s === ahead ? s.push + dt : 0;
       if (s.push > 0.45) { s.moving = true; progress(); emit('sound', 'door'); continue; }
       if (s.near >= 0 && Math.hypot(s.x + 0.5 - px, s.y + 0.5 - py) < 1.6 && (s.near += dt) > 1.2) { s.near = -1; say('Funki', SLAB_HINT, 5500); }
@@ -962,7 +1097,7 @@ var GameLogic = (function () {
     let x = light.lamp.x, y = light.lamp.y, dir = light.lamp.dir;
     for (;;) {
       const x0 = x, y0 = y;
-      do { x += TURN[dir][0]; y += TURN[dir][1]; } while (!isSolid(x, y));
+      do { x += TURN[dir][0]; y += TURN[dir][1]; } while (!isOpaque(x, y));
       const m = light.mirrors.find((o) => o.x === x && o.y === y), c = light.crystal && light.crystal.x === x && light.crystal.y === y;
       const short = m || c ? 0 : 0.5;
       light.beams.push([x0 + 0.5, y0 + 0.5, x + 0.5 - TURN[dir][0] * short, y + 0.5 - TURN[dir][1] * short]);
@@ -1053,7 +1188,7 @@ var GameLogic = (function () {
   function startFeast(names, middle) {
     ghosts = ghosts.filter((g) => names.indexOf(g.name) >= 0);
     ghosts.forEach((g) => { g.friend = true; g.prog = 1; g.hidden = false; g.state = 'freund'; g.joy = 1; g.follow = 0; g.path = []; });
-    friends = ghosts.length;
+    friends = ghosts.length; helper = null;
     feast = { x: middle[0], y: middle[1], lit: false, light: 0, turn: 0, next: 1, cheer: 0 };
     updateFeast(0);
   }
@@ -1082,7 +1217,7 @@ var GameLogic = (function () {
     start.forEach((r, y) => [...r].forEach((c, x) => { if (c === 'D' && map[y][x] === '.') doors.push([x, y]); }));
     return {
       rows: start.join('/'), at: [px, py, ang], oil: oil, keys: keyCount, time: time, doors: doors,
-      items: items.map((it) => (it.taken ? 1 : 0)), ghosts: ghosts.map((g) => (g.friend ? [g.x, g.y] : 0)), slabs: slabs.map((s) => (s.open >= 1 ? 1 : 0)),
+      items: items.map((it) => (it.taken ? 1 : 0)), ghosts: ghosts.map((g) => (g.friend ? (g.job ? [px, py] : [g.x, g.y]) : 0)), helper: ghosts.indexOf(helper), slabs: slabs.map((s) => (s.open >= 1 ? 1 : 0)),
       light: light && { solved: light.solved, lamp: !!(light.lamp && light.lamp.on), crystal: !!(light.crystal && light.crystal.on), mirrors: light.mirrors.map((m) => m.dir), chimes: light.chimes.map((o) => o.on) }
     };
   }
@@ -1116,6 +1251,7 @@ var GameLogic = (function () {
       g.friend = true; g.prog = 1; g.hidden = false; g.state = 'freund'; g.follow = 0; g.path = []; friends++;
       if (g.type === 3 && !showExit) { showExit = true; emit('exitKnown'); }
     });
+    helper = ghosts[o.helper] && ghosts[o.helper].friend ? ghosts[o.helper] : null;
     if (!isSolidR(o.at[0], o.at[1], 0.22)) { px = o.at[0]; py = o.at[1]; }
     ang = lastAng = o.at[2]; oil = Math.max(0, Math.min(OIL_MAX, o.oil)); keyCount = Math.max(0, Math.floor(o.keys)); time = lastProgress = helpAt = Math.max(0, o.time);
     setDir(); updateLamp(); camBack = cameraRoom();
@@ -1168,6 +1304,9 @@ var GameLogic = (function () {
     get camBack() { return camBack; },
     get secret() { return secret; },
     get slabs() { return slabs; },
+    get fences() { return fences; },
+    get helper() { return helper; },
+    choose: choose, nextHelper: nextHelper, loot: loot,
     get light() { return light; },
     get feast() { return feast; },
     startFeast: startFeast, save: save, restore: restore, pet: pet,

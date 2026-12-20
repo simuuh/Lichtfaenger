@@ -5,7 +5,7 @@ var LevelTools = (function () {
   /* So stehen die Themen in Texten für Kinder. Umlaute sind beim Schreiben erlaubt. */
   var THEME_LIST = 'keller, bibliothek, spiegelsaal, schlossgarten, küche, kristallhöhle';
   var DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-  var ALLOWED = '#.SEKDO*123B%TMLFQRZ456X';
+  var ALLOWED = '#.SEKDO*123B%TMLFQRZ456XGP';
   /* Stehen fest auf ihrem Feld: Mondlampe, Drehspiegel, Lichtkristall, Klangkristalle (klein, mittel, gross) */
   var POSTS = 'QRZ456';
   var ITEM_NAMES = {
@@ -93,15 +93,15 @@ var LevelTools = (function () {
         '#....#......F#....*#..E#',
         '#....#..##...#..#..#...#',
         '#.S..D..##...D..#..##D##',
-        '#..K.#.......#..#.....M#',
+        '#..K.#.......#..#......#',
         '##.###..1....#..####...#',
         '#L.#.......###.......2.#',
         '#..####.##..........#..#',
         '#.O..##.##..##.##...#..#',
         '#....#...K..##.##.K.#3.#',
         '#.*..#.................#',
-        '########%###############',
-        '########.T*#############',
+        '########%#############G#',
+        '########.T*##########.M#',
         '########################'
       ].join('\n')
     },
@@ -135,7 +135,7 @@ var LevelTools = (function () {
         'Name: Die Schlossküche',
         'Thema: kueche',
         '########################',
-        '#.....#....2...#......F#',
+        '#.....#....2...#.......#',
         '#.....#.BB..BB.#.BBBB..#',
         '#..S..#........#....1..#',
         '#.....#.BB..BB...BBBB..#',
@@ -146,8 +146,8 @@ var LevelTools = (function () {
         '#........O.....#...3...#',
         '#.....#.BB..BB.#.BB.BB.#',
         '#.....#........#.*...#E#',
-        '#####%####D#############',
-        '#####.T*##....K.....*.M#',
+        '##P##%####D#############',
+        '#.F.#.T*##....K.....*GM#',
         '########################'
       ].join('\n')
     },
@@ -286,7 +286,7 @@ var LevelTools = (function () {
     grid = grid.map(function (r) { while (r.length < w) r += '#'; return r; });
     res.rows = grid; res.w = w; res.h = h;
 
-    var counts = { S: 0, E: 0, K: 0, D: 0, O: 0, '*': 0, T: 0, M: 0, L: 0, F: 0, '1': 0, '2': 0, '3': 0, '%': 0, Q: 0, R: 0, Z: 0, '4': 0, '5': 0, '6': 0, X: 0 };
+    var counts = { S: 0, E: 0, K: 0, D: 0, O: 0, '*': 0, T: 0, M: 0, L: 0, F: 0, '1': 0, '2': 0, '3': 0, '%': 0, Q: 0, R: 0, Z: 0, '4': 0, '5': 0, '6': 0, X: 0, G: 0, P: 0 };
     var x, y;
     for (y = 0; y < h; y++) {
       for (x = 0; x < w; x++) {
@@ -326,7 +326,7 @@ var LevelTools = (function () {
       for (;;) {
         x += TURN[d][0]; y += TURN[d][1];
         var ch = (res.rows[y] || '').charAt(x) || '#';
-        if ('#BDE%X'.indexOf(ch) >= 0 || POSTS.indexOf(ch) >= 0) return [x, y, ch];
+        if ('#BDE%XP'.indexOf(ch) >= 0 || POSTS.indexOf(ch) >= 0) return [x, y, ch];
       }
     }
     /* Breitensuche: der Weg mit den wenigsten Spiegeln */
@@ -354,7 +354,9 @@ var LevelTools = (function () {
     }
     /* Geheimwände gelten als Durchgang. Danach prüft ein zweiter Lauf, ob es auch ohne sie geht. */
     var closed = false;
-    var solid = function (c) { return c === '#' || c === 'B' || (closed && c === '%'); };
+    /* Gitter (G) und Spalt (P) überwindet nur ein Helfer. Für Ausgang, Türen und Lichträtsel gelten sie als Wand. */
+    var hop = false, slip = false;
+    var solid = function (c) { return c === '#' || c === 'B' || (closed && c === '%') || (c === 'G' && !hop) || (c === 'P' && !slip); };
 
     /* Was man für die Lichttore braucht. Man muss jedes Teil von einem Feld daneben erreichen. */
     var needs = [];
@@ -402,9 +404,18 @@ var LevelTools = (function () {
     var allMask = doors.length >= 31 ? -1 : ((1 << doors.length) - 1);
     var full = flood(allMask);
 
+    /* Was ist mit Helfern erreichbar? Über das Gitter holt der Hüpfer nur Sachen, Geister dahinter bleiben dort. */
+    var has = function (f, c) { return g.some(function (r, yy) { return r.some(function (o, xx) { return o === c && f.seen[yy * w + xx]; }); }); };
+    slip = has(full, '3');
+    var walked = slip ? flood(allMask) : full;
+    hop = has(walked, '2');
+    var loot = hop ? flood(allMask) : walked;
+    if (res.counts.G && !hop) res.warnings.push('Über das Gitter (G) springt nur ein Hüpfer (2). Setz einen ins Level, den man erreicht.');
+    if (res.counts.P && !slip) res.warnings.push('Durch den Spalt (P) schlüpft nur ein Schüchterner (3). Setz einen ins Level, den man erreicht.');
+    hop = slip = false;
     for (y = 0; y < h; y++) for (x = 0; x < w; x++) {
       var ic = g[y][x];
-      if (ITEM_NAMES[ic] && !full.seen[y * w + x]) {
+      if (ITEM_NAMES[ic] && !('123'.indexOf(ic) >= 0 ? walked : loot).seen[y * w + x]) {
         res.warnings.push(ITEM_NAMES[ic] + ' in Reihe ' + (y + 1) + ', Spalte ' + (x + 1) + ' ist eingemauert.');
       }
     }
@@ -417,6 +428,10 @@ var LevelTools = (function () {
 
     if (!full.light) {
       res.errors.push('Nicht alle Teile vom Lichträtsel sind erreichbar. Lass neben Mondlampe, Spiegeln und Klangkristallen Boden frei, und zwar vor dem Lichttor (X).');
+      return;
+    }
+    if (!full.exit && loot.exit) {
+      res.errors.push('Zum Ausgang (E) kommt man nur über ein Gitter oder durch einen Spalt. Lass noch einen anderen Weg frei.');
       return;
     }
     if (!full.exit) {
@@ -443,7 +458,7 @@ var LevelTools = (function () {
       return ok;
     }
     if (!dfs(0)) {
-      res.errors.push('Mit deinen Schlüsseln kommst du nicht bis zum Ausgang. Liegt ein Schlüssel hinter seiner eigenen Tür?');
+      res.errors.push('Mit deinen Schlüsseln kommst du nicht bis zum Ausgang. Liegt ein Schlüssel hinter seiner eigenen Tür?' + (res.counts.G + res.counts.P ? ' Schlüssel hinter Gitter (G) oder Spalt (P) zählen nicht.' : ''));
       return;
     }
     if (!res.counts['%']) return;

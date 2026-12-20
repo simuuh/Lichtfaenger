@@ -694,6 +694,7 @@ var Render2D = (function () {
     SPR.moon = mkSprite(14, 22, function (g) { base(g, 14, 14); rect(g, '#f5c542', 4, 12, 6, 2); blob(g, '#dbe8ff', 7, 6, 5); rect(g, '#ffffff', 5, 3, 2, 2); });
     const gem = (a, b, h) => mkSprite(14, 8 + h, function (g) { base(g, 14, h); const half = h / 2, w = Math.min(5, 1 + h / 4); for (let y = 0; y < h; y++) { const r = Math.max(1, Math.round(w * (1 - Math.abs(y - half) / half))); rect(g, a, 7 - r, y, 2 * r, 1); rect(g, b, 7 - r, y, r, 1); } });
     SPR.crystal = gem('#ffe08a', '#fff4c8', 18); SPR.chimes = [gem('#6fc8e8', '#b8f0ff', 7), gem('#a070e0', '#d8b8ff', 12), gem('#e070b0', '#ffc0e0', 18)];
+    SPR.fence = mkSprite(6, 17, function (g) { rect(g, '#c9973a', 0, 4, 6, 2); rect(g, '#c9973a', 0, 12, 6, 2); rect(g, '#f5c542', 2, 1, 2, 16); rect(g, '#ffe27a', 1, 1, 4, 2); });
     SPR.dot = mkSprite(3, 3, (g) => rect(g, '#f4fbff', 0, 0, 3, 3)); SPR.gold = mkSprite(3, 3, (g) => rect(g, '#ffcf4a', 0, 0, 3, 3));
     SPR.finds = {};
     GameLogic.FINDS.forEach((f) => { SPR.finds[f.name] = findSprites(f); });
@@ -893,13 +894,15 @@ var Render2D = (function () {
       else if (ch === 'D') eK = (keyCount > 0 ? 0.5 : 0.22) * (0.75 + 0.25 * Math.sin(time * 3));
       else if (ch === 'E') eK = (showExit ? 1.1 : 0.7) * (0.8 + 0.2 * Math.sin(time * 2.4));
       else if (ch === 'X') eK = 0.12 + 0.06 * Math.sin(time * 3);
-      if (slab && (tx === 0 || tx === TS - 1)) eK = 0.22 + 0.14 * Math.sin(time * 2.5);
+      if (slab && !slab.gap && (tx === 0 || tx === TS - 1)) eK = 0.22 + 0.14 * Math.sin(time * 2.5);
       const stepT = TS / lineH;
       let tp = (ds - H / 2 + lineH / 2) * stepT;
       for (let y = ds; y <= de; y++) {
         const ty = Math.floor(tp) & (TS - 1);
         tp += stepT;
-        const texel = T[ty * TS + tx];
+        let texel = T[ty * TS + tx];
+        /* Spalt: dunkles Loch am Boden mit hellem Rand */
+        if (slab && slab.gap) { const hx = (tx - 15.5) / 5.5, hy = (TS - ty) / 10, e = hx * hx + hy * hy; if (e < 1) texel = 0xFF0C0A08; else if (e < 1.5) texel = 0xFF90D060; }
         /* Beim Geheimstein glimmt nur der Stern, nicht die ganze Wand. */
         if (isSecret) eK = (texel | 0) === STAR ? 0.2 + 0.12 * Math.sin(time * 5) + secret.prog * 0.6 : 0;
         buf[y * W + x] = shadePx(texel, L, perp, eK);
@@ -1033,6 +1036,9 @@ var Render2D = (function () {
         glowI: 0.55 + 0.2 * Math.sin(time * 4 + it.seed), shadow: 0.7, seed: it.seed
       });
     });
+    G.fences.forEach(function (f) {
+      for (let i = -3; i <= 3; i++) list.push({ x: f.x + 0.5 + (f.alongY ? 0 : i * 0.143), y: f.y + 0.5 + (f.alongY ? i * 0.143 : 0), spr: SPR.fence, scale: 0.42, emit: 0.15 });
+    });
     if (G.light) {
       const L = G.light, put = (o, spr, scale, k, col) => list.push({ x: o.x + 0.5, y: o.y + 0.5, spr: spr, scale: scale, emit: 0.25 + 0.6 * k, glow: col, glowR: 1.1, glowI: 0.1 + 0.5 * k, shadow: 0.7 });
       const dot = (x, y, spr, size, lift) => list.push({ x: x, y: y, spr: spr, scale: size, lift: lift, emit: 1.2, minTy: 1.5 });
@@ -1070,7 +1076,7 @@ var Render2D = (function () {
         wide: j < 1 ? Math.max(0.15, Math.abs(Math.cos(4 * Math.PI * (1 - Math.pow(1 - j, 3))))) : 1,
         lift: 0.05 + 0.2 * up + (g.hopH || 0) + 0.04 * Math.sin(time * 2 + g.seed), emit: 0.35 + g.prog * 0.5,
         glow: col, glowR: 1.1, glowI: g.hidden ? (g.giggle > 0 ? 0.35 : 0.1) : 0.45 + g.prog * 0.5,
-        shadow: g.hidden ? 0 : 0.6, wob: g.hidden ? 0 : (g.type === 2 ? 0.5 : 1.3), seed: g.seed
+        shadow: g.hidden ? 0 : 0.6, wob: g.hidden ? 0 : g.hears ? 3 : (g.type === 2 ? 0.5 : 1.3), seed: g.seed
       });
     });
     G.animals.forEach(function (a) {

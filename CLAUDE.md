@@ -39,7 +39,7 @@ Statische Seite ohne Build und Framework. `index.html` muss per Doppelklick lauf
 
 ## Level-Format
 
-`#` Wand, `B` Bücherregal (Wand), `.` Boden, `S` Start, `E` Ausgang, `K` Schlüssel, `D` Tür, `O` Öl, `*` Stern, `T` Truhe, `M` Magiekristall, `L` Leuchtblume, `F` Leuchtfalter, `1` Flüsterer, `2` Hüpfer, `3` Schüchterner, `%` Geheimwand. Lichträtsel: `X` Lichttor, `4` `5` `6` Klangkristalle (klein, mittel, gross), `Q` Mondlampe, `R` Drehspiegel, `Z` Lichtkristall. Optional `Name:` und `Thema:` (keller, bibliothek, spiegelsaal, schlossgarten, küche, kristallhöhle, intern `kueche` und `kristallhoehle`). In der Küche sieht `B` wie ein Vorratsregal aus. Höchstens 40x40 Felder. Jede Tür verbraucht einen Schlüssel, der Solver prüft, ob der Ausgang erreichbar ist.
+`#` Wand, `B` Bücherregal (Wand), `.` Boden, `S` Start, `E` Ausgang, `K` Schlüssel, `D` Tür, `O` Öl, `*` Stern, `T` Truhe, `M` Magiekristall, `L` Leuchtblume, `F` Leuchtfalter, `1` Flüsterer, `2` Hüpfer, `3` Schüchterner, `%` Geheimwand, `G` Gitter, `P` Spalt. Lichträtsel: `X` Lichttor, `4` `5` `6` Klangkristalle (klein, mittel, gross), `Q` Mondlampe, `R` Drehspiegel, `Z` Lichtkristall. Optional `Name:` und `Thema:` (keller, bibliothek, spiegelsaal, schlossgarten, küche, kristallhöhle, intern `kueche` und `kristallhoehle`). In der Küche sieht `B` wie ein Vorratsregal aus. Höchstens 40x40 Felder. Jede Tür verbraucht einen Schlüssel, der Solver prüft, ob der Ausgang erreichbar ist.
 
 Satz-Sprache, wird ins Zeichen-Format übersetzt:
 
@@ -49,7 +49,7 @@ Tür von Eingang nach Turm.
 Start in Eingang. Ausgang in Turm. In Eingang: Schlüssel, ein Flüsterer.
 ```
 
-Verbindungen: `Gang` (offen), `Tür` (Schlüssel), `Geheimgang` (Geheimwand).
+Verbindungen: `Gang` (offen), `Tür` (Schlüssel), `Geheimgang` (Geheimwand), `Gitter`, `Spalt`.
 
 `SentenceLang.llm = async (text) => satzText` schaltet ein LLM vor (derzeit `null`).
 
@@ -60,6 +60,8 @@ Verbindungen: `Gang` (offen), `Tür` (Schlüssel), `Geheimgang` (Geheimwand).
 - Jeder Typ will es anders: Flüsterer wird schneller bunt, wenn das Kind stehen bleibt. Hüpfer dreimal nach dem Landen erwischen (`catches`). Schüchterner flieht nur vor hellem Licht (`dazzled`) oder wenn man zu nah kommt. Strafen gibt es erst ab Stufe 1, in einfachen Levels nicht.
 - Verhalten (`state`): versteckt → neugierig → erschrocken (huscht ins nächste Versteck) → zutraulich → freund (läuft kurz mit). Charakter pro Typ in `TEMPER`, Schwierigkeit in `TRICKY` (Beispiele: Levelnummer oder `level`, eigene Levels: mittel). Level 1 ohne Flucht, sonst höchstens zweimal.
 - Geister laufen nur über freien Boden (`flood`), so bleibt jeder erreichbar. Hinweise: Augen, Kichern, wackelnde Bücher, nach 25 Sekunden ohne Fortschritt hilft Funki.
+- Begleiter (`G.helper`): Der erste Freund kommt mit, Antippen, der Knopf oben oder Taste B wechselt. Flüsterer fliegt zu Geheimwänden, Hüpfer holt Sachen hinter Gittern (`G.fences`, `loot`), Schüchterner öffnet Spalten (`G.slabs` mit `gap`). Dahinter liegt nie der Weg zum Ausgang, der Solver prüft das.
+- Über ein Gitter sieht und leuchtet man hinweg: für Sicht `isOpaque`, fürs Laufen `isSolid`.
 - Geheimwand (`%`, `G.slabs`): sieht aus wie Wand oder Regal daneben, Kanten schimmern. Dagegenlaufen öffnet sie. Der Solver zählt sie als Durchgang und warnt, wenn der Ausgang nur so erreichbar ist.
 - Ausgang: Fehlen noch Geister, Sterne, Truhen oder Fundstücke, hält das Spiel an und fragt (`leave`, sonst `win`). Wer bleibt, wird erst nach dem Weggehen wieder gefragt. Geheimwände verrät die Frage nicht.
 - Lichträtsel (`G.light`): Ein Lichttor geht auf, wenn Klangkristalle vom kleinsten zum grössten angeleuchtet sind oder der Strahl der Mondlampe über Drehspiegel den Lichtkristall trifft. Spiegel dreht man durch Dagegenlaufen oder Antippen. `lightPlan` in `levels.js` prüft die Lösung. Nach 30 Sekunden gibt Funki einen Tipp, nach 60 hilft er selbst.
@@ -96,6 +98,7 @@ Nach jeder Änderung: `node --check` für geänderte JS-Dateien und `node --test
 - `test_music.js`: Takte gehen auf, Töne passen zur Tonlage.
 - `test_ghosts.js`: Verhalten der Geister. Ein Bot befreundet in jedem Beispiel auf jeder Stufe alle.
 - `test_light.js`: Lichträtsel, Schubs, Spielstand mitten im Level, Schlossfest.
+- `test_helpers.js`: Freunde als Helfer, Gitter und Spalt.
 - `test_critters.js`: Tiere bleiben auf freiem Boden, drinnen andere als draussen.
 - `test_progress.js`, `test_lobby.js`: Fortschritt, Seiten der Lobby, getrennte Spielstände.
 - `test_browser.js`: Menü → Editor → Testen → Gewinnen, ohne WebGL in 2D.

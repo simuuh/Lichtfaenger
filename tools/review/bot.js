@@ -25,11 +25,13 @@ function goals(G, mode) {
     const c = SIDES.map((s) => [x + s[0], y + s[1]]).filter((n) => here.has(n.join())).sort((a, b) => here.get(a.join()) - here.get(b.join()))[0];
     if (c) at(c[0] + 0.5, c[1] + 0.5, kind, { look: [x + 0.5, y + 0.5] });
   };
+  const pal = (type) => G.ghosts.find((g) => g.friend && g.type === type);
   const doors = () => G.map.forEach((row, y) => row.forEach((c, x) => { if (c === 'D') beside(x, y, 'tür'); }));
   G.items.forEach((o) => { if (!o.taken && (mode === 'alles' || o.type === 'K')) at(o.x, o.y, 'ding'); });
   if (mode === 'alles') {
     G.ghosts.forEach((g) => { if (!g.friend) at(g.x, g.y, 'geist', { ghost: g }); });
-    G.slabs.forEach((s) => { if (s.open < 1) beside(s.x, s.y, 'wand'); });
+    G.slabs.forEach((s) => { if (s.open < 1 && (!s.gap || pal(3))) beside(s.x, s.y, s.gap ? 'spalt' : 'wand'); });
+    if (pal(2)) G.fences.forEach((f) => { if (G.loot(f)) beside(f.x, f.y, 'gitter'); });
   }
   /* Lichträtsel: Lampe und Klangkristalle anschauen, gegen falsch stehende Spiegel laufen */
   const l = G.light;
@@ -57,6 +59,8 @@ function play(index, mode) {
   let t = 0, walked = 0, last = 0, gap = 0, texts = 0, words = 0, startled = 0, pushed = 0, done = false, still = 0, straight = 0;
   while (t < LIMIT && !done) {
     const cx = Math.floor(G.px), cy = Math.floor(G.py), goal = goals(G, mode)[0];
+    const need = goal && { gitter: 2, spalt: 3 }[goal.kind];
+    if (need) G.choose(G.ghosts.find((g) => g.friend && g.type === need));
     let to = [G.px, G.py], go = false;
     if (goal) {
       const g = goal.ghost;

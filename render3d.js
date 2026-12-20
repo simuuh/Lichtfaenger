@@ -739,14 +739,16 @@ var Render3D = (function () {
       /* Geheimwände: eigene Gruppe, damit sie im Boden versinken können. Leuchtende Kanten verraten sie. */
       G.slabs.forEach(function (s) {
         if (s.open >= 1) return;
-        const part = batcher(), g = new T.Group(), seam = own(glow(0xffd070, { transparent: true, opacity: 0.3, depthWrite: false }));
+        const part = batcher(), g = new T.Group(), seam = own(glow(s.gap ? 0x6fe0a0 : 0xffd070, { transparent: true, opacity: 0.3, depthWrite: false }));
         box(part, s.x, s.y);
         DIRS.forEach(function (d) {
           const x = s.x - d[0], y = s.y - d[1];
           if (solid(x, y)) return;
           face(part, x, y, d, s.look, true);
           const side = new T.Group(); side.position.set(s.x + 0.5 - d[0] * 0.5, 0, s.y + 0.5 - d[1] * 0.5); side.rotation.y = Math.atan2(-d[0], -d[1]); g.add(side);
-          [-0.488, 0.488].forEach((u) => mesh(boxGeo, seam, side, u, H / 2, 0.06, 0.016, H - 0.1, 0.13));
+          /* Spalt: ein dunkles Loch am Boden mit grünem Schimmer, in der Farbe des Schüchternen */
+          if (s.gap) { mesh(ballGeo, seam, side, 0, 0, 0.06, 0.23, 0.37, 0.075); mesh(ballGeo, M.dark, side, 0, 0, 0.075, 0.18, 0.31, 0.085); }
+          else [-0.488, 0.488].forEach((u) => mesh(boxGeo, seam, side, u, H / 2, 0.06, 0.016, H - 0.1, 0.13));
         });
         part.build(kinds, g);
         level.add(g);
@@ -754,6 +756,7 @@ var Render3D = (function () {
       });
       if (G.feast) addChandelier(G.feast.x, G.feast.y, true);
       if (G.light) addLightParts(G.light);
+      G.fences.forEach(addFence);
       G.items.forEach(addItem);
       G.ghosts.forEach(function (gh) { const o = makeGhost(gh.type); own(o.mat); o.gh = gh; level.add(o.g, o.books); ghostObjs.push(o); });
       animalObjs = G.animals.map(function (a) { const o = makeAnimal(a.kind); o.a = a; o.yaw = -a.dir; level.add(o.g); return o; });
@@ -1529,6 +1532,14 @@ var Render3D = (function () {
       lightObjs.push({ pose: function (t) { const k = state ? state.open : 0; g.visible = k < 1; g.position.y = -1.45 * k * k * (3 - 2 * k); mat.opacity = 0.8 + 0.15 * Math.sin(t * 3); } });
     }
 
+    /* Niedriges Gitter: Darüber sieht man hinweg, nur der Hüpfer springt darüber. */
+    function addFence(f) {
+      const g = new T.Group();
+      g.position.set(f.x + 0.5, 0, f.y + 0.5); g.rotation.y = f.alongY ? Math.PI / 2 : 0; level.add(g);
+      for (let i = -4; i <= 4; i++) { mesh(barGeo, M.gold, g, i * 0.115, 0.2, 0, 1, 0.4, 1); mesh(ballGeo, M.gold, g, i * 0.115, 0.42, 0, 0.032); }
+      [0.1, 0.32].forEach((h) => mesh(boxGeo, M.gold, g, 0, h, 0, 1, 0.03, 0.03));
+    }
+
     /* ---------- Bewegung ---------- */
 
     function clearLine(x0, y0, x1, y1) {
@@ -1565,7 +1576,7 @@ var Render3D = (function () {
 
       for (const o of ghostObjs) {
         /* Wer davonhuscht, schaut nach vorn. Sonst schauen Geister das Kind an. */
-        const to = o.gh.state === 'erschrocken' && o.gh.scare <= 0 ? -o.gh.dir : -Math.atan2(G.py - o.gh.y, G.px - o.gh.x);
+        const to = o.gh.job || (o.gh.state === 'erschrocken' && o.gh.scare <= 0) ? -o.gh.dir : -Math.atan2(G.py - o.gh.y, G.px - o.gh.x);
         o.yaw += Math.atan2(Math.sin(to - o.yaw), Math.cos(to - o.yaw)) * Math.min(1, dt * 5);
       }
 
@@ -1690,7 +1701,7 @@ var Render3D = (function () {
       const j = g.joy, up = j < 1 ? Math.sin(Math.PI * j) : 0;
       o.g.position.set(g.x, 0.05 + g.hopH + 0.03 * Math.sin(t * 2 + g.seed) + 0.25 * up, g.y);
       o.inner.rotation.y = o.yaw + (j < 1 ? 4 * Math.PI * (1 - Math.pow(1 - j, 3)) : 0);
-      o.inner.rotation.z = 0.05 * Math.sin(s * 1.7); o.inner.rotation.x = 0.06 * Math.sin(s * 2.3);
+      o.inner.rotation.z = g.hears ? 0.22 * Math.sin(t * 13) : 0.05 * Math.sin(s * 1.7); o.inner.rotation.x = 0.06 * Math.sin(s * 2.3);
       const sq = g.type === 2 ? (g.grounded && !g.friend ? 0.93 + 0.04 * Math.sin(s * 9) : 1.05) : 1 + 0.025 * Math.sin(s * 3);
       o.inner.scale.set(1 / Math.sqrt(sq), sq, 1 / Math.sqrt(sq)).multiplyScalar(1 + 0.15 * up); o.halo.scale.setScalar(1.1 + 0.9 * up);
       o.books.visible = g.giggle > 0 && !!g.shelf;
