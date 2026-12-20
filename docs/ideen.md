@@ -1,6 +1,6 @@
 # Ideen
 
-Sammlung ohne Termin. Was gebaut werden soll, kommt nach `TODO.md`.
+Sammlung ohne Termin. Was gebaut werden soll, kommt nach `TODO.md`. Gebautes wird hier gestrichen, bei Teilweisem steht nur der offene Rest.
 
 ## Leitidee
 
@@ -22,24 +22,22 @@ Nicht alles muss eine Aufgabe sein. Tiere beobachten, mit Geistern spielen, Blum
 
 ## Geister, Tiere und Belohnungen
 
-Teilweise gebaut: Geister verstecken sich, erschrecken, werden zutraulich und laufen als Freunde kurz mit. Es fehlen Patrouillen, längeres Begleiten und eine eigene Befreiungsanimation.
+Schon gebaut: Geister verstecken sich, erschrecken, werden zutraulich und laufen als Freunde kurz mit. Tiere leben in allen Welten, Truhen in Geheimräumen schalten Laternenfarben frei.
 
-- **Lebendige Geister-KI:** Geister bewegen sich eigenständig, patrouillieren, hüpfen, verstecken sich und reagieren auf Spieler und Licht.
-- **Geister als Begleiter:** Befreite Geister folgen dem Spieler, machen kleine Animationen und geben gelegentlich Hinweise.
-- **Geisterreaktionen:** Geister erschrecken beim Anleuchten, verändern ihre Stimmung und zeigen eine eigene Befreiungsanimation.
-- **Lebendige Spielwelt:** Tiere und kleine Figuren bewegen sich unabhängig durch die Level (z. B. Eichhörnchen, Igel, Enten, Schmetterlinge).
-- **Zusätzliche Tierinteraktionen:** Tiere füttern, beobachten und ihnen bei kleinen Problemen helfen.
-- **Sammelobjekte erweitern:** Magiekristalle, Schmetterlinge, besondere Blumen und versteckte Schätze als optionale Belohnungen.
-- **Geheimnisse und Schatztruhen:** Versteckte Räume, kleine Überraschungen und optionale Sammelobjekte in den Leveln.
+- **Patrouillen:** Bisher schwebt nur der Flüsterer in einfachen Levels hin und her. Auch in schwierigeren Levels und für andere Geister.
+- **Geister als Begleiter:** Freunde laufen länger als ein kurzes Stück mit, machen kleine Animationen und geben gelegentlich Hinweise.
+- **Befreiungsanimation:** Ein eigener kleiner Moment, wenn ein Geist zum Freund wird.
+- **Tierinteraktionen:** Tiere füttern und ihnen bei kleinen Problemen helfen. Bisher kann man sie nur beobachten.
+- **Sammelobjekte erweitern:** Magiekristalle, Schmetterlinge und besondere Blumen als optionale Belohnungen.
 - **Nebenaufgaben:** Kleine freiwillige Aufgaben mit Tieren und Geistern (z. B. verlorene Äpfel suchen, einen Geisterhut finden oder magische Blumen sammeln).
-- **Kosmetik und Belohnungen:** Mützen, Kleidung, Laternenfarben und kleine Lichteffekte durch Sammelobjekte freischalten.
+- **Kosmetik und Belohnungen:** Mützen, Kleidung und kleine Lichteffekte durch Sammelobjekte freischalten.
 - **Schneckenrennen:** Kleine optionale Wettrennen im Schlossgarten. Schnecken können Namen bekommen und an verschiedenen Stellen wieder auftauchen.
 - **Musikdosen:** Versteckte Musikdosen sammeln und damit ein besonderes Lied im Schloss freischalten.
 
 ## Umgebung
 
 - **Interaktive Umgebung:** Blumen zum Leuchten bringen, Pilze als Sprungflächen, Glocken aktivieren, Wasserpfützen, bewegliche Objekte und wackelige Brücken.
-- **Dynamische Umgebung:** Bewegte Blätter, Gras, Blumen, Lichtpartikel, Nebel und weitere kleine Animationen.
+- **Dynamische Umgebung:** Blätter, Gras und Blumen bewegen sich, Nebel zieht vorbei. Staub im Licht und Glühwürmchen gibt es schon.
 - **Tages- und Wettereffekte:** Leichter Regen, Wind, Nebel und unterschiedliche Lichtstimmungen als optische Abwechslung.
 
 ## Braucht Höhe im Level
@@ -51,9 +49,9 @@ Das Spiel kennt nur eine flache Karte. Diese Ideen betreffen Level-Format, Solve
 
 ## Welten
 
-- **Schlossgarten:** Heckenlabyrinth, Springbrunnen, Blumenrätsel, Tiere und versteckte Gartenwege.
-- **Keller:** Dunkle Gänge, Vorratsräume, Schlüssel, Fässer und geheime Kammern.
-- **Bibliothek:** Bewegliche Bücherregale, verzauberte Bücher, Leitern und versteckte Durchgänge.
+- **Schlossgarten:** Heckenlabyrinth, Springbrunnen und Blumenrätsel.
+- **Keller:** Vorratsräume und Fässer.
+- **Bibliothek:** Bewegliche Bücherregale, verzauberte Bücher und Leitern.
 - **Spiegelsaal:** Lichtstrahlen umlenken, Spiegel drehen und optische Rätsel lösen.
 - **Uhrenturm:** Zahnräder, bewegliche Plattformen, Pendel und Timing-Rätsel.
 - **Dachboden:** Finale Herausforderung mit mehreren kombinierten Mechaniken und dem Wächter.
@@ -68,12 +66,9 @@ Das Spiel kennt nur eine flache Karte. Diese Ideen betreffen Level-Format, Solve
 
 ## Abwechslung in den Leveln
 
-- **Geheime Räume:** Nicht jeder Raum ist auf dem direkten Weg erreichbar.
 - **Alternative Wege:** Rätsel und Hindernisse können auf unterschiedliche Arten gelöst werden.
 - **Bewegliche Hindernisse:** Drehende Plattformen, Pendel, Rollfässer und bewegliche Hecken.
 - **Umgebungsrätsel:** Licht, Wasser, Wind, Pflanzen, Spiegel und Geräusche kombinieren.
-- **Levelbewohner:** Tiere, kleine Geister und andere Figuren mit eigenen Bewegungsmustern.
-- **Optionale Herausforderungen:** Versteckte Sterne, Schatztruhen und besondere Sammelobjekte.
 - **Kleine Geschichten:** Jeder Raum soll eine eigene Überraschung oder ein kleines Erlebnis bieten.
 - **Geisterrätsel:** Jeder Levelgeist bekommt eine eigene Mechanik, die zuerst verstanden und später auch kombiniert werden muss.
 - **Geheime Abkürzungen:** Nach dem Lösen bestimmter Rätsel werden zusätzliche Wege geöffnet.
