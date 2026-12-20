@@ -20,7 +20,9 @@ var Render2D = (function () {
     keller: { style: 'keller', fog: [12, 16, 40], wall: [118, 128, 160], floor: [96, 100, 128], ceil: [46, 48, 74], amb: [0.42, 0.48, 0.9], ambient: 0.27 },
     bibliothek: { style: 'bibliothek', fog: [34, 16, 10], wall: [150, 116, 86], floor: [128, 90, 62], ceil: [64, 44, 34], amb: [0.9, 0.62, 0.48], ambient: 0.27 },
     spiegelsaal: { style: 'spiegelsaal', fog: [16, 26, 56], wall: [140, 172, 204], floor: [150, 166, 196], ceil: [52, 62, 90], amb: [0.5, 0.78, 1.0], ambient: 0.3 },
-    schlossgarten: { style: 'schlossgarten', fog: [14, 24, 50], wall: [66, 122, 66], floor: [74, 116, 66], ceil: [20, 30, 70], amb: [0.6, 0.78, 1.0], ambient: 0.36, sky: true }
+    schlossgarten: { style: 'schlossgarten', fog: [14, 24, 50], wall: [66, 122, 66], floor: [74, 116, 66], ceil: [20, 30, 70], amb: [0.6, 0.78, 1.0], ambient: 0.36, sky: true },
+    kueche: { style: 'kueche', fog: [36, 20, 12], wall: [206, 176, 132], floor: [168, 92, 62], ceil: [92, 66, 46], amb: [1.0, 0.76, 0.54], ambient: 0.3 },
+    kristallhoehle: { style: 'kristallhoehle', fog: [14, 12, 40], wall: [98, 88, 136], floor: [78, 72, 112], ceil: [44, 38, 72], amb: [0.5, 0.62, 1.0], ambient: 0.3 }
   };
   const EMIT = [255, 200, 90];
   let LAMP_COL = [1.2, 0.95, 0.65], lampGlow = [255, 205, 110];
@@ -332,6 +334,104 @@ var Render2D = (function () {
       return [base[0] * k, base[1] * k, base[2] * k];
     });
   }
+
+  /* Schlossküche */
+  function kuechenWalls(base) {
+    const wood = [120, 78, 46];
+    const plain = tile(function (x, y) {
+      const n = (hsh(x, y, 31) - 0.5) * 10;
+      if (y === 16 || y === 17) return scl(wood, y === 16 ? 1.2 : 0.85);
+      if (y < 16) return [base[0] + n, base[1] + n, base[2] + n];
+      /* Weisse Kacheln mit blauem Muster */
+      const tx = x % 8, ty = (y - 18) % 7, id = hsh(x >> 3, y - 18 < 7 ? 0 : 1, 32);
+      if (tx === 0 || ty === 6) return [150, 156, 168];
+      const d = Math.abs(tx - 4) + Math.abs(ty - 2.5);
+      if (d < 1.6 || (id > 0.5 && d > 4.4)) return [74, 112, 178];
+      return [222 + n, 226 + n, 232 + n];
+    });
+    const pans = edit(plain, function (x, y, c) {
+      if (y === 2 && x > 2 && x < 29) return [70, 72, 84];
+      for (const p of [[7, 10, 4], [16, 11, 3], [24, 9, 4]]) {
+        const d = Math.hypot(x - p[0], y - p[1]);
+        if (d <= p[2]) return d < p[2] - 1.4 ? [232, 150, 86] : [176, 96, 48];
+        if (x === p[0] && y > 2 && y < p[1]) return [104, 62, 38];
+      }
+      return c;
+    });
+    const herbs = edit(plain, function (x, y, c) {
+      for (const p of [8, 16, 24]) {
+        if (x === p && y < 5) return [150, 120, 80];
+        const w = 1 + (y - 4) * 0.4;
+        if (y >= 4 && y < 12 && Math.abs(x - p) <= w) return p === 16 ? [236, 226, 206] : scl([104, 158, 78], 0.7 + hsh(x, y, 33) * 0.5);
+      }
+      return c;
+    });
+    const oven = edit(plain, function (x, y, c) {
+      if (x < 4 || x >= 28 || y < 5) return c;
+      const in0 = x >= 9 && x < 23 && y >= 15 && (y > 19 || Math.hypot(x - 15.5, y - 20) < 7);
+      if (!in0) return ((y - 5) % 5 === 0 || (x + ((y - 5) / 5 | 0) * 4) % 8 === 0) ? [96, 62, 52] : scl([176, 92, 66], 0.85 + hsh(x >> 3, y / 5 | 0, 34) * 0.3);
+      const fire = 30 - Math.abs(x - 15.5) * 1.1 - (x % 3) * 1.5;
+      return y > 44 - fire ? (y > 48 - fire ? [255, 226, 130] : [255, 146, 50]) : [46, 24, 22];
+    });
+    return [{ t: plain, w: 52 }, { t: pans, w: 70 }, { t: herbs, w: 86 }, { t: oven, w: 100 }];
+  }
+  function kuechenFloor(base) {
+    return tile(function (x, y) {
+      const n = (hsh(x, y, 35) - 0.5) * 10;
+      if (x % 16 === 0 || y % 16 === 0) return scl(base, 0.5);
+      const k = 0.85 + hsh(x >> 4, y >> 4, 36) * 0.3;
+      return [base[0] * k + n, base[1] * k + n, base[2] * k + n];
+    });
+  }
+  /* Vorratsregal: Gläser, Krüge und Brote statt Bücher */
+  function makePantry(seed) {
+    const r = rng(seed), cols = [[206, 70, 60], [226, 160, 60], [112, 160, 84], [176, 106, 160], [222, 206, 170]];
+    const t = tile(function (x, y) { const n = (r() - 0.5) * 12; return [124 + n, 82 + n, 50 + n]; });
+    [[2, 10], [12, 21], [23, 30]].forEach(function (c, row) {
+      for (let y = c[0]; y < c[1]; y++) for (let x = 2; x < TS - 2; x++) t[y * TS + x] = pack(44, 30, 22);
+      for (let i = 0; i < 4; i++) {
+        const x0 = 3 + i * 7, top = c[1] - 6 + (r() < 0.4 ? 1 : 0), col = cols[(r() * cols.length) | 0], bread = (i + row) % 5 === 4;
+        for (let y = top; y < c[1]; y++) for (let x = x0; x < x0 + 5; x++) {
+          const k = x === x0 ? 1.25 : x === x0 + 4 ? 0.7 : 1, p = bread ? [204, 138, 70] : y === top ? [226, 220, 206] : col;
+          if (bread && y < top + 2) continue;
+          t[y * TS + x] = pack(p[0] * k, p[1] * k, p[2] * k);
+        }
+      }
+    });
+    return t;
+  }
+
+  /* Kristallhöhle */
+  const GEMS = [[96, 226, 240], [196, 130, 255], [255, 128, 200]];
+  function rockPx(x, y, base, s) {
+    const a = hsh(((x + (y >> 2)) & 31) >> 2, y >> 2, s), b = hsh(x >> 1, y >> 1, s + 1), n = (hsh(x, y, s + 2) - 0.5) * 12;
+    const k = 0.68 + a * 0.4 + b * 0.14;
+    return [base[0] * k + n, base[1] * k + n, base[2] * k + n];
+  }
+  function hoehlenWalls(base) {
+    const rock = tile((x, y) => rockPx(x, y, base, 41));
+    /* Kristalle wachsen schräg aus dem Fels: Fuss x, y, Neigung, Breite, Länge */
+    const grown = (list, gem) => edit(rock, function (x, y, c) {
+      for (const p of list) {
+        const up = p[1] - y, off = x - p[0] - up * p[2];
+        if (up < 0 || up > p[4]) continue;
+        const w = Math.min(p[3], (p[4] - up) * 0.7);
+        if (Math.abs(off) <= w) return off < -w * 0.3 ? mixc(gem, [255, 255, 255], 0.55) : off > w * 0.4 ? scl(gem, 0.62) : gem;
+      }
+      return c;
+    });
+    return [{ t: rock, w: 58 },
+      { t: grown([[16, 31, 0, 3.5, 19], [10, 31, -0.35, 2.5, 12], [22, 31, 0.4, 2.5, 13]], GEMS[0]), w: 74, shim: true },
+      { t: grown([[9, 24, -0.2, 2.5, 13], [14, 25, 0.25, 2.5, 16], [25, 31, 0.1, 2, 9]], GEMS[1]), w: 88, shim: true },
+      { t: grown([[20, 22, 0.3, 2.5, 12], [15, 23, -0.15, 2.5, 15], [5, 31, -0.1, 2, 10]], GEMS[2]), w: 100, shim: true }];
+  }
+  function hoehlenFloor(base) {
+    return tile(function (x, y) {
+      const f = hsh(x, y, 47);
+      return f > 0.994 ? GEMS[(x + y) % 3] : rockPx(x, y, base, 44);
+    });
+  }
+
   /* Nachthimmel als Rundbild: Spalte = Blickrichtung, Zeile = Höhe im Bild */
   const SKY_W = 1600, SKY_H = H / 2;
   let sky = null;
@@ -352,8 +452,10 @@ var Render2D = (function () {
     if (th.style === 'bibliothek') { walls = bibWalls(th.wall); floor = bibFloor(th.floor); ceil = bibCeil(th.ceil); }
     else if (th.style === 'spiegelsaal') { walls = spiegelWalls(th.wall); floor = spiegelFloor(); ceil = spiegelCeil(th.ceil); }
     else if (th.style === 'schlossgarten') { walls = gartenWalls(th.wall); floor = gartenFloor(th.floor); ceil = floor; sky = sky || makeSky(); }
+    else if (th.style === 'kueche') { walls = kuechenWalls(th.wall); floor = kuechenFloor(th.floor); ceil = bibCeil(th.ceil); }
+    else if (th.style === 'kristallhoehle') { walls = hoehlenWalls(th.wall); floor = hoehlenFloor(th.floor); ceil = hoehlenFloor(th.ceil); }
     else { walls = kellerWalls(th.wall); floor = kellerFloor(th.floor); ceil = kellerCeil(th.ceil); }
-    tex = { walls: walls, '#': walls[0].t, B: makeShelf(5), secret: makeSecret(walls[0].t), D: makeDoor(), E: makeExit(walls[0].t), floor: floor, ceil: ceil };
+    tex = { walls: walls, '#': walls[0].t, B: th.style === 'kueche' ? makePantry(5) : makeShelf(5), secret: makeSecret(walls[0].t), D: makeDoor(), E: makeExit(walls[0].t), floor: floor, ceil: ceil };
     ambK = th.ambient;
     ambC = th.amb;
     fogC = th.fog || [12, 16, 40];

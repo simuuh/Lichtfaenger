@@ -227,7 +227,7 @@ test('Fundstücke: in den Beispielen gibt es jedes genau einmal, und der Falter 
       assert.equal(G.isSolid(Math.floor(f.x), Math.floor(f.y)), false, ex.id);
     }
   });
-  assert.equal(seen.length, 15);
+  assert.equal(seen.length, 24);
   assert.deepEqual([...seen].sort(), GameLogic.FINDS.map((o) => o.name).sort());
 });
 

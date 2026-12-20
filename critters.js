@@ -9,7 +9,9 @@ var Critters = (function () {
     schlossgarten: ['eichhoernchen', 'igel', 'ente', 'vogel', 'gans'],
     keller: ['maus', 'spinne', 'fledermaus', 'hamster'],
     bibliothek: ['katze', 'maus', 'spinne', 'hamster'],
-    spiegelsaal: ['taube', 'katze', 'maus', 'fledermaus']
+    spiegelsaal: ['taube', 'katze', 'maus', 'fledermaus'],
+    kueche: ['maus', 'katze', 'hamster', 'spinne'],
+    kristallhoehle: ['fledermaus', 'spinne', 'maus', 'hamster']
   };
   /* speed: Tempo, shy: so nah darf das Kind kommen, rest: Pause in Sekunden,
      air: fliegt immer auf dieser Höhe, flies: flattert beim Ausweichen auf, curl: rollt sich ein */

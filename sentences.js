@@ -136,7 +136,7 @@ var SentenceLang = (function () {
       if (m) {
         var v = norm(m[2]);
         if (LT.THEMES.indexOf(v) >= 0) out.theme = v;
-        else out.warnings.push('Das Thema "' + m[2].trim() + '" kenne ich nicht. Es gibt: ' + LT.THEMES.join(', ') + '.');
+        else out.warnings.push('Das Thema "' + m[2].trim() + '" kenne ich nicht. Es gibt: ' + LT.THEME_LIST + '.');
         return;
       }
       if (/^\s*\/\//.test(line)) return;

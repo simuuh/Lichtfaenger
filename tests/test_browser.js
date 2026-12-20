@@ -105,7 +105,7 @@ async function scenario() {
 
   /* Musik passt zum Thema, M schaltet Musik und Ton um, im Menü ist es still. */
   const tones = [];
-  for (let i = 0; i < 5; i++) { lf.start(i); tones.push(lf.music() === LevelTools.parse(LevelTools.EXAMPLES[i].text).theme); }
+  for (let i = 0; i < LevelTools.EXAMPLES.length; i++) { lf.start(i); tones.push(lf.music() === LevelTools.parse(LevelTools.EXAMPLES[i].text).theme); }
   const m = () => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'm' })); return [$('muteBtn').textContent, !!lf.music()]; };
   out.music = [tones.every(Boolean), m(), m(), m()];
   localStorage.removeItem('lf_sound');
@@ -210,26 +210,43 @@ async function scenario() {
   out.chest.push(chest(), JSON.parse(localStorage.getItem('lf_tints')).have.length);
   localStorage.removeItem('lf_tints');
 
-  /* Fundstücke: alle fünf Kristalle geben die Krone. Absetzen geht, eigene Levels zählen nicht. */
+  /* Fundstücke: alle acht Kristalle geben die Krone. Absetzen geht, eigene Levels zählen nicht. */
   const crystal = () => { const it = lf.game.items.find((o) => o.type === 'M'); lf.set({ px: it.x, py: it.y }); lf.step(1 / 60); };
   $('lvltext').value = '######\n#S.M.#\n#...E#\n######'; $('edTest').click();
   await new Promise((r) => setTimeout(r, 50));
   crystal(); out.finds = [lf.game.finds, localStorage.getItem('lf_finds')];
-  for (let i = 0; i < 5; i++) { lf.start(i); crystal(); }
+  for (let i = 0; i < LevelTools.EXAMPLES.length; i++) { lf.start(i); crystal(); if (i === 6) out.early = lf.game.hat; }
   out.finds.push(lf.game.hat, $('bubbleText').textContent.includes('Kristallkrone'), $('hudFinds').textContent !== '');
   $('menuBtn').click(); out.finds.push($('toFinds').textContent); $('toFinds').click();
   out.finds.push($('findGroups').querySelectorAll('.card:not(.unknown)').length, $('findGroups').querySelectorAll('.card').length);
   $('hat-krone').click(); out.finds.push(lf.game.hat, document.activeElement.id, $('hat-krone').textContent);
   $('findsBack').click(); out.finds.push(!$('menu').hidden);
+  out.saved = JSON.parse(localStorage.getItem('lf_finds')).hats;
   localStorage.removeItem('lf_finds');
   return out;
 }
+
+/* Wer die Krone schon hatte, als es erst fünf Kristalle gab, behält sie. Die Seite startet dafür mit altem Spielstand neu. */
+async function oldSave() {
+  if (!localStorage.getItem('lf_finds')) {
+    const five = GameLogic.FINDS.filter((f) => f.kind === 'kristall').slice(0, 5).map((f) => f.name);
+    localStorage.setItem('lf_finds', JSON.stringify({ have: five, hat: 'krone' }));
+    location.reload(); await new Promise(() => 0);
+  }
+  document.getElementById('toFinds').click();
+  return [window.__lf.game.hat, document.getElementById('hat-krone').textContent, !!document.getElementById('hat-kranz')];
+}
+
+test('alter Spielstand behält den Kopfschmuck', { skip }, async () => {
+  const { result } = await play(oldSave, ['--disable-gpu', '--disable-3d-apis']);
+  assert.deepEqual(result, ['krone', 'Kristallkrone absetzen', false]);
+});
 
 test('Menü → Editor → Testen → Gewinnen, ohne WebGL in 2D', { skip }, async () => {
   const { errors, result: out } = await play(scenario, ['--disable-gpu', '--disable-3d-apis']);
   /* Three.js meldet das fehlende WebGL selbst. Alles andere ist ein Fehler. */
   assert.deepEqual(errors.filter((e) => !/WebGL/.test(e)), []);
-  assert.equal(out.examples.length, 5);
+  assert.equal(out.examples.length, 8);
   for (const e of out.examples) { assert.equal(e.playing, true); assert.equal(e.is3d, false); assert.ok(e.colors > 50, 'Bild fast leer: ' + e.colors); }
   for (const k of ['menu', 'editor', 'game', 'longPress', 'full', 'fullWin', 'won', 'backInEditor']) assert.equal(out[k], true, k + ' ' + JSON.stringify(out));
   assert.deepEqual(out.stick, [true, true, true, true, true]);
@@ -238,7 +255,8 @@ test('Menü → Editor → Testen → Gewinnen, ohne WebGL in 2D', { skip }, asy
   assert.deepEqual(out.again, ['', 'Text B', 'Text A']);
   assert.deepEqual(out.gallery, [true, 1, 9, 'Deine Geisterfreunde (1 von 9)', true, true, 'toGallery']);
   assert.deepEqual(out.chest, [true, true, false, 'rosa', '{"have":["rosa"],"use":"rosa"}', 'warm', 'Rosa', true, 1]);
-  assert.deepEqual(out.finds, [1, null, 'krone', true, true, 'Deine Fundstücke (5 von 15)', 5, 15, null, 'hat-krone', 'Kristallkrone aufsetzen', true]);
+  assert.deepEqual(out.finds, [1, null, 'krone', true, true, 'Deine Fundstücke (8 von 24)', 8, 24, null, 'hat-krone', 'Kristallkrone aufsetzen', true]);
+  assert.deepEqual([out.early, out.saved], [null, ['krone']]);
   assert.deepEqual(out.tap, [true, true, true]);
   assert.deepEqual(out.turn, [1.57, 1.57, 0.4]);
   assert.equal(out.winTitle, 'Geschafft!');

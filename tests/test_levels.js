@@ -7,7 +7,7 @@ const lvl = (...rows) => L.parse(rows.join('\n'));
 const hasError = (r, re) => { assert.equal(r.ok, false); assert.ok(r.errors.some((e) => re.test(e)), r.errors.join(' | ')); };
 
 test('alle Beispiele und die Vorlage sind lösbar und ohne Warnung', () => {
-  assert.equal(L.EXAMPLES.length, 5);
+  assert.equal(L.EXAMPLES.length, 8);
   for (const text of [...L.EXAMPLES.map((e) => e.text), L.TEMPLATE]) {
     const r = L.parse(text);
     assert.deepEqual([r.ok, r.errors, r.warnings], [true, [], []], r.name);
@@ -33,6 +33,15 @@ test('Kopfzeilen, Kommentare, Windows-Zeilenenden, Kleinbuchstaben', () => {
 test('kurze Zeilen und Leerzeichen werden zu Wand', () => {
   const r = lvl('#####', '#S.E#', '# .', '#####');
   assert.equal(r.rows[2], '##.##');
+});
+
+test('Themen mit Umlaut gehen auch', () => {
+  for (const [word, id] of [['Küche', 'kueche'], ['kueche', 'kueche'], ['Kristallhöhle', 'kristallhoehle']]) {
+    const r = lvl('Thema: ' + word, '#####', '#S.E#', '#...#', '#####');
+    assert.deepEqual([r.theme, r.warnings], [id, []]);
+  }
+  const ids = L.THEME_LIST.replace(/ü/g, 'ue').replace(/ö/g, 'oe').split(', ');
+  assert.deepEqual(ids, L.THEMES);
 });
 
 test('unbekanntes Thema gibt eine Warnung', () => {

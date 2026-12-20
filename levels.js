@@ -1,7 +1,9 @@
 'use strict';
 
 var LevelTools = (function () {
-  var THEMES = ['keller', 'bibliothek', 'spiegelsaal', 'schlossgarten'];
+  var THEMES = ['keller', 'bibliothek', 'spiegelsaal', 'schlossgarten', 'kueche', 'kristallhoehle'];
+  /* So stehen die Themen in Texten für Kinder. Umlaute sind beim Schreiben erlaubt. */
+  var THEME_LIST = 'keller, bibliothek, spiegelsaal, schlossgarten, küche, kristallhöhle';
   var DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
   var ALLOWED = '#.SEKDO*123B%TMLF';
   var ITEM_NAMES = {
@@ -116,6 +118,74 @@ var LevelTools = (function () {
         '#####.T#########',
         '################'
       ].join('\n')
+    },
+    {
+      id: 'kueche',
+      title: 'Level 5: Die Schlossküche',
+      text: [
+        'Name: Die Schlossküche',
+        'Thema: kueche',
+        '########################',
+        '#S....#....2...#......F#',
+        '#.....#.BB..BB.#.BBBB..#',
+        '#..K..#........#....1..#',
+        '#.....#.BB..BB...BBBB..#',
+        '#.....#........#.......#',
+        '###.###...*....####D####',
+        '#.....#.BB..BB.#.......#',
+        '#.L...#........#.BB.BB.#',
+        '#........O.....#...3...#',
+        '#.....#.BB..BB.#.BB.BB.#',
+        '#.....#........#.*...#E#',
+        '#####%####D#############',
+        '#####.T*##....K.....*.M#',
+        '########################'
+      ].join('\n')
+    },
+    {
+      id: 'kristallhoehle',
+      title: 'Level 6: Die Kristallhöhle',
+      text: [
+        'Name: Die Kristallhöhle',
+        'Thema: kristallhoehle',
+        '##########################',
+        '##S..####...*####....#####',
+        '#.....##..#...##...2...###',
+        '#..##.....##......##....##',
+        '##.###..####..##.####...##',
+        '##..##.####..####.###.K.##',
+        '#....#..##..##...1..######',
+        '#.L..##....##..##.......##',
+        '##...####.###.####..##...#',
+        '###D####...#...##..####..#',
+        '##...##..#....###.##.....#',
+        '#..3..#.###.F.##..#...O..#',
+        '#.K...#.####.###.###..*.##',
+        '###%###..M##...D....######',
+        '##.T*####.####.###....E###',
+        '##########################'
+      ].join('\n')
+    },
+    {
+      id: 'backstube',
+      title: 'Ausflug: Die Backstube (einfach)',
+      level: 0,
+      text: [
+        'Name: Die Backstube',
+        'Thema: kueche',
+        '################',
+        '#S.....#.......#',
+        '#......#.BB.2..#',
+        '#..BB......BB..#',
+        '#..BB..1.*.....#',
+        '#.............F#',
+        '#L.....#..BB...#',
+        '#......#.....3.#',
+        '#.O.*..#...M.#E#',
+        '####%###########',
+        '####.T##########',
+        '################'
+      ].join('\n')
     }
   ];
 
@@ -149,9 +219,9 @@ var LevelTools = (function () {
       if (m) { var nm = m[2].trim().slice(0, 40); if (nm) res.name = nm; continue; }
       m = /^\s*(thema|theme)\s*:\s*(.*)$/i.exec(line);
       if (m) {
-        var v = m[2].trim().toLowerCase();
+        var v = m[2].trim().toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue');
         if (THEMES.indexOf(v) >= 0) res.theme = v;
-        else res.warnings.push('Das Thema "' + m[2].trim() + '" kenne ich nicht. Es gibt: ' + THEMES.join(', ') + '.');
+        else res.warnings.push('Das Thema "' + m[2].trim() + '" kenne ich nicht. Es gibt: ' + THEME_LIST + '.');
         continue;
       }
       if (/^\s*\/\//.test(line) || line.trim() === '') continue;
@@ -297,7 +367,7 @@ var LevelTools = (function () {
     if (!dfs(0)) res.warnings.push('Zum Ausgang geht es nur durch eine Geheimwand (%). Das ist knifflig, aber Funki hilft beim Suchen.');
   }
 
-  return { parse: parse, EXAMPLES: EXAMPLES, TEMPLATE: TEMPLATE, THEMES: THEMES };
+  return { parse: parse, EXAMPLES: EXAMPLES, TEMPLATE: TEMPLATE, THEMES: THEMES, THEME_LIST: THEME_LIST };
 })();
 
 if (typeof module !== 'undefined') module.exports = LevelTools;

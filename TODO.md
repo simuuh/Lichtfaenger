@@ -4,6 +4,7 @@ Offene Punkte nach aktuellem Stand. Erledigtes steht in der Git-Historie und nic
 
 ## Als Nächstes, in dieser Reihenfolge
 
+- **Spieler-Lobby:** Startseite mit «Weiterspielen», Fortschritt und Einstellungen. Vorschlag: `docs/lobby.md`, wartet auf Freigabe.
 - **Geister-Designer:** Kinder gestalten eigene Geister und setzen sie in ihre Levels. Anforderung: `docs/geister-designer.md`.
 - **Ton:** Bessere Effekte. Zusätzliche Geräusche für Tiere, Geister und Umgebungsobjekte.
 

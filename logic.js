@@ -20,10 +20,12 @@ var GameLogic = (function () {
   const TINTS = [
     { id: 'warm', name: 'Warm', rgb: [255, 198, 122] }, { id: 'rosa', name: 'Rosa', rgb: [255, 120, 190] },
     { id: 'blau', name: 'Himmelblau', rgb: [110, 180, 255] }, { id: 'gruen', name: 'Grün', rgb: [120, 240, 130] },
-    { id: 'violett', name: 'Violett', rgb: [185, 125, 255] }, { id: 'regenbogen', name: 'Regenbogen', rgb: [255, 160, 160] }
+    { id: 'violett', name: 'Violett', rgb: [185, 125, 255] }, { id: 'regenbogen', name: 'Regenbogen', rgb: [255, 160, 160] },
+    { id: 'kirsch', name: 'Kirschrot', rgb: [255, 90, 90] }, { id: 'tuerkis', name: 'Türkis', rgb: [80, 235, 215] },
+    { id: 'zitrone', name: 'Zitronengelb', rgb: [240, 250, 90] }
   ];
 
-  /* Fundstücke: fünf pro Sorte. Jedes Beispiel hat von jeder Sorte eines (gleiche Reihenfolge). */
+  /* Fundstücke: acht pro Sorte. Jedes Beispiel hat von jeder Sorte eines (gleiche Reihenfolge). */
   const FIND_KIND = { M: 'kristall', L: 'blume', F: 'falter' };
   const FINDS = [
     ['kristall', 'Morgenrot', [255, 110, 120], 'Er leuchtet wie der Himmel, kurz bevor die Sonne kommt.'],
@@ -31,16 +33,25 @@ var GameLogic = (function () {
     ['kristall', 'Veilchenstein', [190, 130, 255], 'Er summt ganz leise, wenn man ihn ans Ohr hält.'],
     ['kristall', 'Moosglas', [110, 230, 140], 'Es riecht ein bisschen nach Wald.'],
     ['kristall', 'Sonnensplitter', [255, 205, 90], 'Er bleibt auch im Winter warm.'],
+    ['kristall', 'Himbeerzucker', [255, 100, 170], 'Er sieht süss aus, ist aber steinhart.'],
+    ['kristall', 'Tiefenfunkel', [90, 230, 235], 'Er hat tausend Jahre auf ein Licht gewartet.'],
+    ['kristall', 'Honigstein', [255, 175, 70], 'Er duftet nach frischem Brot.'],
     ['blume', 'Kellerglöckchen', [130, 190, 255], 'Es blüht nur, wenn jemand freundlich leuchtet.'],
     ['blume', 'Buchblüte', [255, 160, 90], 'Sie wächst zwischen alten Büchern und kennt viele Geschichten.'],
     ['blume', 'Silberlilie', [225, 230, 255], 'Sie schaut sich gern im Spiegel an.'],
     ['blume', 'Mondrose', [255, 130, 190], 'Sie ist nachts wach und schläft am Tag.'],
     ['blume', 'Wiesensternchen', [255, 225, 110], 'Es kitzelt in der Nase, wenn man daran riecht.'],
+    ['blume', 'Pfefferblume', [255, 120, 90], 'Wer an ihr riecht, muss dreimal niesen.'],
+    ['blume', 'Höhlenlaterne', [120, 235, 225], 'Sie leuchtet von selbst, wenn sie sich freut.'],
+    ['blume', 'Zuckerröschen', [255, 190, 215], 'Es streut morgens Puderzucker auf seine Blätter.'],
     ['falter', 'Kerzenfalter', [255, 180, 90], 'Er wärmt sich am liebsten an einer Laterne.'],
     ['falter', 'Seitenflatterer', [240, 220, 180], 'Seine Flügel rascheln wie Buchseiten.'],
     ['falter', 'Spiegelfalter', [140, 225, 235], 'Er hält sein Spiegelbild für seinen Bruder.'],
     ['falter', 'Mondfalter', [185, 165, 255], 'Er trinkt am liebsten Mondlicht.'],
-    ['falter', 'Tautänzer', [150, 240, 150], 'Er tanzt im Gras, bevor die Tropfen trocknen.']
+    ['falter', 'Tautänzer', [150, 240, 150], 'Er tanzt im Gras, bevor die Tropfen trocknen.'],
+    ['falter', 'Löffelflügler', [225, 190, 150], 'Er schläft am liebsten in einem Suppenlöffel.'],
+    ['falter', 'Glitzerschwinge', [170, 200, 255], 'Auf seinen Flügeln klebt Kristallstaub.'],
+    ['falter', 'Mehlmotte Flocke', [245, 240, 225], 'Sie ist in einen Mehlsack gefallen und fand es herrlich.']
   ].map((f) => ({ kind: f[0], name: f[1], rgb: f[2], text: f[3] }));
   /* Wer eine Sorte ganz hat, bekommt etwas für den Kopf. */
   const HATS = [
@@ -244,7 +255,7 @@ var GameLogic = (function () {
         map[y][x] = '.';
       } else if (FIND_KIND[c]) {
         /* hx, hy: Platz des Falters. prog: wie weit die Blume offen ist. */
-        items.push({ type: c, x: x + 0.5, y: y + 0.5, hx: x + 0.5, hy: y + 0.5, taken: false, prog: 0, seed: Math.random() * 6, find: FINDS.filter((f) => f.kind === FIND_KIND[c])[names[c]++ % 5] });
+        items.push({ type: c, x: x + 0.5, y: y + 0.5, hx: x + 0.5, hy: y + 0.5, taken: false, prog: 0, seed: Math.random() * 6, find: ((list) => list[names[c]++ % list.length])(FINDS.filter((f) => f.kind === FIND_KIND[c])) });
         findTotal++;
         map[y][x] = '.';
       } else if (c === '1' || c === '2' || c === '3') {

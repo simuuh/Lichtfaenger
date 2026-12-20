@@ -50,6 +50,7 @@ async function scenario() {
   }
   lf.start(3); lf.step(1 / 60); out.animals = [lf.view().info().animals, lf.game.animals.length];
   out.garden = { is3d: lf.is3d(), colors: colors(), planes: lf.view().info().mirrors };
+  out.more = [5, 6].map((i) => { lf.start(i); lf.step(1 / 60); return { is3d: lf.is3d(), colors: colors(), torches: lf.view().info().torches }; });
   /* Ein Tipp auf einen Geist lässt ihn reden, daneben passiert nichts. Ein Tipp auf den Text schliesst ihn. */
   const tapGhost = function (cv) {
     const gh = lf.game.ghosts[0];
@@ -64,7 +65,7 @@ async function scenario() {
   };
   lf.start(4); lf.step(0.1); out.tap = tapGhost($('screen3d'));
   /* Geheimwand in jedem Thema und in 2D öffnen */
-  out.slabs = [['mittel', 0], ['mittel', 1], ['mittel', 2], ['mittel', 3], ['niedrig', 1]].map(([q, i]) => {
+  out.slabs = [['mittel', 0], ['mittel', 1], ['mittel', 2], ['mittel', 3], ['mittel', 5], ['mittel', 6], ['niedrig', 1]].map(([q, i]) => {
     LevelTools.EXAMPLES[0].text = ['Thema: keller', '########', '#S..%.*#', '#...####', '#E..####', '########'].join('\n');
     lf.quality(q); lf.start(i);
     const s = lf.slabs()[0], flat = i === 0 || i === 1;
@@ -97,10 +98,11 @@ test('alle Themen in 3D, Umschalten, Spiegel nur auf «Hoch»', { skip }, async 
   assert.ok(r.mirrors.hoch.most >= 1 && r.mirrors.hoch.most <= 2, JSON.stringify(r.mirrors));
   assert.equal(r.mirrors.mittel.most, 0);
   assert.ok(r.animals[0] >= 4); assert.equal(r.animals[0], r.animals[1]);
-  for (const v of [r.mirrors.hoch, r.mirrors.mittel, r.garden]) { assert.equal(v.is3d, true); assert.ok(v.colors > 300, 'Bild fast leer: ' + JSON.stringify(v)); }
+  for (const v of [r.mirrors.hoch, r.mirrors.mittel, r.garden, ...r.more]) { assert.equal(v.is3d, true); assert.ok(v.colors > 300, 'Bild fast leer: ' + JSON.stringify(v)); }
   assert.deepEqual(r.tap, [true, true, true]);
   assert.deepEqual(r.crash, [1, false, true, true, false, false, true]);
-  assert.deepEqual(r.slabs, [1, 1, 1, 1, 1]);
+  assert.deepEqual(r.slabs, [1, 1, 1, 1, 1, 1, 1]);
+  assert.ok(r.more.every((v) => v.torches >= 4), JSON.stringify(r.more));
   assert.ok(r.mirrors.hoch.planes > 3); assert.equal(r.garden.planes, 0);
   assert.ok(r.library.colors > 300, 'Bibliothek fast leer, Farben: ' + r.library.colors);
   assert.ok(r.info[1].geometries <= r.info[0].geometries + 5, 'Speicher wächst: ' + JSON.stringify(r.info));
@@ -115,9 +117,9 @@ async function brightness() {
   const c = document.createElement('canvas'); c.width = 32; c.height = 18;
   const g = c.getContext('2d', { willReadFrequently: true });
   lf.quality('hoch');
-  for (let n = 0; n < 240; n++) {
-    if (n % 60 === 0) lf.start(n / 60);
-    const at = [[8.5, 6.5], [8.5, 6.5], [10.5, 5.5], [10.5, 6.5]][(n / 60) | 0];
+  for (let n = 0; n < 360; n++) {
+    if (n % 60 === 0) lf.start([0, 1, 2, 3, 5, 6][n / 60]);
+    const at = [[8.5, 6.5], [8.5, 6.5], [10.5, 5.5], [10.5, 6.5], [9.5, 3.5], [3.5, 7.5]][(n / 60) | 0];
     lf.set({ px: at[0], py: at[1], ang: n * 0.21 - 0.9, light: n % 2 });
     lf.step(1 / 30);
     g.drawImage(document.getElementById('screen3d'), 0, 0, 32, 18);

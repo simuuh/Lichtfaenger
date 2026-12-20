@@ -5,13 +5,15 @@
    Karte (x, y) liegt in 3D auf (x, z), y zeigt nach oben, ein Feld ist 1 gross. */
 var Render3D = (function () {
   /* Themen mit fertigem 3D-Look. Alle anderen zeigt game.js in 2D. */
-  const THEMES = ['keller', 'bibliothek', 'spiegelsaal', 'schlossgarten'];
+  const THEMES = ['keller', 'bibliothek', 'spiegelsaal', 'schlossgarten', 'kueche', 'kristallhoehle'];
   /* h: Raumhöhe, core: Wand hinter den Steinen, sky/ground: Grundlicht von oben und unten */
   const STYLES = {
     keller: { h: 1.6, fog: 0x0a0c1c, density: 0.11, sky: 0x8a94cc, ground: 0x2e2a40, hemi: 0.8, core: 0x2b2d42, arch: 0x8088a6, stone: 0x99a0bd },
     bibliothek: { h: 2.2, fog: 0x100a10, density: 0.1, sky: 0x9a8cb8, ground: 0x33262c, hemi: 0.75, core: 0x241a18, arch: 0x5e4436, stone: 0x7c5c48 },
     spiegelsaal: { h: 2.5, fog: 0x0c1226, density: 0.075, sky: 0xa8b8e8, ground: 0x4a5272, hemi: 1.15, core: 0x2c3858, arch: 0xb4c2dc, stone: 0xd8aa4c },
-    schlossgarten: { h: 1.5, fog: 0x14203e, density: 0.065, sky: 0x8ca6e8, ground: 0x24382c, hemi: 0.85, moon: 0.9, core: 0x16301e, arch: 0x2c5a34, stone: 0x3f7a42 }
+    schlossgarten: { h: 1.5, fog: 0x14203e, density: 0.065, sky: 0x8ca6e8, ground: 0x24382c, hemi: 0.85, moon: 0.9, core: 0x16301e, arch: 0x2c5a34, stone: 0x3f7a42 },
+    kueche: { h: 2, fog: 0x160d0a, density: 0.085, sky: 0xc8b49c, ground: 0x4a3226, hemi: 0.85, core: 0x4a3626, arch: 0x9a7250, stone: 0xb05c42 },
+    kristallhoehle: { h: 1.9, fog: 0x0c0a20, density: 0.085, sky: 0x8c90d8, ground: 0x342c58, hemi: 0.85, core: 0x2c2746, arch: 0x4c4470, stone: 0x6c64a0 }
   };
   const ARCH_R = 0.42, ARCH_Y = 0.88; /* Bogen: Radius und Höhe des Ansatzes */
   const CHUNK = 8;
@@ -230,6 +232,20 @@ var Render3D = (function () {
     const leafGeo = new T.IcosahedronGeometry(1, 0), bladeGeo = new T.ConeGeometry(1, 1, 3); bladeGeo.translate(0, 0.5, 0);
     const poleGeo = cyl(0.016, 0.024, 1.1, 8), glassGeo = cyl(0.062, 0.044, 0.13, 6), roofGeo = new T.ConeGeometry(0.095, 0.07, 6);
     M.glass = glow(0xffdc90);
+    /* Schlossküche: blau bemalte Kacheln, Kupfer, Glut */
+    M.tiles = toon(0xffffff, { map: painted(128, 96, function (g) {
+      g.fillStyle = '#8f98ac'; g.fillRect(0, 0, 128, 96);
+      for (let j = 0; j < 3; j++) for (let i = 0; i < 4; i++) {
+        const x = i * 32, y = j * 32;
+        g.fillStyle = '#e4e8f0'; g.fillRect(x + 1, y + 1, 30, 30);
+        for (let k = 0; k < 4; k++) { g.save(); g.translate(x + 16, y + 16); g.rotate(k * Math.PI / 2 + ((i + j) % 2) * Math.PI / 4); oval(g, '#4a74b4', 0, -6, 2.4, 5); oval(g, '#7a9ccc', 12, 12, 2, 2); g.restore(); }
+      }
+    }) });
+    M.copper = toon(0xd87a42, { emissive: 0x9a4418, emissiveIntensity: 0.3 });
+    M.ember = glow(0xff7a28);
+    /* Kristallhöhle: drei leuchtende Farben */
+    const GEMS = [0x58dcf0, 0xb47cff, 0xff78c0];
+    GEMS.forEach((c, i) => { M['gem' + i] = toon(c, { emissive: c, emissiveIntensity: 0.4 }); });
     let skyDome = null;
     function makeSkyDome() {
       const tex = painted(2048, 1024, function (g, w, h) {
@@ -624,10 +640,11 @@ var Render3D = (function () {
       unload();
       style = STYLES[parsed.theme] || STYLES.keller; H = style.h;
       const library = style === STYLES.bibliothek, hall = style === STYLES.spiegelsaal, garden = style === STYLES.schlossgarten;
+      const kitchen = style === STYLES.kueche, cave = style === STYLES.kristallhoehle;
       moonLight.intensity = style.moon || 0;
       if (garden && !skyDome) skyDome = makeSkyDome();
       if (skyDome) skyDome.visible = garden;
-      flies.visible = garden; flyHome.length = 0; flyGeo.attributes.position.array.fill(-99);
+      flies.visible = garden || cave; flyHome.length = 0; flyGeo.attributes.position.array.fill(-99);
       probeAt = hall ? 2 : 0;
       scene.background.setHex(style.fog); scene.fog.color.setHex(style.fog); scene.fog.density = style.density;
       sky.color.setHex(style.sky); sky.groundColor.setHex(style.ground); sky.intensity = style.hemi;
@@ -647,7 +664,7 @@ var Render3D = (function () {
 
       for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
         if (solid(x, y)) continue;
-        if (library) libraryFloor(bt, x, y, solid); else if (hall) marbleFloor(bt, x, y); else if (garden) lawn(bt, x, y, solid); else floorAndCeiling(bt, x, y);
+        if (library) libraryFloor(bt, x, y, solid); else if (hall) marbleFloor(bt, x, y); else if (garden) lawn(bt, x, y, solid); else if (kitchen) kitchenFloor(bt, x, y, solid); else if (cave) caveFloor(bt, x, y, solid); else floorAndCeiling(bt, x, y);
 
         for (const d of DIRS) {
           const nx = x + d[0], ny = y + d[1];
@@ -676,13 +693,13 @@ var Render3D = (function () {
           if (f.kind === 'B') {
             /* Schmalseite einer Regalreihe: Holz statt Bücher */
             const row = at(nx + d[0], ny + d[1]) === 'B' && at(nx + t[0], ny + t[1]) !== 'B' && at(nx - t[0], ny - t[1]) !== 'B';
-            if (row) shelfEnd(place); else { shelf(place, nx, ny, d); if (library && !slab && hash(x, y, 90) < 0.3) bookPile(bt, f); }
+            if (row) shelfEnd(place); else if (kitchen) pantry(place, nx, ny, d); else { shelf(place, nx, ny, d); if (library && !slab && hash(x, y, 90) < 0.3) bookPile(bt, f); }
             return;
           }
           const same = (k) => { const ax = x + t[0] * k, ay = y + t[1] * k; return !solid(ax, ay) && solid(ax + d[0], ay + d[1]) && at(ax + d[0], ay + d[1]) !== 'B'; };
           f.wide = same(-1) && same(1);
           f.mirror = hall && !slab && f.kind === '#' && at(x, y) !== 'D' && at(x, y) !== 'E' && !solid(x + f.n[0], y + f.n[1]) && (same(-1) || same(1)) && (t[0] ? x : y) % 2 === 0;
-          if (library) panels(place, f); else if (hall) marbleWall(place, f); else if (garden) hedge(place, f); else bricks(place, f, !slab && same(-1), !slab && same(1));
+          if (library) panels(place, f); else if (hall) marbleWall(place, f); else if (garden) hedge(place, f); else if (kitchen) kitchenWall(place, f); else if (cave) rocks(place, f); else bricks(place, f, !slab && same(-1), !slab && same(1));
       }
       if (hall) buildMirrors(faces);
       if (garden) plantTrees(bt, at, boxes);
@@ -692,15 +709,17 @@ var Render3D = (function () {
         if (f.kind !== '#' || f.mirror || hash(f.x, f.y, 50 + f.n[0] * 2 + f.n[1]) > 0.45 || torches.length >= 40) return;
         if (at(f.x, f.y) !== '.' || solid(f.x + f.n[0], f.y + f.n[1])) return;
         if (torches.some((o) => Math.hypot(o.x - f.cx, o.y - f.cy) < 3.6)) return;
-        if (library || hall) addSconce(f); else if (garden) addLampPost(f); else addTorch(f);
+        if (library || hall) addSconce(f); else if (garden) addLampPost(f); else if (cave) addCrystals(f); else if (kitchen) { if (hash(f.x, f.y, 62) < 0.6) addOven(f); else addSconce(f); } else addTorch(f);
       });
       if (library || hall) addChandeliers(solid, hall);
       if (library) decorate(faces, solid);
+      if (kitchen) furnish(faces, solid);
 
       const kinds = {
         stone: { geo: stoneGeo, mat: M.tint }, box: { geo: boxGeo, mat: M.tint }, wall: { geo: boxGeo, mat: M.tint, cast: true },
         arch: { geo: archGeo(H), mat: M.tint, cast: true }, paper: { geo: sheetGeo, mat: M.paper },
-        marble: { geo: sheetGeo, mat: M.marble }, frame: { geo: frameGeo, mat: M.gold }, leaf: { geo: leafGeo, mat: M.tint }, blade: { geo: bladeGeo, mat: M.tint }
+        marble: { geo: sheetGeo, mat: M.marble }, frame: { geo: frameGeo, mat: M.gold }, leaf: { geo: leafGeo, mat: M.tint }, blade: { geo: bladeGeo, mat: M.tint }, tiles: { geo: sheetGeo, mat: M.tiles },
+        jar: { geo: jarGeo, mat: M.tint }, gem0: { geo: gemGeo, mat: M.gem0 }, gem1: { geo: gemGeo, mat: M.gem1 }, gem2: { geo: gemGeo, mat: M.gem2 }
       };
       bt.build(kinds);
       /* Geheimwände: eigene Gruppe, damit sie im Boden versinken können. Leuchtende Kanten verraten sie. */
@@ -1062,6 +1081,145 @@ var Render3D = (function () {
       lightsrc.push({ x: f.cx + f.n[0] * 0.34, y: f.cy + f.n[1] * 0.34, h: 1.2, color: 0xffbc70, k: 4, seed: o.seed, torch: o });
     }
 
+    /* ---------- Schlossküche ---------- */
+
+    const jarGeo = cyl(0.5, 0.5, 1, 10), FOOD = [0xc04a3c, 0xd89a3a, 0x7a9c50, 0xa8629c, 0xd8c8a0];
+    function kitchenFloor(bt, x, y, solid) {
+      tmpO.position.set(x + 0.5, -0.06, y + 0.5); tmpO.rotation.set(0, 0, 0); tmpO.scale.set(1, 0.06, 1);
+      bt.add('box', x, y, shade(0x4a2c20, 1));
+      for (let i = 0; i < 4; i++) {
+        tmpO.position.set(x + 0.25 + (i % 2) * 0.5, -0.02, y + 0.25 + (i >> 1) * 0.5); tmpO.rotation.set(-Math.PI / 2, 0, 0); tmpO.scale.set(0.485, 0.485, 0.02);
+        bt.add('stone', x, y, shade(((i % 2) + (i >> 1)) % 2 ? 0xa85c40 : 0xbc7450, 0.75 + hash(x * 2 + i % 2, y * 2 + (i >> 1), 1) * 0.28));
+      }
+      /* Helle Decke mit dunklen Balken */
+      tmpO.position.set(x + 0.5, H + 0.03, y + 0.5); tmpO.rotation.set(0, 0, 0); tmpO.scale.set(1, 0.06, 1);
+      bt.add('box', x, y, shade(0x9a7e5e, 0.85));
+      [0.25, 0.75].forEach((v) => { tmpO.position.set(x + 0.5, H - 0.05, y + v); tmpO.scale.set(1.001, 0.1, 0.11); bt.add('box', x, y, shade(0x5c3c28, 0.9 + hash(0, y * 2 + v, 3) * 0.2)); });
+      /* Mehlsäcke und Äpfel in den Ecken */
+      const a = DIRS.slice(0, 1).concat(DIRS.slice(2, 3)).find((d) => solid(x + d[0], y)), b = [DIRS[1], DIRS[3]].find((d) => solid(x, y + d[1]));
+      if (!a || !b || G.map[y][x] !== '.' || hash(x, y, 310) > 0.6) return;
+      const cx = x + 0.5 + a[0] * 0.33, cy = y + 0.5 + b[1] * 0.33;
+      if (hash(x, y, 311) < 0.5) {
+        clump(bt, x, y, cx, 0.1, cy, 0.13, 0.13, 0.12, 312, shade(0xd8c4a0, 1)); clump(bt, x, y, cx, 0.24, cy, 0.05, 0.06, 0.05, 316, shade(0xc4ac84, 1));
+      } else {
+        tmpO.position.set(cx, 0.06, cy); tmpO.rotation.set(0, 0, 0); tmpO.scale.set(0.26, 0.12, 0.26); bt.add('box', x, y, shade(0x7a5232, 1));
+        for (let i = 0; i < 5; i++) clump(bt, x, y, cx + (hash(x, y, 320 + i) - 0.5) * 0.17, 0.14, cy + (hash(x, y, 326 + i) - 0.5) * 0.17, 0.045, 0.045, 0.045, 332 + i * 4, shade(i % 3 ? 0xc8403a : 0x8cb04a, 1));
+      }
+    }
+
+    function kitchenWall(place, f) {
+      const wood = shade(0x74492c, 0.95);
+      place(0, H / 2, 1, H, 0.02, shade(0xcaa878, 0.9 + hash(f.x, f.y, 4) * 0.06), 'box');
+      place(0, 0.46, 1, 0.8, 1, shade(0xffffff, 0.92), 'tiles');
+      place(0, 0.04, 1, 0.08, 0.08, wood, 'box'); place(0, 0.87, 1, 0.05, 0.1, wood, 'box'); place(0, H - 0.05, 1, 0.1, 0.12, wood, 'box');
+    }
+
+    /* Vorratsregal mit Gläsern und Broten */
+    function pantry(place, nx, ny, d) {
+      const wood = shade(0x7a5234, 0.9), rows = 4, step = (H - 0.06) / rows;
+      place(0, H / 2, 1, H, 0.02, shade(0x3a2618, 1), 'box');
+      for (let i = 0; i <= rows; i++) place(0, 0.03 + i * step, 1, 0.045, 0.22, wood, 'box');
+      [-0.48, 0.48].forEach((u) => place(u, H / 2, 0.05, H, 0.22, wood, 'box'));
+      for (let r = 0; r < rows; r++) for (let i = 0; i < 5; i++) {
+        const s = r * 5 + i + (d[0] * 3 + d[1]) * 50 + 200, k = hash(nx, ny, s), u = -0.36 + i * 0.18, v = 0.055 + r * step;
+        if (k < 0.12) continue;
+        if (k > 0.8) { place(u, v + 0.06, 0.09, 0.06, 0.1, shade(0xc8864a, 0.95), 'leaf'); continue; }
+        const h = 0.17 + hash(nx, ny, s + 400) * 0.1;
+        place(u, v + h / 2, 0.13, h, 0.19, shade(FOOD[(hash(nx, ny, s + 800) * 5) | 0], 0.95), 'jar'); place(u, v + h + 0.015, 0.11, 0.035, 0.17, shade(0xe8dcc0, 0.9), 'jar');
+      }
+    }
+
+    /* Gemauerter Herd mit Feuer. Er gibt Licht wie eine Fackel. */
+    const stones = {}, toon4 = (c) => stones[c] || (stones[c] = toon(c));
+    function addOven(f) {
+      const g = new T.Group(), brick = toon4(0x8e5844), pale = toon4(0xa87a60); g.position.set(f.cx, 0, f.cy); g.rotation.y = f.ry; level.add(g);
+      mesh(boxGeo, brick, g, 0, 0.15, 0.1, 0.86, 0.3, 0.2);
+      [-0.33, 0.33].forEach((u) => mesh(boxGeo, brick, g, u, 0.5, 0.1, 0.2, 0.42, 0.2));
+      mesh(boxGeo, pale, g, 0, 0.76, 0.11, 0.9, 0.12, 0.24); mesh(boxGeo, brick, g, 0, (0.8 + H) / 2, 0.07, 0.5, H - 0.8, 0.14);
+      mesh(boxGeo, M.dark, g, 0, 0.5, 0.03, 0.47, 0.42, 0.02); mesh(boxGeo, M.ember, g, 0, 0.31, 0.1, 0.36, 0.02, 0.1);
+      [-0.08, 0.07].forEach((u) => { const l = mesh(stickGeo, M.wood, g, u, 0.335, 0.11, 1.3); l.rotation.z = Math.PI / 2 + u; });
+      const flames = [-0.11, 0, 0.11].map((u, i) => flame(g, u, 0.35, 0.1, i === 1 ? 1.35 : 1));
+      mesh(ballGeo, M.copper, g, 0.27, 0.87, 0.11, 0.085, 0.07, 0.085); mesh(ballGeo, M.copper, g, 0.27, 0.94, 0.11, 0.018);
+      const h = halo(0xff9a48, 0.95, 0.4); h.position.set(0, 0.45, 0.22); g.add(h);
+      const o = { g: g, flames: flames, halo: h, bright: 0.4, x: f.cx, y: f.cy, seed: 0.1 + hash(f.x, f.y, 60) * 9 };
+      torches.push(o);
+      lightsrc.push({ x: f.cx + f.n[0] * 0.36, y: f.cy + f.n[1] * 0.36, h: 0.8, color: 0xffb880, k: 2.4, seed: o.seed, torch: o });
+    }
+
+    /* Kupferpfannen, Knoblauch und Kräuter an der Wand, dazu Fenster am Rand */
+    function furnish(faces, solid) {
+      faces.forEach(function (f) {
+        if (f.kind !== '#' || G.map[f.y][f.x] !== '.' || solid(f.x + f.n[0], f.y + f.n[1])) return;
+        if (!far(torches, f.cx, f.cy, 0.9) || !far(decor, f.cx, f.cy, 1.3) || decor.length >= 40) return;
+        const k = hash(f.x, f.y, 70 + f.n[0] * 2 + f.n[1]);
+        if (f.edge && k < 0.25) { addWindow(f); return; }
+        const g = new T.Group(); g.position.set(f.cx, 0, f.cy); g.rotation.y = f.ry; level.add(g);
+        mesh(boxGeo, M.iron, g, 0, 1.6, 0.07, 0.8, 0.025, 0.025);
+        [-0.27, 0, 0.27].forEach(function (u, i) {
+          if (k < 0.65) {
+            const r = 0.1 + 0.025 * ((i + 1) % 2);
+            mesh(boxGeo, M.wood, g, u, 1.5, 0.07, 0.022, 0.2, 0.016); mesh(ballGeo, M.copper, g, u, 1.4 - r, 0.06, r, r, 0.035); mesh(ballGeo, fur(0xf0a060), g, u, 1.4 - r, 0.082, r * 0.72, r * 0.72, 0.02);
+          } else for (let j = 0; j < 4; j++) {
+            if (i === 1) mesh(ballGeo, fur(0xeee2cc), g, u + (j % 2 ? 0.025 : -0.025), 1.5 - j * 0.07, 0.07, 0.04, 0.036, 0.036);
+            else { const l = mesh(leafGeo, fur(j % 2 ? 0x5c8c44 : 0x78a850), g, u + (j - 1.5) * 0.035, 1.46, 0.07, 0.03, 0.13, 0.025); l.rotation.z = (j - 1.5) * 0.2; }
+          }
+        });
+        decor.push({ g: g, x: f.cx, y: f.cy });
+      });
+    }
+
+    /* ---------- Kristallhöhle ---------- */
+
+    const ROCKS = [0x6a6294, 0x5a5484, 0x787098, 0x504a78];
+    const rock = (x, y, s, k) => shade(ROCKS[(hash(x, y, s) * 4) | 0], k * (0.8 + hash(x, y, s + 1) * 0.35));
+    /* Liegende Platte: nur um die Hochachse gedreht, sonst steht sie schräg wie eine Scherbe. */
+    function plate(bt, x, y, px, py, pz, w, h, seed, color) {
+      tmpO.position.set(px, py, pz); tmpO.rotation.set(0, hash(x, y, seed) * 6, 0); tmpO.scale.set(w, h, w); bt.add('leaf', x, y, color);
+    }
+    function caveFloor(bt, x, y, solid) {
+      if (G.map[y][x] === '.' && flyHome.length < FLIES && hash(x, y, 300) < 0.4) flyHome.push({ x: x + 0.5, y: y + 0.5, s: hash(x, y, 301) });
+      tmpO.position.set(x + 0.5, -0.04, y + 0.5); tmpO.rotation.set(0, 0, 0); tmpO.scale.set(1, 0.06, 1); bt.add('box', x, y, shade(0x4c466c, 0.9));
+      for (let i = 0; i < 4; i++) plate(bt, x, y, x + 0.25 + (i % 2) * 0.5, -0.02, y + 0.25 + (i >> 1) * 0.5, 0.28 + hash(x, y, 20 + i) * 0.08, 0.035, 30 + i, rock(x, y, 50 + i * 2, 0.85));
+      tmpO.position.set(x + 0.5, H + 0.06, y + 0.5); tmpO.rotation.set(0, 0, 0); tmpO.scale.set(1, 0.06, 1); bt.add('box', x, y, shade(0x342e52, 1));
+      for (let i = 0; i < 3; i++) plate(bt, x, y, x + hash(x, y, 60 + i), H + 0.02, y + hash(x, y, 64 + i), 0.36, 0.12, 70 + i, rock(x, y, 84 + i * 2, 0.6));
+      /* Tropfsteine, kurz genug, dass die Kamera darunter durchpasst */
+      for (let i = 0; i < 3; i++) if (hash(x, y, 92 + i) < 0.6) {
+        tmpO.position.set(x + 0.15 + hash(x, y, 96 + i) * 0.7, H, y + 0.15 + hash(x, y, 100 + i) * 0.7); tmpO.rotation.set(Math.PI, i, 0); tmpO.scale.set(0.05, 0.16 + hash(x, y, 104 + i) * 0.2, 0.05);
+        bt.add('blade', x, y, rock(x, y, 108 + i * 2, 0.95));
+      }
+      /* Kleine Kristalle am Rand */
+      const side = DIRS.find((d) => solid(x + d[0], y + d[1]));
+      if (side && hash(x, y, 120) < 0.3) for (let i = 0; i < 3; i++) {
+        tmpO.position.set(x + 0.5 + side[0] * 0.36 + side[1] * (i - 1) * 0.09, 0.05, y + 0.5 + side[1] * 0.36 + side[0] * (i - 1) * 0.09);
+        tmpO.rotation.set((i - 1) * 0.3 * side[0], 0, (i - 1) * 0.3); tmpO.scale.set(0.026, i === 1 ? 0.12 : 0.075, 0.026);
+        bt.add('gem' + ((hash(x, y, 121) * 3) | 0), x, y);
+      }
+    }
+
+    function rocks(place, f) {
+      const s = (f.n[0] * 2 + f.n[1] + 3) * 500, r = (i) => hash(f.x, f.y, s + i);
+      for (let j = 0; j < 5; j++) for (let i = 0; i < 4; i++) {
+        const k = j * 4 + i, w = 0.2 + r(k + 40) * 0.08;
+        place(-0.39 + i * 0.26 + (r(k) - 0.5) * 0.1, 0.12 + j * H / 5 + (r(k + 20) - 0.5) * 0.12, w, w * 1.1, 0.07 + r(k + 60) * 0.08, rock(f.x * 5 + i, f.y * 5 + j, s + 80, 0.75 + j * 0.04), 'leaf', r(k + 100) * 6);
+      }
+      if (r(130) > 0.4) return;
+      const u = (r(131) - 0.5) * 0.5, v = 0.5 + r(132) * 0.9, kind = 'gem' + ((r(133) * 3) | 0);
+      for (let i = 0; i < 5; i++) { const a = (i - 2) * 0.45; place(u - Math.sin(a) * 0.13, v + Math.cos(a) * 0.13, 0.04, i === 2 ? 0.22 : 0.15, 0.2, undefined, kind, a); }
+    }
+
+    /* Grosse Kristallgruppe als Lichtquelle */
+    function addCrystals(f) {
+      const g = new T.Group(), c = (hash(f.x, f.y, 63) * 3) | 0; g.position.set(f.cx, 0, f.cy); g.rotation.y = f.ry; level.add(g);
+      [[0, 0.3, 0.16, 0.075, 0.42, 0], [-0.15, 0.2, 0.17, 0.055, 0.28, 0.35], [0.16, 0.22, 0.16, 0.06, 0.31, -0.32], [-0.06, 0.12, 0.25, 0.04, 0.17, 0.2], [0.09, 0.1, 0.26, 0.036, 0.15, -0.25]].forEach(function (p) {
+        const m = mesh(gemGeo, M['gem' + c], g, p[0], p[1], p[2], p[3], p[4], p[3]); m.rotation.z = p[5];
+      });
+      const h = halo(GEMS[c], 1.5, 0.5); h.position.set(0, 0.4, 0.2); g.add(h);
+      const o = { g: g, flames: [], halo: h, steady: true, bright: 0.45, x: f.cx, y: f.cy, seed: 0.1 + hash(f.x, f.y, 60) * 9 };
+      torches.push(o);
+      /* steady: Kristalle leuchten ruhig und flackern nicht. */
+      lightsrc.push({ x: f.cx + f.n[0] * 0.4, y: f.cy + f.n[1] * 0.4, h: 0.75, color: GEMS[c], k: 4, seed: 0, steady: true, torch: o });
+    }
+
     /* ---------- Keller ---------- */
 
     /* Mauersteine im Verband. left, right: Die Wand geht dort gerade weiter. */
@@ -1416,7 +1574,7 @@ var Render3D = (function () {
         o.g.position.y = 0.26 + 0.04 * Math.sin(t * 3 + o.it.seed); o.s.rotation.y = t * 1.6 + o.it.seed;
       }
       for (const o of torches) {
-        const k = 1 + 0.13 * Math.sin(t * 11 + o.seed) + 0.08 * Math.sin(t * 23 + o.seed * 3);
+        const k = o.steady ? 1 + 0.12 * Math.sin(t * 1.5 + o.seed) : 1 + 0.13 * Math.sin(t * 11 + o.seed) + 0.08 * Math.sin(t * 23 + o.seed * 3);
         o.flames.forEach(function (f, i) {
           const q = 1 + (k - 1) * (i % 2 ? -1 : 1);
           f.a.scale.set(f.s, f.s * q, f.s); f.b.scale.set(f.s * 0.6, f.s * 0.65 * (2 - q), f.s * 0.6); f.a.rotation.z = 0.12 * Math.sin(t * 7 + o.seed + i);
@@ -1425,7 +1583,7 @@ var Render3D = (function () {
       }
       for (const l of wallLights) {
         const s = l.userData.src;
-        const flicker = s && s.torch ? 1 + 0.1 * Math.sin(t * 11 + s.seed) + 0.06 * Math.sin(t * 23 + s.seed * 3) : 1;
+        const flicker = s && s.torch && !s.steady ? 1 + 0.1 * Math.sin(t * 11 + s.seed) + 0.06 * Math.sin(t * 23 + s.seed * 3) : 1;
         l.intensity = s ? l.userData.k * s.k * flicker : 0;
       }
       for (const d of doors) {

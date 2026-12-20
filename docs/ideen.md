@@ -57,9 +57,9 @@ Das Spiel kennt nur eine flache Karte. Diese Ideen betreffen Level-Format, Solve
 ### Neue mögliche Welten
 
 - **Gewächshaus:** Riesige Pflanzen, Ranken, fleischfressende Blumen und Pflanzrätsel.
-- **Schlossküche:** Rollende Töpfe, Mehlwolken, lebendige Küchenutensilien und ein frecher Küchengeist.
+- **Schlossküche** (Thema und zwei Levels gebaut): Rollende Töpfe, Mehlwolken, lebendige Küchenutensilien und ein frecher Küchengeist.
 - **Alter Spielplatz:** Schaukeln, Wippen, Karussell und lustige Geisterspiele.
-- **Kristallhöhle:** Leuchtende Kristalle, unterirdische Seen und Lichtreflexionen.
+- **Kristallhöhle** (Thema und ein Level gebaut): Unterirdische Seen und Lichtreflexionen.
 - **Wintergarten:** Schnee, Eisflächen, Schneemänner und gefrorene Lichtquellen.
 
 ## Abwechslung in den Leveln

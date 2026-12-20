@@ -153,9 +153,11 @@
 
   const FINDS = GameLogic.FINDS, HATS = GameLogic.HATS;
   const SORT = { kristall: ['Magiekristall', 'Magiekristalle'], blume: ['Leuchtblume', 'Leuchtblumen'], falter: ['Leuchtfalter', 'Leuchtfalter'] };
-  let newFinds = [], box = { have: [], hat: null };
+  let newFinds = [], box = { have: [], hats: [], hat: null };
   const ofKind = (kind) => FINDS.filter((f) => f.kind === kind), has = (f) => box.have.indexOf(f.name) >= 0;
   const complete = (kind) => ofKind(kind).every(has);
+  /* Ein Kopfschmuck bleibt, auch wenn später neue Fundstücke dazukommen. */
+  const earned = (hat) => box.hats.indexOf(hat.id) >= 0;
   function useHat(id) {
     box.hat = id; G.setHat(id);
     try { localStorage.setItem('lf_finds', JSON.stringify(box)); } catch (e) { /* egal */ }
@@ -163,17 +165,19 @@
   try {
     const o = JSON.parse(localStorage.getItem('lf_finds') || 'null');
     if (o && Array.isArray(o.have)) box.have = FINDS.map((f) => f.name).filter((n) => o.have.indexOf(n) >= 0);
+    /* Ältere Spielstände kennen «hats» nicht. Damals gab es fünf Fundstücke pro Sorte. */
+    box.hats = HATS.filter((h) => (o && Array.isArray(o.hats) ? o.hats.indexOf(h.id) >= 0 : ofKind(h.kind).slice(0, 5).every(has))).map((h) => h.id);
     const h = o && HATS.find((t) => t.id === o.hat);
-    if (h && complete(h.kind)) box.hat = h.id;
+    if (h && earned(h)) box.hat = h.id;
   } catch (e) { /* egal */ }
   G.setHat(box.hat);
   /* In die Sammlung kommen nur Fundstücke aus den Beispielen, wie bei den Laternenfarben. */
   function foundThing(it) {
     const f = it.find, isNew = source === 'example' && !has(f);
     if (isNew) { box.have.push(f.name); newFinds.push(f.name); useHat(box.hat); }
-    if (isNew && complete(f.kind)) {
-      const h = HATS.find((o) => o.kind === f.kind);
-      useHat(h.id);
+    const h = HATS.find((o) => o.kind === f.kind);
+    if (isNew && complete(f.kind) && !earned(h)) {
+      box.hats.push(h.id); useHat(h.id);
       G.say('Funki', f.name + '! Jetzt hast du alle ' + SORT[f.kind][1] + '. Dafür bekommst du etwas für den Kopf: ' + h.name + '!', 7000);
     } else G.say('Funki', SORT[f.kind][0] + ' «' + f.name + '»! ' + f.text, 5500);
   }
@@ -186,7 +190,7 @@
     HATS.forEach(function (hat) {
       const kind = hat.kind, n = ofKind(kind).filter(has).length, ul = el('ul');
       all.append(el('h3', SORT[kind][1] + ' (' + n + ' von ' + ofKind(kind).length + ')', 'sort'));
-      if (n === ofKind(kind).length) {
+      if (earned(hat)) {
         const b = el('button', hat.name + (box.hat === hat.id ? ' absetzen' : ' aufsetzen')); b.id = 'hat-' + hat.id;
         b.addEventListener('click', function () { useHat(box.hat === hat.id ? null : hat.id); renderFinds(); $(b.id).focus(); });
         all.append(b);
@@ -675,7 +679,7 @@
       box.appendChild(b);
     };
     if (edMode === 'saetze') SentenceLang.EXAMPLES.forEach(function (e) { add('Vorlage: ' + e.title, e.text, st); });
-    else LevelTools.EXAMPLES.forEach(function (e, i) { add('Vorlage: Level ' + (i + 1), e.text, ta); });
+    else LevelTools.EXAMPLES.forEach(function (e) { add('Vorlage: ' + e.title.replace(/^.*?: /, ''), e.text, ta); });
   }
 
   function setMode(m) {
@@ -744,7 +748,7 @@
   function legend() {
     const box = $('legend');
     const rows = [
-      ['#', 'Wand'], ['B', 'Bücherregal'], ['%', 'Geheimwand'], ['.', 'Boden'], ['S', 'Start'], ['E', 'Ausgang'], ['K', 'Schlüssel'],
+      ['#', 'Wand'], ['B', 'Regal'], ['%', 'Geheimwand'], ['.', 'Boden'], ['S', 'Start'], ['E', 'Ausgang'], ['K', 'Schlüssel'],
       ['D', 'Tür'], ['O', 'Öl'], ['*', 'Stern'], ['T', 'Truhe'], ['M', 'Magiekristall'], ['L', 'Leuchtblume'], ['F', 'Leuchtfalter'], ['1', 'Flüsterer'], ['2', 'Hüpfer'], ['3', 'Schüchterner']
     ];
     rows.forEach(function (r) {

@@ -40,6 +40,24 @@ const Music = (function () {
         'A5:2 F#5:2 D5:2 F#5:2 | G5:3 F#5:1 E5:2 D5:2 | E5:6 C#5:2 | A4:4 -:4 |' +
         'B4:2 D5:2 G5:4 | F#5:3 E5:1 D5:4 | E5:2 G5:2 B5:2 G5:2 | A5:6 -:2 |' +
         'F#5:2 B5:2 D6:2 B5:2 | B5:3 A5:1 G5:4 | E5:2 A5:2 G5:2 E5:2 | D5:6 -:2'
+    },
+    /* Fröhliches Klappern mit Töpfen und Löffeln */
+    kueche: {
+      bpm: 108, steps: 8, lead: 'pluck', echo: 0.15, pattern: [0, 2, null, 1, 0, 2, null, 3],
+      chords: 'C F G C Am F G G F C G Am F G C C',
+      melody: 'C5:1 E5:1 G5:2 E5:2 C5:2 | A5:2 F5:2 C5:2 F5:2 | B4:1 D5:1 G5:2 F5:2 D5:2 | E5:4 C5:2 -:2 |' +
+        'C5:1 E5:1 A5:2 E5:2 C5:2 | F5:2 A5:2 C6:2 A5:2 | G5:3 F5:1 D5:2 B4:2 | G4:4 -:4 |' +
+        'A5:2 C6:1 A5:1 F5:2 A5:2 | G5:2 E5:2 C5:4 | D5:1 D5:1 G5:2 B5:2 G5:2 | A5:4 E5:4 |' +
+        'F5:2 A5:1 F5:1 C5:2 F5:2 | D5:2 G5:2 F5:2 D5:2 | E5:2 G5:1 E5:1 C5:4 | C5:4 -:4'
+    },
+    /* Tropfen und Funkeln tief unter dem Schloss */
+    kristallhoehle: {
+      bpm: 66, steps: 8, lead: 'bell', echo: 0.45, pattern: [0, null, 2, 3, null, 1, 2, null],
+      chords: 'Em C G D Em Am Bm Bm C G Am Em C D Em Em',
+      melody: 'B4:4 E5:4 | G5:6 E5:2 | D5:4 B5:4 | A5:6 -:2 |' +
+        'G5:4 B5:4 | C6:4 A5:4 | F#5:4 D5:4 | B4:4 -:4 |' +
+        'E5:4 G5:4 | B5:4 D5:4 | C5:2 E5:2 A5:4 | G5:6 -:2 |' +
+        'E5:2 G5:2 C6:4 | A5:4 F#5:4 | E5:8 | -:8'
     }
   };
 

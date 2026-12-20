@@ -2,7 +2,7 @@
 
 Gewaltfreies Doom-artiges Browserspiel für Kinder ab 8. Das Laternenkind und Funki (Glühwurm) laufen durch ein dunkles Schloss und machen Geister durch Anleuchten zu Freunden. Kein Schiessen, kein Tod, kein Game Over.
 
-Offene Aufgaben: `TODO.md`. Anforderung Geister-Designer: `docs/geister-designer.md`.
+Offene Aufgaben: `TODO.md`. Anforderung Geister-Designer: `docs/geister-designer.md`. Vorschlag Lobby: `docs/lobby.md`.
 
 ## Projektstruktur
 
@@ -31,7 +31,7 @@ Statische Seite ohne Build und Framework. `index.html` muss per Doppelklick lauf
 
 ## Level-Format
 
-`#` Wand, `B` Bücherregal (Wand), `.` Boden, `S` Start, `E` Ausgang, `K` Schlüssel, `D` Tür, `O` Öl, `*` Stern, `T` Truhe, `M` Magiekristall, `L` Leuchtblume, `F` Leuchtfalter, `1` Flüsterer, `2` Hüpfer, `3` Schüchterner, `%` Geheimwand. Optional `Name:` und `Thema:` (keller, bibliothek, spiegelsaal, schlossgarten). Höchstens 40x40 Felder. Jede Tür verbraucht einen Schlüssel, der Solver prüft, ob der Ausgang erreichbar ist.
+`#` Wand, `B` Bücherregal (Wand), `.` Boden, `S` Start, `E` Ausgang, `K` Schlüssel, `D` Tür, `O` Öl, `*` Stern, `T` Truhe, `M` Magiekristall, `L` Leuchtblume, `F` Leuchtfalter, `1` Flüsterer, `2` Hüpfer, `3` Schüchterner, `%` Geheimwand. Optional `Name:` und `Thema:` (keller, bibliothek, spiegelsaal, schlossgarten, küche, kristallhöhle, intern `kueche` und `kristallhoehle`). In der Küche sieht `B` wie ein Vorratsregal aus. Höchstens 40x40 Felder. Jede Tür verbraucht einen Schlüssel, der Solver prüft, ob der Ausgang erreichbar ist.
 
 Satz-Sprache, wird ins Zeichen-Format übersetzt:
 
@@ -61,7 +61,8 @@ Verbindungen: `Gang` (offen), `Tür` (Schlüssel), `Geheimgang` (Geheimwand).
 - Galerie (`lf_friends`): neun Geister aus `GameLogic.FRIENDS`. Jedes Beispiel beginnt mit anderen Namen.
 - Anzeige oben links im Bild: Laterne (Antippen schaltet hell/normal, Ring zeigt das Öl), dann Schlüssel, Freunde, Sterne, Fundstücke. Auf Touchgeräten steuert ein Joystick (`G.stick`). Auf dem Handy nur quer und gleich im Vollbild, im Hochformat pausiert das Spiel (`UPRIGHT`).
 - Truhen öffnen sich, wenn man davorsteht, und sind danach leer. Jedes Beispiel schaltet seine Laternenfarbe frei (`GameLogic.TINTS`, `lf_tints`, Taste L), eigene Levels geben nur Glitzer und Öl. Die Farbe ändert nur das Aussehen.
-- Fundstücke (`GameLogic.FINDS`, `lf_finds`): Kristalle hebt man auf, Blumen blühen im Licht auf, Falter fliegen zum Licht. Jedes Beispiel hat von jeder Sorte genau eines, eigene Levels zählen nicht für die Sammlung. Eine volle Sorte gibt Kopfschmuck (`GameLogic.HATS`, `G.hat`), nur fürs Aussehen.
+- Fundstücke (`GameLogic.FINDS`, `lf_finds`): Kristalle hebt man auf, Blumen blühen im Licht auf, Falter fliegen zum Licht. Jedes Beispiel hat von jeder Sorte genau eines, eigene Levels zählen nicht für die Sammlung. Eine volle Sorte gibt Kopfschmuck (`GameLogic.HATS`, `G.hat`), nur fürs Aussehen. Verdienter Kopfschmuck bleibt (`hats` in `lf_finds`), auch wenn neue Fundstücke dazukommen.
+- Neues Beispiel: immer hinten an `EXAMPLES` anhängen, dazu je ein Kristall, eine Blume und ein Falter in `FINDS` und eine Farbe in `TINTS`, gleiche Reihenfolge.
 - Neuer Freund: `g.joy` läuft von 0 bis 1, solange feiert er an Ort und Stelle (Drehung, Lichtring, Sterne). Danach läuft er mit.
 - Tiere haben keinen Einfluss auf das Spiel: Niemand stösst an sie.
 - Funki (`G.funki.mood`): jagt Schmetterlinge, erschrickt vor Tieren, sitzt bei Stillstand auf dem Kopf (Ego-Sicht: auf der Laterne) und schläft ein. Seine Suchhilfe geht immer vor.
