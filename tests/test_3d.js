@@ -74,6 +74,14 @@ async function scenario() {
     lf.keys.up = false;
     return s.open;
   });
+  /* Ein Fehler beim Zeichnen: Das Spiel läuft in 2D weiter, auch im nächsten Level. Ganz am Schluss, 3D ist danach aus. */
+  lf.quality('mittel'); lf.start(0);
+  const log = console.error; let seen = 0; console.error = () => { seen++; };
+  lf.view().render = lf.view().warm = () => { throw new Error('Probe'); };
+  for (let i = 1; i < 6; i++) lf.frame(i * 20);
+  console.error = log;
+  out.crash = [seen, lf.is3d(), lf.state().playing, $('loading').hidden, $('screen').hidden];
+  lf.start(1); lf.frame(200); out.crash.push(lf.is3d(), lf.state().playing);
   return out;
 }
 
@@ -91,6 +99,7 @@ test('alle Themen in 3D, Umschalten, Spiegel nur auf «Hoch»', { skip }, async 
   assert.ok(r.animals[0] >= 4); assert.equal(r.animals[0], r.animals[1]);
   for (const v of [r.mirrors.hoch, r.mirrors.mittel, r.garden]) { assert.equal(v.is3d, true); assert.ok(v.colors > 300, 'Bild fast leer: ' + JSON.stringify(v)); }
   assert.deepEqual(r.tap, [true, true, true]);
+  assert.deepEqual(r.crash, [1, false, true, true, false, false, true]);
   assert.deepEqual(r.slabs, [1, 1, 1, 1, 1]);
   assert.ok(r.mirrors.hoch.planes > 3); assert.equal(r.garden.planes, 0);
   assert.ok(r.library.colors > 300, 'Bibliothek fast leer, Farben: ' + r.library.colors);

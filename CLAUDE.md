@@ -25,7 +25,7 @@ Statische Seite ohne Build und Framework. `index.html` muss per Doppelklick lauf
 
 - Spielregeln gehören in `logic.js`. Renderer lesen den Zustand `G` nur und liefern `load`, `tick`, `render` und `project` (Kartenpunkt → Stelle im Bild, für das Antippen).
 - Spiegelsaal: echte Spiegel (`Reflector`) nur auf «Hoch», höchstens zwei zugleich, sonst `M.mirror` mit einem Rundbild des Saals.
-- Grafikstufen (Taste G, `lf_quality`): Hoch (Bloom, feine Schatten), Mittel, Niedrig (2D). Ohne WebGL automatisch 2D. Ruckelt es, schaltet das Spiel herunter, ausser die Stufe wurde selbst gewählt.
+- Grafikstufen (Taste G, `lf_quality`): Hoch (Bloom, feine Schatten), Mittel, Niedrig (2D). Ohne WebGL oder bei einem Fehler in 3D automatisch 2D (`drop3d`). Ruckelt es, schaltet das Spiel herunter, ausser die Stufe wurde selbst gewählt.
 - 3D: Die Anzahl Lichter bleibt fest, sonst übersetzt die Grafikkarte alle Shader neu. Wandlichter rechnen ihre Schatten nur bei Änderungen neu (`shadow.needsUpdate`).
 - Shader: keine ungültigen Zahlen (zum Beispiel `pow` mit negativer Basis). Bloom macht daraus ein schwarzes Bild, und nur auf echten Grafikkarten.
 

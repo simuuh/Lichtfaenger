@@ -218,14 +218,26 @@
     } catch (e) { no3d = true; }
     return view3d;
   }
+  /* Geht in 3D etwas schief, spielt das Kind in 2D weiter. */
+  function drop3d(e) {
+    console.error(e);
+    no3d = true; view3d = null;
+    showView();
+  }
   function showView() {
     const want = quality !== 'niedrig' && Render3D.THEMES.indexOf(current.theme) >= 0 ? get3d() : null;
     if (active !== (want ? canvas3d : canvas)) exitLock();
     view = want || view2d;
     active = want ? canvas3d : canvas;
     canvas.hidden = !!want; canvas3d.hidden = !want;
-    if (want) want.setQuality(quality);
-    view.load(current);
+    try {
+      if (want) want.setQuality(quality);
+      view.load(current);
+    } catch (e) {
+      if (!want) throw e;
+      drop3d(e);
+      return;
+    }
     /* Beim ersten Mal braucht die Grafikkarte etwas Zeit. Solange zeigt das Spiel die Ladeanzeige. */
     const key = current.theme + quality;
     waitFrames = want && !warmed[key] ? 3 : 0;
@@ -340,14 +352,18 @@
     G.update(dt);
     if (playing) { view.tick(dt); view.render(); }
   }
+  /* Ein Fehler in einem Bild darf die Schleife nicht anhalten, sonst bleibt das Bild bis zum Neuladen schwarz. */
   function frame(ts) {
+    requestAnimationFrame(frame);
+    try { drawFrame(ts); } catch (e) { if (view === view2d) console.error(e); else drop3d(e); }
+  }
+  function drawFrame(ts) {
     const dt = Math.min(0.05, (ts - last) / 1000 || 0.016);
     if (playing) watchSpeed((ts - last) / 1000);
     last = ts;
     if (waitFrames > 0 && !$('game').hidden) {
       /* Erst muss die Anzeige auf dem Bildschirm sein, dann wird vorbereitet. */
       if (--waitFrames === 0) { view.warm(); $('loading').hidden = true; }
-      requestAnimationFrame(frame);
       return;
     }
     if (playing && UPRIGHT.matches) G.releaseKeys();
@@ -357,7 +373,6 @@
     } else if (G.map.length && !$('game').hidden) {
       view.render();
     }
-    requestAnimationFrame(frame);
   }
 
   /* ---------- Eingabe ---------- */
@@ -564,7 +579,7 @@
     loadLevel(parsed);
     playMusic();
     updateHud();
-    $('screen').scrollIntoView({ block: 'nearest' });
+    active.scrollIntoView({ block: 'nearest' });
   }
 
   function backToMenu() {
