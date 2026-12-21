@@ -93,3 +93,23 @@ test('winziges Level ohne Platz für Tiere', () => {
   assert.deepEqual(G.animals, []);
   G.update(0.1);
 });
+
+test('Tiere gehen nicht übereinander denselben Weg und ruhen nie auf demselben Feld', () => {
+  const layer = (a) => { const K = Critters.KINDS[a.kind]; return K.hangs ? null : K.air ? 'luft' : 'boden'; };
+  L.EXAMPLES.forEach((ex, i) => {
+    const G = load(i), run = new Map();
+    for (let n = 0; n < 120 * 60; n++) {
+      /* Das Kind scheucht sie auf: Auf der Flucht nahmen früher alle denselben Weg. */
+      if (n % 180 === 0) { const a = G.animals[(n / 180) % G.animals.length]; G.px = Math.floor(a.x) + 0.5; G.py = Math.floor(a.y) + 0.5; }
+      G.update(1 / 60);
+      /* Sich kurz zu kreuzen ist in Ordnung, zusammen in dieselbe Richtung gehen oder zusammen sitzen nicht. */
+      G.animals.forEach((a, p) => G.animals.slice(0, p).forEach((b, q) => {
+        if (!layer(a) || layer(a) !== layer(b)) return;
+        const key = p + ':' + q, together = a.path.length && b.path.length ? Math.cos(a.dir - b.dir) > 0.5 : !a.path.length && !b.path.length,
+          close = together && Math.hypot(a.cx - b.cx, a.cy - b.cy) < 0.3;
+        run.set(key, close ? (run.get(key) || 0) + 1 : 0);
+        assert.ok(run.get(key) < 30, ex.id + ': ' + a.kind + ' und ' + b.kind + ' eine halbe Sekunde lang übereinander');
+      }));
+    }
+  });
+});

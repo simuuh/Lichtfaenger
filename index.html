@@ -164,7 +164,7 @@ body.touch #help .steps .forTouch{display:block}
 <li><kbd>H</kbd>: mit dem Geist vor dir reden, <kbd>B</kbd>: nächsten Freund als Begleiter rufen, <kbd>R</kbd>: letzten Text nochmals zeigen</li>
 <li><kbd>V</kbd>: Schulterblick oder Ego-Sicht, <kbd>T</kbd>: Tempo, <kbd>M</kbd>: Musik und Ton, <kbd>G</kbd>: Grafik</li>
 <li><kbd>F</kbd>: Vollbild, <kbd>Esc</kbd>: Pause</li>
-<li>Maus: Klick ins Bild, dann drehst du dich mit der Maus. Mit Esc gibst du sie wieder frei.</li>
+<li>Maus: Klick ins Bild, dann drehst du dich mit der Maus. Die rechte Maustaste schaltet die Laterne hell oder normal. Mit Esc gibst du sie wieder frei.</li>
 </ul></details>
 <details class="forTouch"><summary>Alles mit dem Finger</summary>
 <ul>
@@ -358,7 +358,7 @@ body:has(#game.full){overflow:hidden}
 <canvas id="screen3d" width="960" height="540" aria-label="Spielansicht" hidden></canvas>
 <div class="hud">
 <div class="lampBox">
-<button id="lampBtn" aria-pressed="false" aria-label="Helles Licht" title="Laterne hell oder normal (1, 2)"><svg viewBox="0 0 68 68" aria-hidden="true">
+<button id="lampBtn" aria-pressed="false" aria-label="Helles Licht" title="Laterne hell oder normal (1, 2 oder rechte Maustaste)"><svg viewBox="0 0 68 68" aria-hidden="true">
 <circle cx="34" cy="34" r="30" fill="none" stroke="#3a3a66" stroke-width="6"/>
 <circle id="oilRing" cx="34" cy="34" r="30" fill="none" stroke="#ffcf6b" stroke-width="6" pathLength="100" stroke-dasharray="100 100" transform="rotate(-90 34 34)"/>
 <path class="rays" d="M15 34h4M49 34h4M19 22l3 2M49 22l-3 2M19 46l3-2M49 46l-3-2" stroke="#ffe9a8" stroke-width="2.5" stroke-linecap="round"/>

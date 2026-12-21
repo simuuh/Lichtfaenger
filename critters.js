@@ -69,11 +69,33 @@ var Critters = (function () {
     }
     if (OUTSIDE.indexOf(theme) >= 0) for (let i = 0; i < Math.min(5, Math.ceil(free.length / 25)); i++) { const c = spot(); if (c) add('schmetterling', c); }
 
+    /* Tiere am Boden und Tiere in der Luft stören sich nicht, Spinnen hängen für sich. */
+    const sharesFloor = (a, b) => b !== a && !KINDS[b.kind].hangs && !KINDS[a.kind].air === !KINDS[b.kind].air;
+    /* Jedes Ziel gehört einem Tier allein: Ist dort schon eines oder geht eines hin, ist das Feld vergeben. */
+    const taken = (a, x, y) => list.some(function (b) {
+      if (!sharesFloor(a, b)) return false;
+      const to = b.path.length ? b.path[b.path.length - 1] : [Math.floor(b.cx), Math.floor(b.cy)];
+      return to[0] === x && to[1] === y;
+    });
+    /* Sitzt dort ein anderes? Dann geht man aussen herum, nur auf der Flucht nicht. */
+    const sits = (a, x, y) => list.some((b) => sharesFloor(a, b) && !b.path.length && Math.floor(b.cx) === x && Math.floor(b.cy) === y);
+    /* Geht dicht vor diesem Tier ein anderes in dieselbe Richtung, lässt es ihm den Vortritt. */
+    function behind(a) {
+      const p = a.path[0], dx = p[0] + 0.5 - a.cx, dy = p[1] + 0.5 - a.cy, d = Math.hypot(dx, dy);
+      if (d < 0.001) return false;
+      return list.some(function (b, i) {
+        if (!sharesFloor(a, b) || !b.path.length || Math.hypot(b.cx - a.cx, b.cy - a.cy) > 0.6) return false;
+        if ((Math.cos(b.dir) * dx + Math.sin(b.dir) * dy) / d < 0.9) return false;
+        const ahead = ((b.cx - a.cx) * dx + (b.cy - a.cy) * dy) / d;
+        return ahead > 0.02 || (ahead > -0.02 && i < list.indexOf(a));
+      });
+    }
+
     /* Läuft zu einem Feld in der Nähe. away: möglichst weit weg vom Kind und nicht an ihm vorbei. */
     function go(a, px, py, away) {
       const cx = Math.floor(a.cx), cy = Math.floor(a.cy);
-      const area = world.flood(cx, cy, away ? (x, y) => Math.hypot(x + 0.5 - px, y + 0.5 - py) < 1 : null);
-      const near = area.cells.filter((c) => { const k = area.dist(c[0], c[1]); return k > 0 && k <= (away ? 6 : 4); });
+      const area = world.flood(cx, cy, away ? (x, y) => Math.hypot(x + 0.5 - px, y + 0.5 - py) < 1 : (x, y) => sits(a, x, y));
+      const near = area.cells.filter((c) => { const k = area.dist(c[0], c[1]); return k > 0 && k <= (away ? 6 : 4) && !taken(a, c[0], c[1]); });
       if (!near.length) return false;
       let to = near[Math.floor(rnd() * near.length)];
       if (away) {
@@ -86,8 +108,10 @@ var Critters = (function () {
     }
     /* Die Katze kommt manchmal zu Besuch und setzt sich zum Kind. */
     function visit(a, px, py) {
-      const p = world.flood(Math.floor(a.cx), Math.floor(a.cy)).path(Math.floor(px), Math.floor(py));
+      const p = world.flood(Math.floor(a.cx), Math.floor(a.cy), (x, y) => sits(a, x, y)).path(Math.floor(px), Math.floor(py));
       if (!p || p.length < 2 || p.length > 7) return false;
+      const to = p[p.length - 2];
+      if (taken(a, to[0], to[1])) return false;
       a.path = p.slice(0, -1);
       return true;
     }
@@ -129,7 +153,7 @@ var Critters = (function () {
         if (!K.air && !K.flies) a.h = 0.16 * Math.sin(Math.PI * a.hop / 0.5);
         if (K.curl) {
           a.curl += ((d < K.shy ? 1 : 0) - a.curl) * ease;
-          if (d < K.shy) { a.moving = false; continue; }
+          if (d < K.shy) { a.moving = false; a.path = []; continue; }
         } else if (d < K.shy && !a.hurry && a.think <= 0) {
           /* Erst auf die Feldmitte zurück, dann los: So schneidet kein Tier eine Wandecke. */
           a.think = 0.5;
@@ -139,7 +163,7 @@ var Critters = (function () {
           if ((K.visits && rnd() < 0.5 && visit(a, px, py)) || go(a, px, py, false)) center(a);
           else a.wait = 2;
         }
-        a.moving = a.path.length > 0;
+        a.moving = a.path.length > 0 && !behind(a);
         if (a.moving) {
           step(a, K.speed * (a.hurry ? 1.7 : 1), dt);
           a.phase += dt * (6 + K.speed * 6);

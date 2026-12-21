@@ -75,12 +75,12 @@ Verbindungen: `Gang` (offen), `Tür` (Schlüssel), `Geheimgang` (Geheimwand), `G
 - Ton (Taste M, `lf_sound`): alles, nur Geräusche, aus. Geräusche melden ihren Ort (`emit('sound', name, ort)`), hinter Wänden klingen sie dumpf. Nie ist ein Geräusch die einzige Information. Probehören: `tools/hoerprobe.html`. Musik läuft nur im Spiel, im Gewinnbild leiser.
 - Antippen (oder Taste H): Freunde erzählen nochmals, bei anderen hilft Funki.
 - Galerie (`lf_friends`): neun Geister aus `GameLogic.FRIENDS`. Jedes Beispiel beginnt mit anderen Namen.
-- Anzeige oben links im Bild: Laterne (Antippen schaltet hell/normal, Ring zeigt das Öl), dann Schlüssel, Freunde, Sterne, Fundstücke. Auf Touchgeräten steuert ein Joystick (`G.stick`). Auf dem Handy nur quer und gleich im Vollbild, im Hochformat pausiert das Spiel (`UPRIGHT`).
+- Anzeige oben links im Bild: Laterne (Antippen oder rechte Maustaste schaltet hell/normal, Ring zeigt das Öl), dann Schlüssel, Freunde, Sterne, Fundstücke. Auf Touchgeräten steuert ein Joystick (`G.stick`). Auf dem Handy nur quer und gleich im Vollbild, im Hochformat pausiert das Spiel (`UPRIGHT`).
 - Truhen öffnen sich, wenn man davorsteht, und sind danach leer. Jedes Beispiel schaltet seine Laternenfarbe frei (`GameLogic.TINTS`, `lf_tints`, Taste L), eigene Levels geben nur Glitzer und Öl. Die Farbe ändert nur das Aussehen.
 - Fundstücke (`GameLogic.FINDS`, `lf_finds`): Kristalle hebt man auf, Blumen blühen im Licht auf, Falter fliegen zum Licht. Jedes Beispiel hat von jeder Sorte genau eines, eigene Levels zählen nicht für die Sammlung. Eine volle Sorte gibt Kopfschmuck (`GameLogic.HATS`, `G.hat`), nur fürs Aussehen. Verdienter Kopfschmuck bleibt (`hats` in `lf_finds`), auch wenn neue Fundstücke dazukommen.
 - Neues Beispiel: immer hinten an `EXAMPLES` anhängen, mit `photo` und Bild, dazu je ein Kristall, eine Blume und ein Falter in `FINDS` und eine Farbe in `TINTS`, gleiche Reihenfolge.
 - Neuer Freund: `g.joy` läuft von 0 bis 1, solange feiert er an Ort und Stelle (Drehung, Lichtring, Sterne). Danach läuft er mit.
-- Tiere haben keinen Einfluss auf das Spiel: Niemand stösst an sie. Tippt man sie an, geben sie einen Laut und laufen weg oder bleiben (`Critters.poke`).
+- Tiere haben keinen Einfluss auf das Spiel: Niemand stösst an sie. Untereinander teilen sie weder Ziel noch Weg (`taken`, `behind`). Tippt man sie an, geben sie einen Laut und laufen weg oder bleiben (`Critters.poke`).
 - Funki (`G.funki.mood`): jagt Schmetterlinge, erschrickt vor Tieren, sitzt bei Stillstand auf dem Kopf (Ego-Sicht: auf der Laterne) und schläft ein. Seine Suchhilfe geht immer vor.
 
 ## Konventionen

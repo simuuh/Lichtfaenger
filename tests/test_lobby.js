@@ -111,7 +111,7 @@ test('Lobby: Weiterspielen, Seiten, Umkleide, Einstellungen, Spielstände', { sk
   assert.deepEqual(r.search, ['Weiter suchen', 'Die Schlossküche', '✓Geschafft. Noch zu finden: 1\u00a0Geist']);
 });
 
-/* Die Figur in 3D teilt sich den Renderer mit dem Spiel. */
+/* Die Figur in 3D teilt sich den Renderer mit dem Spiel. Mit wenig Bewegung: Auch das stehende Bild muss der Grafikstufe folgen. */
 async function in3d() {
   const $ = (id) => document.getElementById(id), lf = window.__lf, out = {};
   window.requestAnimationFrame = () => 0;
@@ -126,7 +126,7 @@ async function in3d() {
   return out;
 }
 test('Lobby in 3D, Wechsel ins Spiel und zurück, «Niedrig» in 2D', { skip }, async () => {
-  const { errors, result: r } = await play(in3d, ['--ignore-gpu-blocklist', '--enable-unsafe-swiftshader']);
+  const { errors, result: r } = await play(in3d, ['--ignore-gpu-blocklist', '--enable-unsafe-swiftshader', '--force-prefers-reduced-motion']);
   assert.deepEqual(errors, []);
   const sharp = [true, false, true];
   assert.deepEqual([r.lobby, r.back, r.again], [sharp, sharp, sharp]);

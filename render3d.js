@@ -1555,7 +1555,7 @@ var Render3D = (function () {
         /* Die Tür schwingt vom Kind weg. */
         if (!d.dir) d.dir = ((G.px - d.x - 0.5) * Math.sin(d.turn) + (G.py - d.y - 0.5) * Math.cos(d.turn)) > 0 ? 1 : -1;
         if (d.open < 1) moved = true;
-        d.open = Math.min(1, d.open + dt * 1.3);
+        d.open = Math.min(1, d.open + dt * 0.9); /* so lange, wie sie knarrt */
       }
       if (slabObjs.some((o) => o.s.moving && o.g.visible)) moved = true;
       const gone = G.items.reduce((n, it) => n + (it.taken ? 1 : 0), 0);

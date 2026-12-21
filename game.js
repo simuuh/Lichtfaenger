@@ -353,6 +353,7 @@
     quality = q;
     $('gfxBtn').textContent = 'Grafik: ' + QUALITY[q];
     if (current && !$('game').hidden) showView();
+    lobby.redraw(); /* Mit wenig Bewegung steht das Bild der Lobby sonst still. */
   }
   function keepQuality(q) {
     chosen = true; setQuality(q);
@@ -611,11 +612,16 @@
     if (a && ahead(a) < 3) G.pet(a); else G.note('Hier ist gerade niemand vor dir.');
   }
 
+  function toggleLamp() { G.setLight(G.lightLvl ? 0 : 1); updateHud(); }
+
+  let mouseTold = false;
   let drag = null, dragId = null, moved = 0, locked = false;
   function exitLock() { try { if (document.pointerLockElement) document.exitPointerLock(); } catch (x) { /* egal */ } }
   document.addEventListener('pointerlockchange', function () {
     locked = document.pointerLockElement === active;
-    $('mouseHint').textContent = locked ? 'Maus-Steuerung an. Esc beendet sie.' : 'Klick ins Bild: Maus-Steuerung. Oder mit gedrückter Maustaste ziehen.';
+    $('mouseHint').textContent = locked ? 'Maus-Steuerung an. Rechte Maustaste: Laterne hell oder normal. Esc beendet sie.' : 'Klick ins Bild: Maus-Steuerung. Oder mit gedrückter Maustaste ziehen.';
+    /* Im Vollbild sieht man den Text unter dem Bild nicht. Einmal sagen reicht. */
+    if (locked && !mouseTold) { mouseTold = true; G.note('Rechte Maustaste: Laterne hell oder normal', 4000); }
   });
   document.addEventListener('pointerlockerror', function () {
     locked = false;
@@ -626,6 +632,8 @@
   }
   [canvas, canvas3d].forEach(function (canvas) {
   canvas.addEventListener('pointerdown', function (e) {
+    /* Bei Maus-Steuerung ist kein Mauszeiger da, der den Laternenknopf treffen könnte. Darum die rechte Taste. */
+    if (e.pointerType === 'mouse' && e.button) { if (e.button === 2 && playing) toggleLamp(); return; }
     /* Nur ein Finger dreht. Ein zweiter im Bild ändert nichts. */
     if (drag !== null && e.pointerId !== dragId) return;
     drag = e.clientX; dragId = e.pointerId; moved = 0;
@@ -1052,7 +1060,7 @@
     $('muteBtn').addEventListener('click', cycleSound);
     $('muteBtn').textContent = SOUND[sound];
     $('helperBtn').addEventListener('click', callHelper);
-    $('lampBtn').addEventListener('click', function () { G.setLight(G.lightLvl ? 0 : 1); updateHud(); });
+    $('lampBtn').addEventListener('click', toggleLamp);
     $('askStay').addEventListener('click', stay);
     $('askLeave').addEventListener('click', finishLevel);
     $('winAgain').addEventListener('click', again);

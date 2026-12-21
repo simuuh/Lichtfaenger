@@ -1,7 +1,7 @@
 'use strict';
 
 /* Lobby: Startseite mit Figur und Level-Karten, Umkleide, Einstellungen und Spielstände.
-   create(app) liefert { refresh(view), tick(ts), open() }. app kommt aus game.js und kennt Speicher und Spiel:
+   create(app) liefert { refresh(view), tick(ts), open(), redraw() }. app kommt aus game.js und kennt Speicher und Spiel:
    levels() → [{ id, title, parsed, entry, total }], draw3d(world, parsed, take, dt) → Canvas oder null (dann 2D), start(i), feast() → { open, seen, left, start() }, home(), portrait(canvas, typ, bunt),
    tints() / hats() → [{ name, have, on, hint, css, use() }], look() → { tint, hat },
    settings() → [{ name, options: [{ text, on, use() }] }], players() → [{ name, type, on, empty, text, use(), clear() }]. */
@@ -156,7 +156,7 @@ var Lobby = (function () {
     $('playBtn').addEventListener('click', function () { const f = app.feast(); if (f.open && !f.seen) f.start(); else app.start(want); });
     $('feastBtn').addEventListener('click', () => app.feast().start());
     const pages = { menu: renderMenu, dress: renderDress, settings: renderSettings, players: () => renderPlayers() };
-    return { refresh: function (view) { if (pages[view]) pages[view](); }, tick: tick, open: open };
+    return { refresh: function (view) { if (pages[view]) pages[view](); }, tick: tick, open: open, redraw: function () { stale = true; } };
   }
 
   return { create: create };
