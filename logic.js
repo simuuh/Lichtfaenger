@@ -281,7 +281,7 @@ var GameLogic = (function () {
         const g = {
           type: type, x: x + 0.5, y: y + 0.5, prog: 0, friend: false, joy: 1, seed: Math.random() * 6,
           hopH: 0, grounded: true, hidden: false, state: 'neugierig', nest: [x, y], home: [x, y], path: [], dir: 0,
-          fled: 0, trust: 0, catches: 0, caught: false, litFor: 0, glare: 0, dazzled: false, wait: tricky.wait, think: 0, away: 0, scare: 0, giggle: 0, giggleIn: 1.5 + type * 0.5, shelf: null, play: false, follow: 0, job: null, spot: null, sense: 0, leap: 0, hears: false, beat: null, name: NAMES[type][names[type] % 3],
+          fled: 0, trust: 0, catches: 0, caught: false, litFor: 0, glare: 0, dazzled: false, wait: tricky.wait, think: 0, away: 0, scare: 0, giggle: 0, giggleIn: 1.5 + type * 0.5, shelf: null, play: false, follow: 0, job: null, spot: null, sense: 0, leap: 0, hears: false, beat: null, ox: 0, oy: 0, name: NAMES[type][names[type] % 3],
           story: STORY[type][names[type] % 3], rate: type === 1 ? 0.8 : type === 2 ? 1.4 : 0.7
         };
         names[type]++;
@@ -526,7 +526,7 @@ var GameLogic = (function () {
 
     if (feast) updateFeast(dt);
     for (const g of ghosts) {
-      if (!feast) behave(g, dt);
+      if (!feast) onPath(g, dt);
       const dx = g.x - px, dy = g.y - py, d = Math.hypot(dx, dy);
       if (g.joy < 1) g.joy = Math.min(1, g.joy + dt / JOY);
       if (g.friend) {
@@ -568,6 +568,7 @@ var GameLogic = (function () {
       if (g.prog >= 1) befriend(g);
     }
 
+    if (!feast) spread(dt);
     if (secret) updateSecret(dt);
     updateSlabs(dt);
     if (!feast) updateSpots(dt);
@@ -642,13 +643,15 @@ var GameLogic = (function () {
     };
   }
 
-  const cellOf = (o) => [Math.floor(o.x), Math.floor(o.y)];
+  /* Geister weichen einander zur Seite aus (ox, oy). Ihr Weg selbst bleibt auf der Feldmitte: pathSpot. */
+  const pathSpot = (o) => [o.x - (o.ox || 0), o.y - (o.oy || 0)];
+  const cellOf = (o) => pathSpot(o).map(Math.floor);
 
   /* Ein neuer Weg beginnt in der Feldmitte, sonst schneidet der Geist eine Wandecke. */
   function setPath(g, path) {
     const c = cellOf(g);
     g.path = path.slice();
-    if (!path.length || Math.abs(path[0][0] === c[0] ? g.x - c[0] - 0.5 : g.y - c[1] - 0.5) > 0.02) g.path.unshift(c);
+    if (!path.length || Math.abs(path[0][0] === c[0] ? pathSpot(g)[0] - c[0] - 0.5 : pathSpot(g)[1] - c[1] - 0.5) > 0.02) g.path.unshift(c);
   }
   function walk(g, speed, dt) {
     let left = speed * dt;
@@ -658,6 +661,55 @@ var GameLogic = (function () {
       if (d <= left) { g.x += dx; g.y += dy; left -= d; g.path.shift(); }
       else { g.x += dx / d * left; g.y += dy / d * left; left = 0; }
     }
+  }
+
+  /* ---------- Geister: Abstand ---------- */
+
+  const APART = 0.6, ASIDE = 0.3; /* Abstand zweier Geister, und so weit weicht einer höchstens aus: Dann bleibt er sicher vor der Wand. */
+  /* Bewegt den Geist auf seinem Weg, ohne das Ausweichen. */
+  function onPath(g, dt) {
+    const ox = g.ox, oy = g.oy;
+    g.x -= ox; g.y -= oy; g.ox = g.oy = 0;
+    behave(g, dt);
+    g.x += ox; g.y += oy; g.ox = ox; g.oy = oy;
+  }
+  /* Stehen oder gehen zwei zu nah beisammen, rückt jeder quer zur Verbindung ein Stück zur Seite. So versperrt keiner dem anderen den Weg. */
+  function spread(dt) {
+    const at = ghosts.map(pathSpot), want = ghosts.map(() => [0, 0]);
+    for (let i = 0; i < ghosts.length; i++) for (let k = i + 1; k < ghosts.length; k++) {
+      let dx = at[k][0] - at[i][0], dy = at[k][1] - at[i][1];
+      const d = Math.hypot(dx, dy);
+      if (d >= APART) continue;
+      if (d < 0.05) { dx = Math.cos(ghosts[i].dir); dy = Math.sin(ghosts[i].dir); }
+      /* Gleiche Seite, egal wer vorn ist. Sonst tauschen sie beim Kreuzen die Plätze. */
+      if (Math.abs(dx) > Math.abs(dy) ? dx < 0 : dy < 0) { dx = -dx; dy = -dy; }
+      const n = Math.hypot(dx, dy), side = 0.5 * Math.sqrt(APART * APART - d * d);
+      want[i][0] -= dy / n * side; want[i][1] += dx / n * side;
+      want[k][0] += dy / n * side; want[k][1] -= dx / n * side;
+    }
+    const most = 2 * dt, clamp = (v, m) => Math.max(-m, Math.min(m, v));
+    /* Bei dreien rutscht einer sonst in den nächsten: ein paarmal nachrücken. */
+    for (let n = 0; n < 4; n++) for (let i = 0; i < ghosts.length; i++) for (let k = i + 1; k < ghosts.length; k++) {
+      const a = want[i], b = want[k], dx = at[k][0] + b[0] - at[i][0] - a[0], dy = at[k][1] + b[1] - at[i][1] - a[1], d = Math.hypot(dx, dy);
+      if (d >= APART || d < 0.001) continue;
+      const push = (APART - d) / 2 / d;
+      a[0] = clamp(a[0] - dx * push, ASIDE); a[1] = clamp(a[1] - dy * push, ASIDE);
+      b[0] = clamp(b[0] + dx * push, ASIDE); b[1] = clamp(b[1] + dy * push, ASIDE);
+    }
+    ghosts.forEach(function (g, i) {
+      /* Wer gerade hilft, muss genau durch Gitter und Spalt passen. */
+      const w = g.job ? [0, 0] : want[i], ox = g.ox + clamp(clamp(w[0], ASIDE) - g.ox, most), oy = g.oy + clamp(clamp(w[1], ASIDE) - g.oy, most);
+      g.ox = ox; g.oy = oy; g.x = at[i][0] + ox; g.y = at[i][1] + oy;
+    });
+  }
+  /* Nahe beim Kind stellt sich jeder hinten an, statt in den Vordermann zu laufen. Nur der Begleiter darf vorbei. */
+  function queued(g, d) {
+    if (d > 3.5) return false;
+    const a = pathSpot(g);
+    return ghosts.some(function (o) {
+      const b = pathSpot(o), od = Math.hypot(b[0] - px, b[1] - py);
+      return o !== g && !o.job && od < d - 0.05 && Math.hypot(b[0] - a[0], b[1] - a[1]) < 0.75;
+    });
   }
 
   /* ---------- Geister: Verhalten ---------- */
@@ -832,6 +884,7 @@ var GameLogic = (function () {
       return;
     }
     g.play = false;
+    if (queued(g, d)) return;
     if (d < T.notice + 2) {
       if (g.think <= 0) {
         g.think = 0.5;
@@ -859,7 +912,10 @@ var GameLogic = (function () {
     if (mine && assist(g, dt)) return;
     if (!mine && g.follow <= 0) return;
     g.follow -= dt;
-    if (d < 1.4) { g.path = []; return; }
+    /* Steht am Platz des Begleiters schon einer, geht er an ihm vorbei bis dicht zum Kind. */
+    const busy = mine && d > 0.85 && ghosts.some((o) => o !== g && Math.hypot(pathSpot(o)[0] - g.x, pathSpot(o)[1] - g.y) < APART);
+    if (d < 1.4 && !busy) { g.path = []; return; }
+    if (!mine && queued(g, d)) return;
     if (g.think <= 0) { g.think = 0.4; const p = pathToChild(g, mine ? 9999 : 20); setPath(g, p ? p.slice(0, -1) : []); }
     walk(g, mine && d > 3 ? 3 : 1.7, dt);
   }
@@ -1224,7 +1280,7 @@ var GameLogic = (function () {
     start.forEach((r, y) => [...r].forEach((c, x) => { if (c === 'D' && map[y][x] === '.') doors.push([x, y]); }));
     return {
       rows: start.join('/'), at: [px, py, ang], oil: oil, keys: keyCount, time: time, doors: doors,
-      items: items.map((it) => (it.taken ? 1 : 0)), ghosts: ghosts.map((g) => (g.friend ? (g.job ? [px, py] : [g.x, g.y]) : 0)), helper: ghosts.indexOf(helper), slabs: slabs.map((s) => (s.open >= 1 ? 1 : 0)),
+      items: items.map((it) => (it.taken ? 1 : 0)), ghosts: ghosts.map((g) => (g.friend ? (g.job ? [px, py] : pathSpot(g)) : 0)), helper: ghosts.indexOf(helper), slabs: slabs.map((s) => (s.open >= 1 ? 1 : 0)),
       light: light && { solved: light.solved, lamp: !!(light.lamp && light.lamp.on), crystal: !!(light.crystal && light.crystal.on), mirrors: light.mirrors.map((m) => m.dir), chimes: light.chimes.map((o) => o.on) }
     };
   }

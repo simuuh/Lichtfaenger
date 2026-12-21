@@ -203,3 +203,34 @@ test('Kichern verrät das Regal, und Funki hilft nach einer Weile', () => {
   h.run(30);
   assert.ok(h.events.some((e) => e[0] === 'say' && /Ich höre einen Geist/.test(e[1].text)));
 });
+
+test('Geister überlagern sich nicht, weder scheu noch als Freunde', () => {
+  for (const e of L.EXAMPLES) for (const level of [0, 1, 2]) {
+    const { G } = start(e.text, level, true), close = new Map(), spots = [];
+    let worst = 0, who = '';
+    G.map.forEach((r, y) => r.forEach((c, x) => { if (c === '.') spots.push([x + 0.5, y + 0.5]); }));
+    const watch = () => {
+      G.update(DT);
+      G.ghosts.forEach((a, i) => {
+        if (!a.job) assert.equal(G.isSolid(Math.floor(a.x), Math.floor(a.y)), false, a.name + ' steckt in der Wand');
+        G.ghosts.slice(0, i).forEach((b, k) => {
+          const key = i + ':' + k, t = Math.hypot(a.x - b.x, a.y - b.y) < 0.4 ? (close.get(key) || 0) + DT : 0;
+          close.set(key, t); if (t > worst) { worst = t; who = a.name + ' (' + a.state + ') und ' + b.name + ' (' + b.state + ')'; }
+        });
+      });
+    };
+    for (let t = 0; t < 400 && G.friends < G.ghosts.length; t += DT) {
+      chase(G, G.ghosts.filter((g) => !g.friend).sort((a, b) => Math.hypot(a.x - G.px, a.y - G.py) - Math.hypot(b.x - G.px, b.y - G.py))[0]);
+      watch();
+    }
+    /* Danach laufen alle Freunde mit, wohin das Kind auch geht. */
+    G.keys.up = false;
+    for (let n = 0; n < 12; n++) {
+      [G.px, G.py] = spots[(n * 37) % spots.length];
+      G.ghosts.forEach((g) => { g.follow = 14; });
+      for (let t = 0; t < 8; t += DT) watch();
+    }
+    /* Kurz aneinander vorbeigehen ist in Ordnung. */
+    assert.ok(worst < 1, e.id + ' Stufe ' + level + ': ' + who + ' ' + worst.toFixed(1) + ' Sekunden lang übereinander');
+  }
+});

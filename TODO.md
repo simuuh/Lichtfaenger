@@ -9,7 +9,8 @@ Offene Punkte nach aktuellem Stand. Erledigtes steht in der Git-Historie und nic
   - Beim Einlesen jeden Eintrag prüfen (Textlänge, `mode`) und nur übernehmen, was passt. Gleicher Name: nichts überschreiben, sondern «Name (2)».
   - Vorher klären: Beim Speichern im Editor bleiben heute nur die neusten 20 Levels, ältere verschwinden ohne Hinweis.
 - **Mit Kindern testen:** Lobby (Abnahme in `docs/lobby.md`), Lichträtsel in Spiegelsaal und Kristallhöhle, Schlossfest. Verstehen sie den goldenen Pfeil und «vom kleinsten zum grössten» ohne Hilfe? Kommt Funkis Tipp zu früh oder zu spät? Merken sie ohne Erklärung, dass jeder Geist etwas anderes mag? Wechseln sie den Begleiter selbst, wenn sie vor einem Gitter oder Spalt stehen?
-- **Helles Licht und Öl wertvoller machen:** Heute lohnt sich beides wenig. Normales Licht reicht überall und kostet nichts, eine volle Lampe leuchtet 40 Sekunden hell, und Öl gibt es auch aus Truhen und von neuen Freunden. Es braucht Stellen, an denen Hell wirklich etwas bringt, ohne dass jemand ohne Öl stecken bleibt. Zuerst Ideen sammeln, dann entscheiden.
+- **Helles Licht und Öl wertvoller machen:** Heute lohnt sich beides wenig. Normales Licht reicht überall und kostet nichts, eine volle Lampe leuchtet 40 Sekunden hell, und Öl gibt es auch aus Truhen und von neuen Freunden. Sieben Ideen und eine Empfehlung (Feuerschalen, die an bleiben): `docs/licht-und-oel.md`. Als Nächstes entscheiden.
+- **Katze und Gans:** Die Katze mag Wärme und zeigt Fundstücke, die Gans sucht ihre Küken. Entwurf: `docs/katze-und-gans.md`. Zuerst entscheiden, dann mit dem Streicheln der Katze anfangen.
 - **Geister-Designer:** Kinder gestalten eigene Geister und setzen sie in ihre Levels. Anforderung: `docs/geister-designer.md`.
 
 ## Niedrige Priorität

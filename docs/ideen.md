@@ -26,7 +26,7 @@ Schon gebaut: Geister verstecken sich, erschrecken, werden zutraulich und feiern
 
 - **Patrouillen:** Bisher schwebt nur der Flüsterer in einfachen Levels hin und her. Auch in schwierigeren Levels und für andere Geister.
 - **Geister als Begleiter:** Freunde laufen länger als ein kurzes Stück mit, machen kleine Animationen und geben gelegentlich Hinweise.
-- **Tierinteraktionen:** Tiere füttern und ihnen bei kleinen Problemen helfen. Bisher kann man sie beobachten und antippen.
+- **Tierinteraktionen:** Tiere füttern und ihnen bei kleinen Problemen helfen. Bisher kann man sie beobachten und antippen. Entwurf für Katze und Gans: `katze-und-gans.md`.
 - **Geister mit einem Wunsch:** Fassgeist im Keller, Topfgeist in der Küche, Mehlgeist in der Backstube. Sie werden Freunde, wenn man ihnen hilft. Einem Geist beim Suchen helfen passt auch hierher. Erst nach dem Test mit Kindern.
 - **Nebenaufgaben:** Kleine freiwillige Aufgaben mit Tieren und Geistern (z. B. verlorene Äpfel suchen, einen Geisterhut finden oder magische Blumen sammeln).
 - **Kosmetik und Belohnungen:** Kleidung, weitere Kopfbedeckungen und kleine Lichteffekte freischalten.
