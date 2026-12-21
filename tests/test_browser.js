@@ -253,9 +253,9 @@ test('Menü → Editor → Testen → Gewinnen, ohne WebGL in 2D', { skip }, asy
   assert.deepEqual(out.lamp, ['1true', '0false']);
   assert.deepEqual(out.music, [true, ['Ohne Musik', false], ['Ton aus', false], ['Ton an', true], null]);
   assert.deepEqual(out.again, ['', 'Text B', 'Text A']);
-  assert.deepEqual(out.gallery, [true, 1, 9, 'Deine Sammlung (1 von 33)', true, true, 'toCollection']);
+  assert.deepEqual(out.gallery, [true, 1, 9, 'Deine Sammlung (1 von 34)', true, true, 'toCollection']);
   assert.deepEqual(out.chest, [true, true, false, 'rosa', '{"have":["rosa"],"use":"rosa"}', 'warm', 'Rosa', true, 1]);
-  assert.deepEqual(out.finds, [1, null, 'krone', true, true, 'Deine Sammlung (9 von 33)', 8, 24, null, 'hat-krone', 'Kristallkrone aufsetzen', true]);
+  assert.deepEqual(out.finds, [1, null, 'krone', true, true, 'Deine Sammlung (9 von 34)', 8, 24, null, 'hat-krone', 'Kristallkrone aufsetzen', true]);
   assert.deepEqual([out.early, out.saved], [null, ['krone']]);
   assert.deepEqual(out.tap, [true, true, true]);
   assert.deepEqual(out.turn, [1.57, 1.57, 0.4]);

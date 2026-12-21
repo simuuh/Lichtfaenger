@@ -651,6 +651,11 @@ var Render2D = (function () {
     fledermaus: { size: 0.2, col: { a: '#8a78b4', b: '#6a5a94', y: '#ffe060' }, art: [['b...........b', 'bb..a...a..bb', 'bbb.aaaaa.bbb', '.bbbayayabbb.', '..bbaaaaabb..', '....aaaaa....', '.....aaa.....'], ['....a...a....', '....aaaaa....', '..bbayayabb..', '.bbbaaaaabbb.', 'bbb.aaaaa.bbb', 'bb...aaa...bb', 'b...........b']] },
     spinne: { size: 0.38, col: { t: '#b0b8d0', a: '#7a6aa8', w: '#ffffff', k: '#1a1a30' }, art: [['.....t.....', '.....t.....', '.....t.....', '.....t.....', '.....t.....', '.....t.....', '.....t.....', '.....t.....', '.....t.....', '.....t.....', '.a..aaa..a.', 'a.aaaaaaa.a', '..aawawaa..', 'a.aakakaa.a', '.a.aaaaa.a.', 'a...aaa...a']] }
   };
+  /* Minka ist die Katze mit dem roten Halsband. Schläft sie, ist sie eine Kugel. */
+  ANIMALS.minka = Object.assign({}, ANIMALS.katze, {
+    col: Object.assign({ r: '#e8506a' }, ANIMALS.katze.col), art: [ANIMALS.katze.art[0].map((r, y) => (y === 4 ? '.bbbbbbbbbrrr.' : r))],
+    ball: ['..............', '..............', '..............', '...bbbbbb.....', '..bbbbbbbbb.b.', '.bbbbbbbbbbbbb', '.bbbbbbbrbbbbp', '..wwbbbbbrbbw.', '...bbbbbbbbb..']
+  });
   function animalSprites() {
     const out = {};
     Object.keys(ANIMALS).forEach(function (kind) {
@@ -683,6 +688,7 @@ var Render2D = (function () {
     [''].concat(GameLogic.HATS.map((h) => h.id)).forEach((h) => { SPR.hero[h] = [heroSprite(0, h), heroSprite(1, h)]; });
     SPR.funki = [funkiSprite(0), funkiSprite(1), funkiSprite(2)];
     SPR.zzz = mkSprite(5, 5, (g) => pat(g, ['#####', '...#.', '..#..', '.#...', '#####'], { '#': '#e8f0ff' }, 0, 0));
+    SPR.heart = mkSprite(9, 8, (g) => pat(g, ['.##...##.', '#w#######', '#w#######', '#########', '.#######.', '..#####..', '...###...', '....#....'], { '#': '#ff5a7a', w: '#ffd0da' }, 0, 0));
     SPR.oh = mkSprite(5, 7, (g) => pat(g, ['.##..', '.##..', '.##..', '.##..', '.....', '.##..', '.##..'], { '#': '#ffe27a' }, 0, 0));
     SPR.ghost = { 1: [], 2: [], 3: [] };
     SPR.ghostB = { 1: [], 2: [], 3: [] };
@@ -1080,10 +1086,12 @@ var Render2D = (function () {
       });
     });
     G.animals.forEach(function (a) {
-      const A = ANIMALS[a.kind], frames = SPR.animals[a.kind], left = Math.cos(a.dir) * -dirY + Math.sin(a.dir) * dirX < 0;
+      const kind = a.main ? 'minka' : a.kind, A = ANIMALS[kind], frames = SPR.animals[kind], left = Math.cos(a.dir) * -dirY + Math.sin(a.dir) * dirX < 0;
       const step = !A.legs || a.moving ? Math.floor(a.phase / 2) % Math.min(2, frames.length) : 0, n = a.curl > 0.5 ? 2 : step;
       const air = a.h > 0.3, near = air ? clamp(Math.hypot(a.x - cx, a.y - cy) / 1.1, 0.2, 1) : 1;
       list.push({ x: a.x, y: a.y, spr: frames[n][left ? 1 : 0], scale: A.size * near, lift: a.h * 0.6, emit: 0.18, shadow: a.kind === 'spinne' ? 0 : 0.6 });
+      if (a.main && a.heart > 0) list.push({ x: a.x, y: a.y, spr: SPR.heart, scale: 0.16, lift: 0.36 + 0.3 * (1 - a.heart), side: 0.04 * Math.sin(a.heart * 9), emit: 1 });
+      if (a.main && a.bond === 'schlaeft') { const k = (time * 0.35) % 1; list.push({ x: a.x, y: a.y, spr: SPR.zzz, scale: 0.05 + 0.05 * k, lift: 0.25 + 0.25 * k, side: 0.1 * k, emit: 1 }); }
     });
     /* Nah an der Kamera kleiner, sonst verdeckt er das halbe Bild. */
     const mood = funki.mood, sits = mood === 'kopf' || mood === 'schlaeft', fs = clamp(Math.hypot(funki.x - cx, funki.y - cy) / 1.1, 0.2, 1);
@@ -1131,6 +1139,14 @@ var Render2D = (function () {
     cv.getContext('2d').putImageData(new ImageData(d, s.w, s.h), (cv.width - s.w) >> 1, (h - s.h) >> 1);
   }
 
+  /* Tierfreund für die Sammlung, unbekannte als Schatten */
+  function animalPicture(cv, kind, known) {
+    const s = SPR.animals[kind][0][0], d = new Uint8ClampedArray(s.d), w = s.w + 2, h = Math.ceil(w * 90 / 78);
+    if (!known) for (let i = 0; i < d.length; i += 4) d[i] = d[i + 1] = d[i + 2] = 90;
+    cv.width = w; cv.height = h;
+    cv.getContext('2d').putImageData(new ImageData(d, s.w, s.h), 1, (h - s.h) >> 1);
+  }
+
   /* Wo im Bild liegt ein Punkt der Karte? x, y von 0 bis 1, size: Bildanteil von 1 Feld Höhe. null = hinter der Kamera. */
   function project(x, y, h) {
     sync();
@@ -1174,7 +1190,7 @@ var Render2D = (function () {
 
   buildSprites();
   buildTextures(theme);
-  return { load: load, tick: tick, render: render, project: project, portrait: portrait, findPicture: findPicture };
+  return { load: load, tick: tick, render: render, project: project, portrait: portrait, findPicture: findPicture, animalPicture: animalPicture };
   }
 
   return { create: create };

@@ -67,6 +67,7 @@
     friend: function (g) { if (meet(g.name)) newFriends.push(g.name); },
     chest: openChest,
     find: foundThing,
+    pet: function (p) { if (meetPet(p)) newFriends.push(p.name); },
     leave: askLeave,
     win: finishLevel
   };
@@ -82,7 +83,7 @@
      ohne Zusatz, so bleibt alles erhalten, was vorher schon gespeichert war.
      Eigene Levels (lf_levels) und Einstellungen gehören dem ganzen Gerät. */
   const PLAYERS = [{ name: 'Blauer Geist', type: 1 }, { name: 'Rosa Geist', type: 2 }, { name: 'Grüner Geist', type: 3 }];
-  const OWN = ['lf_friends', 'lf_tints', 'lf_finds', 'lf_progress', 'lf_stand'];
+  const OWN = ['lf_friends', 'lf_tints', 'lf_finds', 'lf_progress', 'lf_stand', 'lf_pets'];
   let player = 0;
   try { const p = Number(localStorage.getItem('lf_player')) - 1; if (PLAYERS[p]) player = p; } catch (e) { /* egal */ }
   /* mem: Ohne Speicher im Browser gilt alles bis zum Schliessen der Seite. */
@@ -127,6 +128,24 @@
     o[name] = isNew ? 1 : o[name] + 1;
     store.set('lf_friends', o);
     return isNew;
+  }
+  /* Tierfreunde: { id: true } */
+  const petsOf = (who) => { const o = store.get('lf_pets', who) || {}; return Critters.PETS.filter((p) => o[p.id] === true); };
+  function meetPet(p) {
+    const o = store.get('lf_pets') || {};
+    if (o[p.id] === true) return false;
+    o[p.id] = true; store.set('lf_pets', o);
+    return true;
+  }
+  function renderPets() {
+    const have = petsOf();
+    $('petCards').textContent = '';
+    Critters.PETS.forEach(function (p) {
+      const n = have.indexOf(p) >= 0, li = document.createElement('li'), cv = document.createElement('canvas'), text = document.createElement('div'), h = document.createElement('h3'), kind = document.createElement('p'), t = document.createElement('p');
+      li.className = n ? 'card' : 'card unknown'; cv.setAttribute('aria-hidden', 'true'); view2d.animalPicture(cv, p.id, n);
+      h.textContent = n ? p.name : '???'; kind.className = 'kind'; kind.textContent = n ? p.kind : 'Ein Tier im Schloss'; t.textContent = n ? p.text : p.hint;
+      text.append(h, kind, t); li.append(cv, text); $('petCards').append(li);
+    });
   }
   const known = (who) => { const o = met(who); return GameLogic.FRIENDS.filter((f) => o[f.name] > 0).length; };
   function renderGallery() {
@@ -603,11 +622,14 @@
     if (who === 'funki') G.repeat(); else if (who && who.mirror) G.tapMirror(who.mirror); else if (who && who.animal) G.pet(who.animal); else if (who) G.talk(who);
     return !!who;
   }
+  const ahead = (a) => { const dx = a.x - G.px, dy = a.y - G.py, d = Math.hypot(dx, dy); return d < 3 && (dx * G.dirX + dy * G.dirY) / (d || 1) > 0.75 && G.sees(a.x, a.y) ? d : 99; };
   /* Taste H: der Geist vor dem Kind, sonst ein Tier in der Nähe */
   function greet() {
+    /* Sitzt Minka vor dem Kind, wird sie gestreichelt. */
+    const cat = G.animals.find((a) => a.main && ahead(a) < 1.7);
+    if (cat) { G.pet(cat); return; }
     const g = G.facing();
     if (g) { G.talk(g); return; }
-    const ahead = (a) => { const dx = a.x - G.px, dy = a.y - G.py, d = Math.hypot(dx, dy); return d < 3 && (dx * G.dirX + dy * G.dirY) / (d || 1) > 0.75 && G.sees(a.x, a.y) ? d : 99; };
     const a = G.animals.slice().sort((p, q) => ahead(p) - ahead(q))[0];
     if (a && ahead(a) < 3) G.pet(a); else G.note('Hier ist gerade niemand vor dir.');
   }
@@ -746,7 +768,7 @@
   const VIEWS = ['menu', 'dress', 'settings', 'players', 'collection', 'mine', 'help', 'editor', 'game'];
   function show(view) {
     VIEWS.forEach((v) => { $(v).hidden = v !== view; });
-    if (view === 'menu') $('toCollection').textContent = 'Deine Sammlung (' + (known() + box.have.length) + ' von ' + (GameLogic.FRIENDS.length + FINDS.length) + ')';
+    if (view === 'menu') $('toCollection').textContent = 'Deine Sammlung (' + (known() + box.have.length + petsOf().length) + ' von ' + (GameLogic.FRIENDS.length + FINDS.length + Critters.PETS.length) + ')';
     if (view === 'mine') renderMine();
     lobby.refresh(view);
     /* Ein ausgeblendetes Spiel im Vollbild schluckt jeden Klick. Darum endet beides hier. */
@@ -789,7 +811,7 @@
   }
 
   function summary(who) {
-    const done = entriesOf(who).filter((e) => e.done).length, n = known(who) + findsOf(who).length;
+    const done = entriesOf(who).filter((e) => e.done).length, n = known(who) + findsOf(who).length + petsOf(who).length;
     return done || n ? done + ' von ' + LEVELS.length + ' Levels geschafft, ' + n + ' in der Sammlung' : 'Noch ganz neu';
   }
   const lobby = Lobby.create({
@@ -991,16 +1013,16 @@
   }
 
   const PAGES = { dress: 'toDress', settings: 'toSettings', players: 'playerBtn', collection: 'toCollection', mine: 'toMine', help: 'toHelp' };
-  function tab(finds) {
-    $('gallery').hidden = finds; $('finds').hidden = !finds;
-    $('tabFriends').setAttribute('aria-pressed', String(!finds)); $('tabFinds').setAttribute('aria-pressed', String(finds));
-    if (finds) renderFinds(); else renderGallery();
+  const TABS = { tabFriends: ['gallery', renderGallery], tabPets: ['petBox', renderPets], tabFinds: ['finds', renderFinds] };
+  function tab(id) {
+    Object.keys(TABS).forEach(function (k) { $(TABS[k][0]).hidden = k !== id; $(k).setAttribute('aria-pressed', String(k === id)); });
+    TABS[id][1]();
   }
   function wireUi() {
     document.body.classList.toggle('touch', TOUCH);
     /* Seiten der Lobby: zurück mit «Zurück» oder Esc, der Fokus kommt wieder auf den Knopf. */
     Object.keys(PAGES).forEach(function (view) {
-      $(PAGES[view]).addEventListener('click', function () { if (view === 'collection') tab(false); show(view); $(view + 'Back').focus(); window.scrollTo(0, 0); });
+      $(PAGES[view]).addEventListener('click', function () { if (view === 'collection') tab('tabFriends'); show(view); $(view + 'Back').focus(); window.scrollTo(0, 0); });
       $(view + 'Back').addEventListener('click', function () { show('menu'); $(PAGES[view]).focus(); });
     });
     window.addEventListener('keydown', function (e) {
@@ -1009,8 +1031,7 @@
     });
     $('soundBtn').addEventListener('click', cycleSound);
     $('soundBtn').textContent = SOUND[sound];
-    $('tabFriends').addEventListener('click', () => tab(false));
-    $('tabFinds').addEventListener('click', () => tab(true));
+    Object.keys(TABS).forEach((k) => $(k).addEventListener('click', () => tab(k)));
     $('toEditor').addEventListener('click', function () {
       source = 'custom';
       show('editor');

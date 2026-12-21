@@ -2,7 +2,7 @@
 
 /* Spiellogik ohne DOM und Canvas. Läuft auch in Node.
    create(emit) liefert den Spielzustand G. Ereignisse: emit('say', {who, text}), 'sayEnd',
-   'sound' (Name aus sounds.js, dazu der Ort { x, y }, wenn es nicht beim Kind klingt), 'exitKnown', 'friend' (Geist), 'chest' (Truhe), 'find' (Fundstück),
+   'sound' (Name aus sounds.js, dazu der Ort { x, y }, wenn es nicht beim Kind klingt), 'exitKnown', 'friend' (Geist), 'chest' (Truhe), 'find' (Fundstück), 'pet' (neuer Tierfreund aus Critters.PETS),
    'leave' (am Ausgang, aber es fehlt noch etwas: {ghosts, stars, chests, finds}), 'feast' (der Leuchter brennt), 'win'. */
 var GameLogic = (function () {
   const Levels = typeof LevelTools !== 'undefined' ? LevelTools : require('./levels.js'), TURN = Levels.TURN;
@@ -227,7 +227,7 @@ var GameLogic = (function () {
     if (funki.mood === 'schlaeft' && !still) chirp('wach', 'Huch! Bin ich eingeschlafen?');
     const sits = idle > 5;
     if (!sits && scareCd <= 0) {
-      const a = fauna.list.find((o) => o.kind !== 'schmetterling' && Math.hypot(o.x - funki.x, o.y - funki.y) < 0.75);
+      const a = fauna.list.find((o) => o.kind !== 'schmetterling' && (!o.main || o.bond === 'fremd') && Math.hypot(o.x - funki.x, o.y - funki.y) < 0.75);
       if (a) {
         funki.mood = 'schreck'; moodT = 1.1; scareCd = 15; funkiSide = -funkiSide;
         emit('sound', 'huch', funki); chirp('schreck', 'Huch! Da ist ' + Fauna.KINDS[a.kind].name + '!');
@@ -522,7 +522,10 @@ var GameLogic = (function () {
     funki.x = fp[0]; funki.y = fp[1]; funki.h += (goal[2] - funki.h) * fk;
 
     if (pushCd > 0) pushCd -= dt;
-    fauna.update(dt, px, py);
+    fauna.update(dt, px, py, child);
+    /* Funki stellt Minka vor, sobald gerade niemand spricht. */
+    if (fauna.main && fauna.main.bond === 'nah' && !said.minka && bubbleTimer <= 0 && hold <= 0) sayOnce('minka', 'Funki', 'Das ist Minka, die Schlosskatze. Streichle sie: Tipp sie an oder drück H.', 5000);
+    if (fauna.main && fauna.main.squint) chirp('blinzelt', 'Das ist Minka zu hell. Sie mag sanftes Licht.');
 
     if (feast) updateFeast(dt);
     for (const g of ghosts) {
@@ -1322,8 +1325,41 @@ var GameLogic = (function () {
     return true;
   }
 
+  /* Was Minka vom Kind wissen muss */
+  const child = {
+    get bright() { return lightLvl > 0; }, get dirX() { return dirX; }, get dirY() { return dirY; },
+    lit: lights, sees: (x, y) => los(px, py, x, y),
+    /* Das nächste Fundstück, zu dem beide ohne Tür, Geheimwand, Gitter oder Spalt kommen. So verrät sie keine Geheimnisse. */
+    goal: function (a) {
+      const area = flood(Math.floor(a.cx), Math.floor(a.cy));
+      let best = null, way = null;
+      for (const it of items) {
+        if (it.taken || !it.find) continue;
+        const p = area.path(Math.floor(it.x), Math.floor(it.y));
+        if (p && (!way || p.length < way.length)) { best = it; way = p; }
+      }
+      return best && { item: best, path: way.slice(0, -1) };
+    },
+    tell: function (what) {
+      if (what === 'kommt') { chirp('leise', 'Pst, bleib ruhig stehen! Da kommt jemand auf leisen Pfoten.'); return; }
+      emit('sound', 'tier:katze', fauna.main);
+      if (what === 'da' && hold <= 0) say('Funki', 'Schau, Minka hat etwas gefunden! Es ist gleich bei ihr.', 4500);
+    }
+  };
+  function stroke() {
+    const a = fauna.main, does = fauna.stroke(px, py, child);
+    if (does === 'warte') return;
+    emit('sound', 'tier:katze', a); progress();
+    if (does === 'zeigt' || does === 'schlaeft') emit('pet', Fauna.PETS[0]);
+    if (hold > 0) return;
+    if (does === 'zeigt') say('Funki', 'Minka will dir etwas zeigen. Lauf ihr nach!', 4500);
+    else if (does === 'schlaeft') say('Funki', 'Minka rollt sich bei dir ein und schläft. Sie hat dich gern!', 4500);
+    else note(does === 'fern' ? 'Miau! Bleib ruhig stehen, dann kommt Minka zu dir.' : a.bond === 'zeigt' ? 'Minka schnurrt. Komm, lauf ihr nach!' : a.bond === 'schlaeft' ? 'Minka schnurrt im Schlaf.' : a.pets === 1 ? 'Minka schnurrt. Das mag sie!' : 'Minka reibt sich an deinem Bein.', 2600);
+  }
+
   /* Ein Tier antippen */
   function pet(a) {
+    if (a.main) { stroke(); return; }
     if (!fauna.poke(a, px, py)) return;
     emit('sound', 'tier:' + a.kind, a); if (hold <= 0) note(Fauna.KINDS[a.kind].says, 2600);
   }

@@ -402,6 +402,10 @@ var Render3D = (function () {
       return { g: g, halo: h, glass: glass };
     })();
 
+    const sign = (text, color) => {
+      const s = new T.Sprite(new T.SpriteMaterial({ depthWrite: false, fog: false, map: painted(64, 64, function (c) { c.font = 'bold 56px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineWidth = 8; c.strokeStyle = '#1a1a30'; c.strokeText(text, 32, 32); c.fillStyle = color; c.fillText(text, 32, 32); }) }));
+      s.visible = false; scene.add(s); return s;
+    };
     const funki = (function () {
       const g = new T.Group(), eyes = [], body = toon(0xf5c542, { emissive: 0xf5a020, emissiveIntensity: 0.5 });
       mesh(ballGeo, body, g, 0.03, 0, 0, 0.05);
@@ -415,12 +419,11 @@ var Render3D = (function () {
       g.add(halo(0xeaff8a, 0.45, 0.28));
       scene.add(g);
       /* Zeichen über Funki: z beim Schlafen, ! beim Erschrecken */
-      const sign = (text, color) => {
-        const s = new T.Sprite(new T.SpriteMaterial({ depthWrite: false, fog: false, map: painted(64, 64, function (c) { c.font = 'bold 56px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineWidth = 8; c.strokeStyle = '#1a1a30'; c.strokeText(text, 32, 32); c.fillStyle = color; c.fillText(text, 32, 32); }) }));
-        s.visible = false; scene.add(s); return s;
-      };
       return { g: g, wings: wings, eyes: eyes, zzz: [0, 1, 2].map(() => sign('z', '#e8f0ff')), oh: sign('!', '#ffe27a') };
     })();
+
+    /* Herz und Schlafzeichen von Minka */
+    const catSigns = { heart: sign('♥', '#ff5a7a'), zzz: sign('z', '#e8f0ff') };
 
     const shadowDisc = new T.Mesh(new T.CircleGeometry(0.17, 20), glow(0x000000, { transparent: true, opacity: 0.38, depthWrite: false }));
     shadowDisc.rotation.x = -Math.PI / 2;
@@ -509,8 +512,8 @@ var Render3D = (function () {
     const coneGeo = new T.ConeGeometry(1, 1, 8), stickG = cyl(1, 1, 1, 6);
     const wingMat = (c) => furs['w' + c] || (furs['w' + c] = toon(c, { emissive: c, emissiveIntensity: 0.25, side: T.DoubleSide }));
     const wingGeo = new T.CircleGeometry(1, 10); wingGeo.rotateX(-Math.PI / 2); wingGeo.translate(0, 0, 1);
-    function makeAnimal(kind) {
-      const g = new T.Group(), body = new T.Group(), head = new T.Group(), tail = new T.Group(), legs = [], wings = [];
+    function makeAnimal(kind, main) {
+      const g = new T.Group(), body = new T.Group(), head = new T.Group(), tail = new T.Group(), legs = [], wings = [], lids = [];
       g.add(body); body.add(head, tail);
       const ball = (p, c, x, y, z, a, b, d) => mesh(ballGeo, fur(c), p, x, y, z, a, b === undefined ? a : b, d === undefined ? a : d);
       const eyes = (x, y, z, r) => [-1, 1].forEach((s) => mesh(ballGeo, M.dark, head, x, y, s * z, r));
@@ -565,7 +568,10 @@ var Render3D = (function () {
         ball(body, 0x4c4864, 0, 0.16, 0, 0.14, 0.06, 0.055); ball(body, 0xf4f0f8, 0.09, 0.145, 0, 0.05, 0.048, 0.042);
         head.position.set(0.15, 0.24, 0); ball(head, 0x4c4864, 0, 0, 0, 0.062, 0.055, 0.06); ball(head, 0xf4f0f8, 0.045, -0.018, 0, 0.024, 0.018, 0.028);
         ears(0x4c4864, -0.005, 0.06, 0.034, 0.02, 0.05); mesh(ballGeo, M.pink, head, 0.068, -0.008, 0, 0.007);
-        [-1, 1].forEach((s) => { mesh(ballGeo, M.star, head, 0.05, 0.012, s * 0.026, 0.012); mesh(ballGeo, M.dark, head, 0.06, 0.012, s * 0.027, 0.005, 0.009, 0.004); });
+        [-1, 1].forEach((s) => { lids.push(mesh(ballGeo, M.star, head, 0.05, 0.012, s * 0.026, 0.012), mesh(ballGeo, M.dark, head, 0.06, 0.012, s * 0.027, 0.005, 0.009, 0.004)); });
+        lids.forEach((e) => { e.userData.y = e.scale.y; });
+        /* Minka trägt ein rotes Halsband mit Glöckchen. */
+        if (main) { ball(body, 0xe8506a, 0.118, 0.193, 0, 0.034, 0.02, 0.05); mesh(ballGeo, M.gold, body, 0.15, 0.178, 0, 0.012); }
         tail.position.set(-0.13, 0.18, 0); const s = mesh(stickG, fur(0x4c4864), tail, -0.03, 0.08, 0, 0.014, 0.17, 0.014); s.rotation.z = 0.35; ball(tail, 0xf4f0f8, -0.058, 0.165, 0, 0.017);
         four(0x3c3850, -0.09, 0.09, 0.034, 0.12, 0.015);
       } else if (kind === 'schmetterling') {
@@ -581,13 +587,31 @@ var Render3D = (function () {
         for (let i = 0; i < 8; i++) { const s = i < 4 ? -1 : 1, l = mesh(stickG, fur(0x5c4e88), body, (i % 4 - 1.5) * 0.022, 0.012, s * 0.055, 0.0035, 0.07, 0.0035); l.rotation.x = s * 1.0; }
         tail.add(mesh(stickG, glow(0xb0b8d0, { transparent: true, opacity: 0.45 }), null, 0, 0.5, 0, 0.0025, 1, 0.0025));
       }
-      return { g: g, body: body, head: head, tail: tail, legs: legs, wings: wings, yaw: 0 };
+      return { g: g, body: body, head: head, tail: tail, legs: legs, wings: wings, eyes: lids, yaw: 0 };
     }
 
+    /* Minka sitzt beim Kind, reibt den Kopf beim Streicheln, kneift im hellen Licht die Augen zu und rollt sich zum Schlafen ein. */
+    function poseCat(o, a, t, walk) {
+      const sit = !a.moving && a.bond !== 'fremd' && a.bond !== 'schlaeft', pet = a.heart > 0;
+      o.sit = (o.sit || 0) + ((sit ? 1 : 0) - (o.sit || 0)) * 0.12;
+      const s = o.sit, c = a.curl;
+      o.g.position.set(a.x, 0.005 + a.h, a.y); o.g.rotation.y = o.yaw; o.g.scale.setScalar(1.25);
+      o.body.rotation.z = 0.5 * s; o.body.position.set(0.03 * s, 0.01 * s - 0.085 * c, 0);
+      o.legs.forEach((l, i) => { const front = l.position.x > 0; l.rotation.z = (i % 2 ? -1 : 1) * walk * 0.6 - (front ? 0.5 : -0.7) * s; l.scale.y = front ? 1 + 0.35 * s : 1 - 0.45 * s; l.visible = c < 0.5; });
+      o.head.position.set(0.15 - 0.02 * c, 0.24 - 0.09 * c, 0.05 * c);
+      o.head.rotation.set(pet ? 0.35 * Math.sin(t * 5) : 0, a.moving || c > 0.5 ? 0.5 * c : 0.25 * Math.sin(t * 0.8 + a.seed * 3) * (1 - s), -0.5 * s - 0.35 * c + 0.04 * Math.sin(t * 2));
+      o.eyes.forEach((e) => { e.scale.y = e.userData.y * (c > 0.5 || a.squint || pet ? 0.2 : 1); });
+      o.tail.rotation.x = (0.4 + 0.3 * s) * Math.sin(t * 2 + a.seed) * (1 - c); o.tail.rotation.z = 0.9 * s * 0.6 + 1.5 * c;
+      const up = o.g.position.y;
+      catSigns.heart.visible = pet; catSigns.heart.position.set(a.x, up + 0.42 + 0.25 * (1 - a.heart), a.y); catSigns.heart.scale.setScalar(0.16); catSigns.heart.material.opacity = Math.min(1, a.heart * 2);
+      const k = (t * 0.35) % 1;
+      catSigns.zzz.visible = c > 0.8; catSigns.zzz.position.set(a.x, up + 0.24 + 0.22 * k, a.y); catSigns.zzz.scale.setScalar(0.07 + 0.06 * k); catSigns.zzz.material.opacity = 1 - k * k;
+    }
     function poseAnimal(o, t, dt) {
       const a = o.a, air = a.h > 0.12, walk = a.moving && !air ? Math.sin(a.phase) : 0;
       const turn = -a.dir - o.yaw; o.yaw += Math.atan2(Math.sin(turn), Math.cos(turn)) * Math.min(1, dt * 7);
       const hop = a.moving && !air ? { eichhoernchen: 0.05, vogel: 0.03, maus: 0.008 }[a.kind] || 0.006 : 0;
+      if (a.main) { poseCat(o, a, t, walk); return; }
       o.g.position.set(a.x, 0.005 + a.h + hop * Math.abs(Math.sin(a.phase * 0.6)), a.y);
       o.g.rotation.y = o.yaw;
       /* Fliegt etwas nah an der Kamera vorbei, wird es kleiner, sonst verdeckt es das Bild. */
@@ -759,7 +783,7 @@ var Render3D = (function () {
       G.fences.forEach(addFence);
       G.items.forEach(addItem);
       G.ghosts.forEach(function (gh) { const o = makeGhost(gh.type); own(o.mat); o.gh = gh; level.add(o.g, o.books); ghostObjs.push(o); });
-      animalObjs = G.animals.map(function (a) { const o = makeAnimal(a.kind); o.a = a; o.yaw = -a.dir; level.add(o.g); return o; });
+      animalObjs = G.animals.map(function (a) { const o = makeAnimal(a.kind, a.main); o.a = a; o.yaw = -a.dir; level.add(o.g); return o; });
     }
 
     function floorAndCeiling(bt, x, y) {
@@ -1746,6 +1770,7 @@ var Render3D = (function () {
       camera.position.set(G.px - G.dirX * G.camBack, 0.6 + 0.66 * k, G.py - G.dirY * G.camBack);
       camera.lookAt(camera.position.x + G.dirX, camera.position.y - 0.27 * k, camera.position.z + G.dirY);
       const dt = clamp(t - lastT, 0, 0.1); lastT = t;
+      catSigns.heart.visible = catSigns.zzz.visible = false;
       for (const o of animalObjs) poseAnimal(o, t, dt);
       if (skyDome) skyDome.position.copy(camera.position);
       if (flies.visible) poseFlies(t);

@@ -161,7 +161,7 @@ body.touch #help .steps .forTouch{display:block}
 <ul>
 <li><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> oder Pfeiltasten: laufen und drehen, <kbd>Q</kbd> <kbd>E</kbd>: seitlich gehen</li>
 <li><kbd>1</kbd> <kbd>2</kbd>: Laterne normal oder hell (hell braucht Öl), <kbd>L</kbd>: Laternenfarbe wechseln</li>
-<li><kbd>H</kbd>: mit dem Geist vor dir reden, <kbd>B</kbd>: nächsten Freund als Begleiter rufen, <kbd>R</kbd>: letzten Text nochmals zeigen</li>
+<li><kbd>H</kbd>: mit dem Geist vor dir reden oder die Katze streicheln, <kbd>B</kbd>: nächsten Freund als Begleiter rufen, <kbd>R</kbd>: letzten Text nochmals zeigen</li>
 <li><kbd>V</kbd>: Schulterblick oder Ego-Sicht, <kbd>T</kbd>: Tempo, <kbd>M</kbd>: Musik und Ton, <kbd>G</kbd>: Grafik</li>
 <li><kbd>F</kbd>: Vollbild, <kbd>Esc</kbd>: Pause</li>
 <li>Maus: Klick ins Bild, dann drehst du dich mit der Maus. Die rechte Maustaste schaltet die Laterne hell oder normal. Mit Esc gibst du sie wieder frei.</li>
@@ -181,7 +181,7 @@ body.touch #help .steps .forTouch{display:block}
 <li>Sammle Fundstücke: Magiekristalle hebst du auf, Leuchtblumen blühen im Licht auf, Leuchtfalter fliegen zu deiner Laterne. Hast du alle von einer Sorte, bekommst du etwas für den Kopf.</li>
 <li>Drehspiegel drehst du, indem du dagegenläufst oder sie antippst. Der goldene Pfeil zeigt, wohin der Strahl geht. Klangkristalle leuchtest du vom kleinsten zum grössten an.</li>
 <li>Hörst du mitten im Level auf, geht es beim nächsten Mal dort weiter. Das gilt für die Levels im Schloss.</li>
-<li>Tiere kannst du antippen.</li>
+<li>Tiere kannst du antippen. Bleibst du mit sanftem Licht ruhig stehen, kommt vielleicht die Katze Minka. Streichle sie dreimal, dann zeigt sie dir etwas.</li>
 <li>Fehlt am Ausgang noch etwas, fragt das Spiel, ob du schon gehen willst. Es gibt kein Game Over.</li>
 </ul></details>
 </section>
@@ -202,12 +202,14 @@ body.touch #help .steps .forTouch{display:block}
 <h2 style="margin-top:14px">Deine Sammlung</h2>
 <div class="options" role="group" aria-label="Was möchtest du sehen?" style="margin-bottom:14px">
 <button id="tabFriends" aria-pressed="true">Geisterfreunde</button>
+<button id="tabPets" aria-pressed="false">Tierfreunde</button>
 <button id="tabFinds" aria-pressed="false">Fundstücke</button>
 </div>
 <div id="gallery">
 <p id="galleryCount" style="margin:0;color:var(--muted)"></p>
 <ul id="friendCards"></ul>
 </div>
+<div id="petBox" hidden><ul id="petCards"></ul></div>
 <div id="finds" hidden>
 <p id="findsCount" style="margin:0;color:var(--muted)"></p>
 <div id="findGroups"></div>

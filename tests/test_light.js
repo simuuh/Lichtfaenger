@@ -91,7 +91,7 @@ test('Tiere antippen: Laut und Meldung, die Ente läuft weg, die Katze bleibt', 
   garden.G.pet(duck); assert.ok(seen.some((e) => e[1] === 'tier:ente') && seen.some((e) => e[0] === 'say' && /Quak/.test(e[1].text)));
   const n = seen.length; garden.G.pet(duck); assert.equal(seen.length, n, 'nicht doppelt');
   garden.run(0.2); assert.ok(duck.h > 0);
-  const lib = example('bibliothek'), cat = lib.G.animals.find((a) => a.kind === 'katze'); cat.path = [[1, 1]];
+  const lib = example('bibliothek'), cat = lib.G.animals.find((a) => a.kind === 'katze' && !a.main); cat.path = [[1, 1]];
   lib.G.pet(cat); assert.deepEqual(cat.path, []);
 });
 

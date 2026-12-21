@@ -10,7 +10,7 @@ Offene Punkte nach aktuellem Stand. Erledigtes steht in der Git-Historie und nic
   - Vorher klären: Beim Speichern im Editor bleiben heute nur die neusten 20 Levels, ältere verschwinden ohne Hinweis.
 - **Mit Kindern testen:** Lobby (Abnahme in `docs/lobby.md`), Lichträtsel in Spiegelsaal und Kristallhöhle, Schlossfest. Verstehen sie den goldenen Pfeil und «vom kleinsten zum grössten» ohne Hilfe? Kommt Funkis Tipp zu früh oder zu spät? Merken sie ohne Erklärung, dass jeder Geist etwas anderes mag? Wechseln sie den Begleiter selbst, wenn sie vor einem Gitter oder Spalt stehen?
 - **Helles Licht und Öl wertvoller machen:** Heute lohnt sich beides wenig. Normales Licht reicht überall und kostet nichts, eine volle Lampe leuchtet 40 Sekunden hell, und Öl gibt es auch aus Truhen und von neuen Freunden. Sieben Ideen und eine Empfehlung (Feuerschalen, die an bleiben): `docs/licht-und-oel.md`. Als Nächstes entscheiden.
-- **Katze und Gans:** Die Katze mag Wärme und zeigt Fundstücke, die Gans sucht ihre Küken. Entwurf: `docs/katze-und-gans.md`. Zuerst entscheiden, dann mit dem Streicheln der Katze anfangen.
+- **Die Gans und ihre Küken:** Sie sucht drei Küken, das Kind bringt sie im Gänsemarsch heim. Entwurf: `docs/katze-und-gans.md`. Die Katze Minka ist gebaut, mit Kindern testen: Bleiben sie von selbst einmal stehen, oder braucht es einen Hinweis?
 - **Geister-Designer:** Kinder gestalten eigene Geister und setzen sie in ihre Levels. Anforderung: `docs/geister-designer.md`.
 
 ## Niedrige Priorität

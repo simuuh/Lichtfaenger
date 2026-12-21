@@ -1,6 +1,6 @@
 # Katze und Gans: Konzept
 
-Entwurf, noch nicht gebaut. Heute kann man beide nur antippen: Die Katze schnurrt und bleibt, die Gans schlägt mit den Flügeln und läuft weg.
+Die Katze ist gebaut und heisst Minka, dazu die Seite «Tierfreunde». Die Gans ist noch ein Entwurf: Heute schlägt sie beim Antippen mit den Flügeln und läuft weg.
 
 ## Idee
 
@@ -35,21 +35,14 @@ Beim ersten Mal kommt ein Bild in die Sammlung, auf einer neuen Seite «Tierfreu
 ## Technik
 
 - **Ort:** Verhalten in `critters.js` (`bond` pro Tier: `fremd`, `nah`, `zeigt`, `freund`), Ereignisse und Texte in `logic.js`. Die Regel «Tiere haben keinen Einfluss auf das Spiel» bleibt fast bestehen: Sie zeigen etwas, heben aber nichts auf und versperren nichts.
-- **Eine Katze ist die Hauptkatze.** In der Bibliothek und im Spiegelsaal leben zwei. Nur die erste macht mit, die andere bleibt Dekoration.
+- **Minka ist die erste Katze im Level** und trägt ein rotes Halsband. Weitere Katzen bleiben Dekoration.
 - **Ziel der Katze:** `reachable()` und nur Fundstücke, zu denen man ohne Tür, Geheimwand, Gitter oder Spalt kommt. Sonst verrät sie Geheimnisse.
 - **Küken** sind eine neue Tierart (`kueken`) in beiden Renderern. Der Gänsemarsch folgt der Spur des Kindes, jedes Küken eine halbe Feldlänge hinter dem nächsten. `taken` und `behind` gelten für sie nicht.
 - **Plätze der Küken:** `spot` wählt freie, erreichbare Felder mit mindestens 5 Schritten Abstand. Kein neues Zeichen im Level-Format, so geht es auch in eigenen Levels.
 - **Töne:** `tier:katze` und `tier:gans` gibt es, neu ist ein Piepsen. Herz und Blickrichtung zeigen dasselbe auch ohne Ton.
-- **Speicher:** `lf_friends` bleibt für Geister, neu `lf_pets` pro Spielstand über `store`. Mitten im Level merkt sich `G.save` die gefundenen Küken.
+- **Speicher:** `lf_friends` bleibt für Geister, Tierfreunde stehen in `lf_pets` pro Spielstand. Mitten im Level merkt sich `G.save` die gefundenen Küken.
 - **Tests:** Bot findet alle Küken in beiden Gärten. Die Katze führt nie zu Unerreichbarem. Beide überleben Speichern und Laden.
-
-## Reihenfolge
-
-1. Katze anlocken und streicheln. Klein und sofort spürbar.
-2. Gans mit Küken. Der grösste Spass, aber neue Figur in 2D und 3D.
-3. Katze zeigt Fundstücke, dazu die Seite «Tierfreunde».
 
 ## Zu entscheiden
 
-- Bekommen Katze und Gans feste Namen, oder darf das Kind sie taufen?
-- Soll die Katze auch zu Geistern führen? Das würde Funkis Hilfe doppeln, darum im Entwurf nein.
+- Wie heisst die Gans?

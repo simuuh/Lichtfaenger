@@ -31,7 +31,7 @@ Statische Seite ohne Build und Framework. `index.html` muss per Doppelklick lauf
 
 - Spielregeln gehören in `logic.js`. Renderer lesen den Zustand `G` nur und liefern `load`, `tick`, `render` und `project` (Kartenpunkt → Stelle im Bild, für das Antippen).
 - Lobby: Die Figur ist ein zweites, stilles Spiel, live in 3D. Lobby und Spiel teilen sich einen 3D-Renderer (`actor`, `drawLobby`), bei «Niedrig» oder ohne WebGL zeichnet `Render2D`. Die Level-Bilder in `bilder/` sind fertige Aufnahmen: nach neuen Levels oder Grafikänderungen `node tools/bilder.js` (`photo` in `EXAMPLES` ist der Kamerastandort).
-- Speicher: Drei Spielstände (`lf_player`). `lf_friends`, `lf_tints`, `lf_finds`, `lf_progress`, `lf_stand` gehören dem Spielstand, ab dem zweiten mit `_2` und `_3`, und laufen nur über `store`. `lf_levels`, `lf_sound`, `lf_quality`, `lf_speed`, `lf_cam` gelten für das ganze Gerät.
+- Speicher: Drei Spielstände (`lf_player`). `lf_friends`, `lf_tints`, `lf_finds`, `lf_progress`, `lf_stand`, `lf_pets` gehören dem Spielstand, ab dem zweiten mit `_2` und `_3`, und laufen nur über `store`. `lf_levels`, `lf_sound`, `lf_quality`, `lf_speed`, `lf_cam` gelten für das ganze Gerät.
 - Spiegelsaal: echte Spiegel (`Reflector`) nur auf «Hoch», höchstens zwei zugleich, sonst `M.mirror` mit einem Rundbild des Saals.
 - Grafikstufen (Taste G, `lf_quality`): Hoch (Bloom, feine Schatten), Mittel, Niedrig (2D). Ohne WebGL oder bei einem Fehler in 3D automatisch 2D (`drop3d`). Ruckelt es, schaltet das Spiel herunter, ausser die Stufe wurde selbst gewählt.
 - 3D: Die Anzahl Lichter bleibt fest, sonst übersetzt die Grafikkarte alle Shader neu. Wandlichter rechnen ihre Schatten nur bei Änderungen neu (`shadow.needsUpdate`).
@@ -81,6 +81,7 @@ Verbindungen: `Gang` (offen), `Tür` (Schlüssel), `Geheimgang` (Geheimwand), `G
 - Neues Beispiel: immer hinten an `EXAMPLES` anhängen, mit `photo` und Bild, dazu je ein Kristall, eine Blume und ein Falter in `FINDS` und eine Farbe in `TINTS`, gleiche Reihenfolge.
 - Neuer Freund: `g.joy` läuft von 0 bis 1, solange feiert er an Ort und Stelle (Drehung, Lichtring, Sterne). Danach läuft er mit.
 - Tiere haben keinen Einfluss auf das Spiel: Niemand stösst an sie. Untereinander teilen sie weder Ziel noch Weg (`taken`, `behind`). Tippt man sie an, geben sie einen Laut und laufen weg oder bleiben (`Critters.poke`).
+- Minka (`fauna.main`, rotes Halsband) ist die erste Katze im Level. Steht das Kind mit normalem Licht 3 Sekunden still, kommt sie (`bond`: fremd → kommt → nah). Dreimal streicheln (Antippen oder H): Sie führt zum nächsten Fundstück ohne Tür, Geheimwand, Gitter oder Spalt dazwischen (`zeigt`), sonst schläft sie ein. Sie kommt in die Sammlung (`Critters.PETS`, `lf_pets`).
 - Funki (`G.funki.mood`): jagt Schmetterlinge, erschrickt vor Tieren, sitzt bei Stillstand auf dem Kopf (Ego-Sicht: auf der Laterne) und schläft ein. Seine Suchhilfe geht immer vor.
 
 ## Konventionen
@@ -102,6 +103,7 @@ Nach jeder Änderung: `node --check` für geänderte JS-Dateien und `node --test
 - `test_light.js`: Lichträtsel, Schubs, Spielstand mitten im Level, Schlossfest.
 - `test_helpers.js`: Freunde als Helfer, Gitter und Spalt.
 - `test_critters.js`: Tiere bleiben auf freiem Boden, drinnen andere als draussen.
+- `test_minka.js`: Minka kommt, lässt sich streicheln, führt zu Fundstücken und verrät keine Geheimnisse.
 - `test_progress.js`, `test_lobby.js`: Fortschritt, Seiten der Lobby, getrennte Spielstände.
 - `test_browser.js`: Menü → Editor → Testen → Gewinnen, ohne WebGL in 2D.
 - `test_3d.js`: 3D mit Software-WebGL, dazu Suche nach schwarzen Bildern auf der echten Grafikkarte.
