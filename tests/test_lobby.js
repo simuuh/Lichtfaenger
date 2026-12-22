@@ -73,7 +73,7 @@ async function scenario() {
   esc();
 
   /* Alles geschafft: erst suchen, was fehlt. */
-  const all = {}; LevelTools.EXAMPLES.forEach((e) => { all[e.id] = { done: true, friends: 3, stars: 9, chests: 1, finds: 3 }; }); all.kueche.friends = 2; all.fest = { done: true };
+  const all = {}; LevelTools.EXAMPLES.forEach((e) => { all[e.id] = { done: true, friends: 9, stars: 12, chests: 1, finds: 3 }; }); all.kueche.friends = 2; all.fest = { done: true };
   localStorage.setItem('lf_progress', JSON.stringify(all)); $('toHelp').click(); esc();
   out.search = [text('playWord'), text('playName'), $('path').querySelectorAll('.state')[5].textContent];
   /* Alle Levels geschafft: Das Schlossfest geht auf, die bekannten Freunde sind da, der Leuchter brennt in der Mitte. */
@@ -92,7 +92,7 @@ test('Lobby: Weiterspielen, Seiten, Umkleide, Einstellungen, Spielstände', { sk
   const { errors, result: r } = await play(scenario, ['--disable-gpu', '--disable-3d-apis']);
   assert.deepEqual(errors.filter((e) => !/WebGL/.test(e)), []);
   assert.deepEqual(r.figure, [true, true]);
-  assert.deepEqual(r.pictures, Array(8).fill(480), 'Level-Bild fehlt: node tools/bilder.js');
+  assert.deepEqual(r.pictures, Array(9).fill(480), 'Level-Bild fehlt: node tools/bilder.js');
   assert.deepEqual(r.fresh, ['Spielen', 'Der Keller', true, 0]);
   assert.equal(r.started, true);
   assert.deepEqual(r.left, [false, 'angefangen', 'Weiterspielen']);
@@ -102,7 +102,7 @@ test('Lobby: Weiterspielen, Seiten, Umkleide, Einstellungen, Spielstände', { sk
   assert.deepEqual(r.feast, [false, 'Zum Schlossfest', 'Hopsi,Wisper', 1, true, 'Danke, Laternenkind!', true, true]);
   assert.deepEqual(r.won, ['Weiterspielen', 'Die Bibliothek', 'geschafft', 1]);
   assert.deepEqual(r.pages, [true, true, true, true, true, true]);
-  assert.deepEqual(r.dress, [2, 7, 'Truhe in «Die Bibliothek»', 'rosa', 'warm', 'true']);
+  assert.deepEqual(r.dress, [2, 8, 'Truhe in «Die Bibliothek»', 'rosa', 'warm', 'true']);
   assert.deepEqual(r.settings, ['Langsam', false, 'Ton aus', 'aus', 'niedrig', '0', 'ego']);
   assert.deepEqual(r.second, ['Rosa Geist', true, 'warm', 'Langsam', '2', 'playerBtn', 1]);
   assert.deepEqual(r.apart, ['geschafft', ['bibliothek'], true]);

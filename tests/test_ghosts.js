@@ -9,7 +9,7 @@ const DT = 1 / 30;
 function start(text, difficulty, openDoors) {
   const parsed = L.parse(text);
   assert.deepEqual(parsed.errors, []);
-  if (openDoors) parsed.rows = parsed.rows.map((r) => r.replace(/D/g, '.'));
+  if (openDoors) parsed.rows = parsed.rows.map((r) => r.replace(/[DX]/g, '.'));
   const events = [];
   const G = GameLogic.create((type, data) => events.push([type, data]));
   G.load(parsed, difficulty);

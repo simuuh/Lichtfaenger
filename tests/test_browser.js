@@ -210,12 +210,12 @@ async function scenario() {
   out.chest.push(chest(), JSON.parse(localStorage.getItem('lf_tints')).have.length);
   localStorage.removeItem('lf_tints');
 
-  /* Fundstücke: alle acht Kristalle geben die Krone. Absetzen geht, eigene Levels zählen nicht. */
+  /* Fundstücke: alle neun Kristalle geben die Krone. Absetzen geht, eigene Levels zählen nicht. */
   const crystal = () => { const it = lf.game.items.find((o) => o.type === 'M'); lf.set({ px: it.x, py: it.y }); lf.step(1 / 60); };
   $('lvltext').value = '######\n#S.M.#\n#...E#\n######'; $('edTest').click();
   await new Promise((r) => setTimeout(r, 50));
   crystal(); out.finds = [lf.game.finds, localStorage.getItem('lf_finds')];
-  for (let i = 0; i < LevelTools.EXAMPLES.length; i++) { lf.start(i); crystal(); if (i === 6) out.early = lf.game.hat; }
+  for (let i = 0; i < LevelTools.EXAMPLES.length; i++) { lf.start(i); crystal(); if (i === 7) out.early = lf.game.hat; }
   out.finds.push(lf.game.hat, $('bubbleText').textContent.includes('Kristallkrone'), $('hudFinds').textContent !== '');
   $('menuBtn').click(); out.finds.push($('toCollection').textContent); $('toCollection').click(); $('tabFinds').click();
   out.finds.push($('findGroups').querySelectorAll('.card:not(.unknown)').length, $('findGroups').querySelectorAll('.card').length);
@@ -246,16 +246,16 @@ test('Menü → Editor → Testen → Gewinnen, ohne WebGL in 2D', { skip }, asy
   const { errors, result: out } = await play(scenario, ['--disable-gpu', '--disable-3d-apis']);
   /* Three.js meldet das fehlende WebGL selbst. Alles andere ist ein Fehler. */
   assert.deepEqual(errors.filter((e) => !/WebGL/.test(e)), []);
-  assert.equal(out.examples.length, 8);
+  assert.equal(out.examples.length, 9);
   for (const e of out.examples) { assert.equal(e.playing, true); assert.equal(e.is3d, false); assert.ok(e.colors > 50, 'Bild fast leer: ' + e.colors); }
   for (const k of ['menu', 'editor', 'game', 'longPress', 'full', 'fullWin', 'won', 'backInEditor']) assert.equal(out[k], true, k + ' ' + JSON.stringify(out));
   assert.deepEqual(out.stick, [true, true, true, true, true]);
   assert.deepEqual(out.lamp, ['1true', '0false']);
   assert.deepEqual(out.music, [true, ['Ohne Musik', false], ['Ton aus', false], ['Ton an', true], null]);
   assert.deepEqual(out.again, ['', 'Text B', 'Text A']);
-  assert.deepEqual(out.gallery, [true, 1, 9, 'Deine Sammlung (1 von 34)', true, true, 'toCollection']);
+  assert.deepEqual(out.gallery, [true, 1, 9, 'Deine Sammlung (1 von 37)', true, true, 'toCollection']);
   assert.deepEqual(out.chest, [true, true, false, 'rosa', '{"have":["rosa"],"use":"rosa"}', 'warm', 'Rosa', true, 1]);
-  assert.deepEqual(out.finds, [1, null, 'krone', true, true, 'Deine Sammlung (9 von 34)', 8, 24, null, 'hat-krone', 'Kristallkrone aufsetzen', true]);
+  assert.deepEqual(out.finds, [1, null, 'krone', true, true, 'Deine Sammlung (10 von 37)', 9, 27, null, 'hat-krone', 'Kristallkrone aufsetzen', true]);
   assert.deepEqual([out.early, out.saved], [null, ['krone']]);
   assert.deepEqual(out.tap, [true, true, true]);
   assert.deepEqual(out.turn, [1.57, 1.57, 0.4]);

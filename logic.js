@@ -23,10 +23,11 @@ var GameLogic = (function () {
     { id: 'blau', name: 'Himmelblau', rgb: [110, 180, 255] }, { id: 'gruen', name: 'Grün', rgb: [120, 240, 130] },
     { id: 'violett', name: 'Violett', rgb: [185, 125, 255] }, { id: 'regenbogen', name: 'Regenbogen', rgb: [255, 160, 160] },
     { id: 'kirsch', name: 'Kirschrot', rgb: [255, 90, 90] }, { id: 'tuerkis', name: 'Türkis', rgb: [80, 235, 215] },
-    { id: 'zitrone', name: 'Zitronengelb', rgb: [240, 250, 90] }
+    { id: 'zitrone', name: 'Zitronengelb', rgb: [240, 250, 90] },
+    { id: 'mondsilber', name: 'Mondsilber', rgb: [205, 220, 255] }
   ];
 
-  /* Fundstücke: acht pro Sorte. Jedes Beispiel hat von jeder Sorte eines (gleiche Reihenfolge). */
+  /* Fundstücke: neun pro Sorte. Jedes Beispiel hat von jeder Sorte eines (gleiche Reihenfolge). */
   const FIND_KIND = { M: 'kristall', L: 'blume', F: 'falter' };
   const FINDS = [
     ['kristall', 'Morgenrot', [255, 110, 120], 'Er leuchtet wie der Himmel, kurz bevor die Sonne kommt.'],
@@ -37,6 +38,7 @@ var GameLogic = (function () {
     ['kristall', 'Himbeerzucker', [255, 100, 170], 'Er sieht süss aus, ist aber steinhart.'],
     ['kristall', 'Tiefenfunkel', [90, 230, 235], 'Er hat tausend Jahre auf ein Licht gewartet.'],
     ['kristall', 'Honigstein', [255, 175, 70], 'Er duftet nach frischem Brot.'],
+    ['kristall', 'Irrgartenstern', [150, 255, 200], 'Wer ihn findet, hat sich kein bisschen verlaufen.'],
     ['blume', 'Kellerglöckchen', [130, 190, 255], 'Es blüht nur, wenn jemand freundlich leuchtet.'],
     ['blume', 'Buchblüte', [255, 160, 90], 'Sie wächst zwischen alten Büchern und kennt viele Geschichten.'],
     ['blume', 'Silberlilie', [225, 230, 255], 'Sie schaut sich gern im Spiegel an.'],
@@ -45,6 +47,7 @@ var GameLogic = (function () {
     ['blume', 'Pfefferblume', [255, 120, 90], 'Wer an ihr riecht, muss dreimal niesen.'],
     ['blume', 'Höhlenlaterne', [120, 235, 225], 'Sie leuchtet von selbst, wenn sie sich freut.'],
     ['blume', 'Zuckerröschen', [255, 190, 215], 'Es streut morgens Puderzucker auf seine Blätter.'],
+    ['blume', 'Heckenrose', [255, 105, 150], 'Sie kennt jeden Weg im Garten, verrät aber keinen.'],
     ['falter', 'Kerzenfalter', [255, 180, 90], 'Er wärmt sich am liebsten an einer Laterne.'],
     ['falter', 'Seitenflatterer', [240, 220, 180], 'Seine Flügel rascheln wie Buchseiten.'],
     ['falter', 'Spiegelfalter', [140, 225, 235], 'Er hält sein Spiegelbild für seinen Bruder.'],
@@ -52,7 +55,8 @@ var GameLogic = (function () {
     ['falter', 'Tautänzer', [150, 240, 150], 'Er tanzt im Gras, bevor die Tropfen trocknen.'],
     ['falter', 'Löffelflügler', [225, 190, 150], 'Er schläft am liebsten in einem Suppenlöffel.'],
     ['falter', 'Glitzerschwinge', [170, 200, 255], 'Auf seinen Flügeln klebt Kristallstaub.'],
-    ['falter', 'Mehlmotte Flocke', [245, 240, 225], 'Sie ist in einen Mehlsack gefallen und fand es herrlich.']
+    ['falter', 'Mehlmotte Flocke', [245, 240, 225], 'Sie ist in einen Mehlsack gefallen und fand es herrlich.'],
+    ['falter', 'Blattgoldfalter', [255, 215, 80], 'Er ist durch alle neun Gärten geflogen, an einem einzigen Abend.']
   ].map((f) => ({ kind: f[0], name: f[1], rgb: f[2], text: f[3] }));
   /* Wer eine Sorte ganz hat, bekommt etwas für den Kopf. */
   const HATS = [

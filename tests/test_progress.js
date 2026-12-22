@@ -11,7 +11,7 @@ const list = (...entries) => entries.map((entry) => ({ entry, total }));
 test('zählt, was es in einem Level gibt', () => {
   for (const e of L.EXAMPLES) {
     const t = Progress.totals(L.parse(e.text));
-    assert.deepEqual([t.friends, t.chests, t.finds], [3, 1, 3], e.id);
+    assert.deepEqual([t.friends, t.chests, t.finds], [e.id === 'riesengarten' ? 9 : 3, 1, 3], e.id);
     assert.ok(t.stars >= 1, e.id);
   }
 });
